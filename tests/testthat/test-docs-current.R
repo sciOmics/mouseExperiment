@@ -45,14 +45,16 @@ choice_values <- function(src, input_id) {
 
 test_that("D.13: the Info tab's model count matches the model selector", {
   src <- read_ui()
-  n_models <- length(choice_values(src, "tg_model_type"))
+  # R24.5: growth delay is in the menu but fits no model; the Info tab names
+  # it after the models.
+  n_models <- length(setdiff(choice_values(src, "tg_model_type"), "delay"))
   expect_gt(n_models, 0L)
 
   # The Info tab states the count in words. Keep them in step.
   words <- c("2" = "two", "3" = "three", "4" = "four", "5" = "five",
              "6" = "six", "7" = "seven")
   expected <- words[[as.character(n_models)]]
-  expect_match(src, paste0(expected, " statistical modeling approaches"),
+  expect_match(src, paste0(expected, " statistical models and the growth delay"),
                info = paste("model selector offers", n_models, "options"))
 })
 
@@ -60,7 +62,8 @@ test_that("D.13: every model type in the selector is named in the Info tab", {
   src <- read_ui()
   # A mode users can pick but that the documentation never mentions is the gap
   # this whole round was about.
-  labels <- c(lme4 = "LME4", auc = "Area Under Curve", bayes = "Bayesian LMM")
+  labels <- c(lme4 = "LME4", auc = "Area Under Curve", bayes = "Bayesian LMM",
+              delay = "Growth delay (time to volume)")
   for (key in choice_values(src, "tg_model_type")) {
     lbl <- labels[[key]]
     if (is.null(lbl)) next  # a new mode: add it to this map and to the Info tab

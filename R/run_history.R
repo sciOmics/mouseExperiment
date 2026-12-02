@@ -57,7 +57,8 @@ history_model_label <- function(module, res) {
   cox <- c(coxph = "Cox", coxphf = "Cox (Firth)", logrank = "Log-rank")
   mt <- res$model_type_used %||% "lme4"
   lab <- switch(module,
-    tumor_growth = paste0(tg[mt] %|NA|% mt,
+    tumor_growth = if (identical(mt, "delay")) paste("Growth delay to", format(res$volume))   # R24.5
+                   else paste0(tg[mt] %|NA|% mt,
                           if (!is.null(res$transform_used) && !identical(mt, "auc"))
                             paste0(", ", res$transform_used)),
     survival = if (identical(res$model_type_used, "aft")) sprintf("AFT (%s)", res$distribution)

@@ -17,12 +17,15 @@
 #'   Reactive plot expressions defined in `tumor_growth_server()`.
 #' @param tg_post_plot,post_record The posterior distributions' plot and
 #'   their call for the R script (R23.12).
+#' @param tg_delay_plot,delay_record A growth-delay run's Kaplan-Meier curves
+#'   and their calls for the R script (R24.5).
 #' @keywords internal
 add_tg_download_handlers <- function(input, output, session, rv,
                                      tg_growth_plot, tg_rates_plot,
                                      tg_auc_plot, tg_forest_plot,
-                                     tg_wf_plot, endpoints = NULL, growth_record = NULL,
-                                     tg_post_plot = NULL, post_record = NULL) {
+                                     tg_wf_plot, growth_record = NULL,
+                                     tg_post_plot = NULL, post_record = NULL,
+                                     tg_delay_plot = NULL, delay_record = NULL) {
 
   output$download_tg_pp_check <- downloadHandler(
     filename = "posterior_predictive_check.png",
@@ -209,6 +212,20 @@ add_tg_download_handlers <- function(input, output, session, rv,
     }
   )
 
+  output$download_tg_plot_delay <- downloadHandler(   # R24.5
+    filename = "time_to_volume.png",
+    content = function(file) {
+      shinyjs::runjs("window.trackDownload('tumor_growth', 'plot', 'png');")
+      p <- if (is.function(tg_delay_plot)) tryCatch(tg_delay_plot(), error = function(e) NULL)
+      if (!is.null(p)) {
+        png(file, width  = input$tg_plot_width  %||% 800,
+                  height = input$tg_plot_height %||% 550,
+                  units  = "px", res = input$tg_plot_dpi %||% 100)
+        tryCatch(print(p), finally = dev.off())
+      }
+    }
+  )
+
   # ---- "Download Results" (CODE_REVIEW.md R20-D.X) -------------------------
   # Replaced "Download All", which zipped a fixed set of tables and PNG plots.
   # The checklist is built from what the result holds; plots are drawn only
@@ -223,13 +240,12 @@ add_tg_download_handlers <- function(input, output, session, rv,
     bayes <- identical(mt, "bayes")
     auc   <- identical(mt, "auc")
     draws <- res$posterior_draws
-    # F2: the Growth Delay tab's results, as shown, with their call.
+    delay <- tg_is_delay(res)   # R24.5: a growth-delay run
     ep    <- function(r) if (is.function(r)) tryCatch(r(), error = function(e) NULL)
-    ok    <- function(x) !is.null(x) && !inherits(x$result, "error")
-    delay <- ep(endpoints$delay)
     # F9: the plots the script redraws, with the dashboard's styling.
     growth <- ep(growth_record)
     post   <- ep(post_record)   # R23.12
+    km     <- if (delay) ep(delay_record)   # R24.5
     items <- list(
       # Tables
       if (has(res$anova))
@@ -269,13 +285,13 @@ add_tg_download_handlers <- function(input, output, session, rv,
                 if (nrow(perm_tab) > 1L)
                   "The randomisation test: all arms together, then each arm against the reference (Holm-adjusted)"
                 else "The randomisation test of the treatment x time interaction"),
-      if (ok(delay))
+      if (delay && has(res$delay_table))
         dl_item("growth_delay", "tables", "Growth delay", "growth_delay", "table",
-                get(delay$result$delay_table),
+                get(res$delay_table),
                 "Each arm's median time to the volume, T - C with its interval, the specific growth delay and the log-rank test"),
-      if (ok(delay))
+      if (delay && has(res$per_animal))
         dl_item("growth_delay_animals", "tables", "Growth delay by animal", "growth_delay_by_animal",
-                "table", get(delay$result$per_animal),
+                "table", get(res$per_animal),
                 "Each animal's time to the volume (Reached = 0: censored at its last measurement)"),
       if (bayes && has(res$posterior_summary))
         dl_item("posterior_summary", "tables", "Posterior summary", "posterior_summary",
@@ -283,6 +299,10 @@ add_tg_download_handlers <- function(input, output, session, rv,
       # Plots
       dl_item("plot_growth", "plots", "Growth curves", "growth_curves", "plot",
               drawn(tg_growth_plot), "Tumour volume over time by arm"),
+      if (delay && is.function(tg_delay_plot))
+        dl_item("plot_delay", "plots", "Time to volume (Kaplan-Meier)", "time_to_volume", "plot",
+                drawn(tg_delay_plot),
+                "Each arm's share of animals not yet at the volume, by day, as displayed"),
       if (has(res$growth_rates))
         dl_item("plot_rates", "plots", "Growth rates", "growth_rates", "plot",
                 drawn(tg_rates_plot), "Growth-rate distribution by arm"),
@@ -345,8 +365,8 @@ add_tg_download_handlers <- function(input, output, session, rv,
                 "The data as analysed: one row per measurement, with the derived Day and Volume"),
       # R script, with the data it reads (R20-Z)
       if (!is.null(res$call_record))
-        script_dl_item(function(up) tg_script_bundle(res, up, extra = c(
-          tg_endpoint_steps(delay), tg_plot_steps(growth, post))))
+        script_dl_item(function(up) tg_script_bundle(res, up, extra =
+          tg_plot_steps(growth, post, km)))
     )
     Filter(Negate(is.null), items)
   })

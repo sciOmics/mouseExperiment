@@ -12,8 +12,7 @@ tg_script_bundle(res, include_upload = FALSE, extra = list())
 
 \item{include_upload}{Start from the uploaded file (see \code{\link[=script_prep]{script_prep()}}).}
 
-\item{extra}{More steps on the same data: the Growth Delay tab's
-(\code{\link[=tg_endpoint_steps]{tg_endpoint_steps()}}).}
+\item{extra}{More steps after the run's: its plots (\code{\link[=tg_plot_steps]{tg_plot_steps()}}).}
 }
 \value{
 A \code{\link[=script_bundle]{script_bundle()}}, or NULL when the run left no record.

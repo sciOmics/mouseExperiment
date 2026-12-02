@@ -121,7 +121,7 @@ test_that("F2: an arm that never reaches the volume has a median of Inf (not rea
 
 # ---- the dashboard ------------------------------------------------------------------
 
-test_that("F2/R23.2: the Growth Delay tab shows and downloads both tables; its R script reproduces them", {
+test_that("F2/R23.2/R24.5: a growth-delay run shows and downloads both tables; its R script reproduces them", {
   rv <- shiny::reactiveValues(
     uploaded_data = master_synthetic_data, data_valid = TRUE, session_id = NULL,
     settings = list(col_id = "ID", col_day = "Day", time_method = "day", col_volume = "Volume",
@@ -129,11 +129,12 @@ test_that("F2/R23.2: the Growth Delay tab shows and downloads both tables; its R
                     col_dose = "", control_group = "Vehicle", volume_units = "mm3",
                     randomisation_unit = "mouse"))
   suppressWarnings(shiny::testServer(g("tumor_growth_server"), args = list(rv = rv), {
-    session$setInputs(tg_model_type = "lme4", tg_transform = "log", tg_random_effects = "slope",
-                      tg_cage_effect = "auto", tg_comparison_type = "reference", tg_p_adjust = "holm",
-                      tg_delay_volume = 1000, tg_delay_n_boot = 100, tg_delay_p_adjust = "bonferroni")
+    # R24.5: an analysis type of its own, run with Run Analysis.
+    session$setInputs(tg_model_type = "delay", tg_delay_volume = 1000, tg_delay_n_boot = 100,
+                      tg_delay_p_adjust = "bonferroni")
     session$setInputs(run_tg_analysis = 1)
     expect_false(isTRUE(rv$tg_results$error))
+    expect_identical(rv$tg_results$model_type_used, "delay")
     head <- paste(as.character(output$tg_delay_table), collapse = "")
     expect_match(head, "p (log-rank)", fixed = TRUE)
     expect_match(head, "Specific growth delay", fixed = TRUE)
@@ -154,16 +155,18 @@ test_that("F2/R23.2: the Growth Delay tab shows and downloads both tables; its R
     expect_true(any(grepl("volume = 1000", script, fixed = TRUE)))
     expect_true(any(grepl('p_adjust_method = "bonferroni"', script, fixed = TRUE)))
     env <- new.env(parent = globalenv())
-    old <- setwd(dir); on.exit(setwd(old))
-    suppressMessages(suppressWarnings(utils::capture.output(
-      sys.source("analysis.R", envir = env, keep.source = FALSE))))
+    grDevices::pdf(NULL)
+    withr::with_dir(dir, suppressMessages(suppressWarnings(utils::capture.output(
+      sys.source("analysis.R", envir = env, keep.source = FALSE)))))
+    grDevices::dev.off()
+    # The run's call is the script's `result`.
     delay <- utils::read.csv(file.path(dir, "tables", "growth_delay.csv"))
-    expect_equal(env$delay$delay_table$Delay_Lower, delay$Delay_Lower)
-    expect_equal(env$delay$delay_table$Median_Days, delay$Median_Days)
-    expect_equal(env$delay$delay_table$P_Adjusted, delay$P_Adjusted)
-    expect_equal(env$delay$delay_table$SGD, delay$SGD)
+    expect_equal(env$result$delay_table$Delay_Lower, delay$Delay_Lower)
+    expect_equal(env$result$delay_table$Median_Days, delay$Median_Days)
+    expect_equal(env$result$delay_table$P_Adjusted, delay$P_Adjusted)
+    expect_equal(env$result$delay_table$SGD, delay$SGD)
     animals <- utils::read.csv(file.path(dir, "tables", "growth_delay_by_animal.csv"))
-    expect_equal(env$delay$per_animal$Time, animals$Time)
+    expect_equal(env$result$per_animal$Time, animals$Time)
   }))
 })
 

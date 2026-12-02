@@ -132,7 +132,8 @@ add_tg_plots <- function(input, output, session, rv, ordered_tg_grps) {
                               log = identical(input$tg_opt_yscale, "log10")),
     rates     = y_range_value(input, "tg_ylim_rates"),
     auc       = y_range_value(input, "tg_ylim_auc"),
-    waterfall = y_range_value(input, "tg_ylim_waterfall")
+    waterfall = y_range_value(input, "tg_ylim_waterfall"),
+    delay     = y_range_value(input, "tg_ylim_delay")
   )), 600)
 
   # The cosmetic layer's settings, for the plot and for the R script (F9).
@@ -930,7 +931,55 @@ add_tg_plots <- function(input, output, session, rv, ordered_tg_grps) {
     list(plot = record_call("plot_tumor_growth", pl$args), style = st)
   })
 
+  # R24.5: a growth-delay run's Kaplan-Meier curves of the time to the volume,
+  # as a call for the R script (plot_growth_delay() on the script's `result`,
+  # then style_plot()) and drawn from it, so the two cannot differ.
+  tg_delay_record <- reactive({
+    res <- rv$tg_results
+    if (!tg_is_delay(res)) return(NULL)
+    lbl <- tg_label_text()
+    colors <- remap_colors_to_treatment(build_color_vector(input, "tg_color", ordered_tg_grps()))
+    colors <- colors[names(colors) %in% res$per_animal$Treatment]
+    style <- list(theme = "classic", colors = if (length(colors)) colors,
+                  title = lbl$title, subtitle = lbl$subtitle,
+                  title_align = input$tg_plot_title_align %||% "center",
+                  text_size = input$tg_opt_text_size %||% 16, x_label = lbl$xlab,
+                  y_label = lbl$ylab, legend_title = lbl$legend,
+                  legend_position = input$tg_opt_legend_pos %||% "right",
+                  y_limits = tg_y_ranges()$delay)
+    if (identical(style$title_align, "center")) style$title_align <- NULL
+    style <- Filter(function(v) length(v) && !(is.character(v) && length(v) == 1L && !nzchar(v)),
+                    style)
+    list(plot = record_call("plot_growth_delay",
+                            list(x = NULL, show_median = !isFALSE(input$tg_opt_delay_median),
+                                 show_censored = !isFALSE(input$tg_opt_delay_censored),
+                                 volume_units = res$run_settings$volume_units %||% backend_volume_units(rv)),
+                            data_arg = NULL, exprs = list(x = quote(result))),
+         style = style)
+  })
+
+  tg_delay_plot <- reactive({
+    rec <- tg_delay_record()
+    req(rec)
+    args <- rec$plot$args
+    args$x <- rv$tg_results
+    p <- do.call(plot_growth_delay, args)
+    do.call(style_plot, c(list(p), rec$style))
+  })
+
+  output$tg_plot_delay <- renderPlot({
+    if (!tg_is_delay(rv$tg_results)) {
+      plot(1, 1, type = "n", axes = FALSE, xlab = "", ylab = "",
+           main = "The time to a volume comes from a growth-delay run.\nChoose Growth delay under Statistical Model and Run Analysis.")
+      return(invisible(NULL))
+    }
+    tg_delay_plot()
+  }, width = function() input$tg_plot_width %||% 800,
+     height = function() input$tg_plot_height %||% 550)
+
   list(
+    delay     = tg_delay_plot,
+    delay_record = tg_delay_record,
     growth    = tg_growth_plot,
     rates     = tg_rates_plot,
     auc       = tg_auc_plot,

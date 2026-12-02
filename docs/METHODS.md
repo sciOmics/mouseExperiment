@@ -98,7 +98,7 @@ Since v0.26.0 (`CODE_REVIEW.md` R20.4) the AUC is **model-based**. It is the are
 
 ### Growth delay (v0.43.0; statistics in v0.52.0)
 
-A model-free endpoint, from the measured volumes. The dashboard shows it on Tumor Growth's "Growth Delay" tab, from the data the run analysed. The mRECIST response categories (`response_categories()`, `plot_response_waterfall()`) were removed in v0.52.0 (CODE_REVIEW.md R23.1).
+A model-free endpoint, from the measured volumes. On the dashboard it is a Statistical Model choice on Tumor Growth, "Growth delay (time to volume)", run with Run Analysis (v0.63.0, CODE_REVIEW.md R24.5); before, the "Growth Delay" tab computed it from the data of whichever model run was shown. `plot_growth_delay()` draws the Kaplan-Meier curves of the time to the volume. The mRECIST response categories (`response_categories()`, `plot_response_waterfall()`) were removed in v0.52.0 (CODE_REVIEW.md R23.1).
 
 **`growth_delay()`: T − C.** The median time for an arm's tumours to reach a volume, minus the reference arm's, in days, and as a percentage of the reference's median.
 - **Each animal's time** is interpolated on the log scale between the last measurement below the volume and the first at or above it.

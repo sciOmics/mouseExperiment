@@ -5,6 +5,28 @@ All notable changes to the mouseExperiment package will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.63.0] - 2026-12-02
+
+Growth delay as an analysis type (`CODE_REVIEW.md` Round 24, R24-D).
+
+### Added
+- **"Growth delay (time to volume)" in Tumor Growth's Statistical Model menu**, run with Run
+  Analysis like the models. Its settings (the volume, the interval resamples, the correction of
+  the log-rank p-values) are in the sidebar, in place of the models' comparison settings. A run
+  shows the Summary, the Growth Delay tab (the delay table and each animal's time) and Plots, and
+  hides the models' tabs. Download Results has its tables and plots, the R script repeats it
+  (`result <- growth_delay(...)`), and the Results tab keeps it ("Growth delay to 1000").
+- **Kaplan-Meier curves of the time to the volume**: Plots, "Time to Volume (Kaplan-Meier)",
+  with the Plots tab's colours, labels, legend, y range and size, and a download. A curve crosses
+  the dashed line at one half at the arm's median time; "+" marks an animal that never reached
+  the volume.
+- **`plot_growth_delay()`**, those curves for a `growth_delay()` result.
+
+### Changed
+- **The Growth Delay tab shows a growth-delay run's result.** It computed the delay from the data
+  of whichever model run was shown, and recomputed at every change of its settings, which were on
+  the tab.
+
 ## [0.62.0] - 2026-12-02
 
 A y-axis range on the dashboard's plots (`CODE_REVIEW.md` Round 24, R24-C).
