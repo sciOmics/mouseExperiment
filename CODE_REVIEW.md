@@ -7625,4 +7625,6 @@ Other test files:
 - the links on the Data tab, and the Help section's id and text;
 - the dashboard's download, read back as an upload is.
 
+The README's new example, `data_template("my_study.csv")`, wrote that file into `tests/testthat/` when `test-readme.R` ran it. That test now runs each README example in an empty temporary folder.
+
 Full suite: 3,362 passed, 0 failed, 1 skipped (brms is installed, so its missing-package path cannot run).
