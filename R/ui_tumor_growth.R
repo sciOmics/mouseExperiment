@@ -53,8 +53,9 @@ tumorGrowthUI <- function(id) {
                        tagList("Run randomisation test of treatment \u00d7 time", help_tip(paste(
                          "A permutation test of whether the arms' growth rates differ, which",
                          "needs neither the model's degrees-of-freedom approximation nor",
-                         "normal random effects. Each permutation refits the model, so it",
-                         "takes longer."))),
+                         "normal random effects. With more than two arms, each arm is also",
+                         "tested against the reference (Holm-adjusted). Each permutation",
+                         "refits the model, so it takes longer."))),
                        value = FALSE),
           conditionalPanel(ns = ns, condition = "input.tg_run_perm == true",
             uiOutput(ns("tg_perm_unit_note")),

@@ -382,7 +382,12 @@ tg_script_bundle <- function(res, include_upload = FALSE, extra = list()) {
       script_step(prec, "perm", suffix = "$permutation_test",
                   comment = c("The randomisation test of the treatment x time interaction, as the dashboard",
                               "ran it: the same call with the test, without the model and diagnostics."),
-                  after = 'print(perm[c("method", "p_value", "n_perm", "min_attainable_p")])'))
+                  after = c('print(perm[c("method", "p_value", "n_perm", "min_attainable_p")])',
+                            # R24.2: each arm against the reference.
+                            if (is.data.frame(res$permutation_test$by_arm))
+                              c("# Each arm against the reference: only those two arms' animals relabelled,",
+                                "# the p-values corrected over the arms by Holm's method.",
+                                "print(perm$by_arm)"))))
   steps <- c(steps, extra)
   notes <- c(
     if (bayes) c("MCMC: the seed is the package default (42), so the same version on the",

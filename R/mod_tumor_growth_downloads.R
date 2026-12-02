@@ -262,6 +262,13 @@ add_tg_download_handlers <- function(input, output, session, rv,
       if (has(res$necrosis_summary))
         dl_item("necrosis", "tables", "Necrosis summary", "necrosis_summary", "table",
                 get(res$necrosis_summary), "Necrotic observations by arm"),
+      # R24.2: the randomisation test, once its result has arrived.
+      if (!is.null(perm_tab <- me_perm_table(res$permutation_test)))
+        dl_item("randomisation", "tables", "Randomisation test", "randomisation_test", "table",
+                get(perm_tab),
+                if (nrow(perm_tab) > 1L)
+                  "The randomisation test: all arms together, then each arm against the reference (Holm-adjusted)"
+                else "The randomisation test of the treatment x time interaction"),
       if (ok(delay))
         dl_item("growth_delay", "tables", "Growth delay", "growth_delay", "table",
                 get(delay$result$delay_table),

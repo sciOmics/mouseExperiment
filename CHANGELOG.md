@@ -5,6 +5,22 @@ All notable changes to the mouseExperiment package will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.61.0] - 2026-12-02
+
+Each arm against the reference in the randomisation test (`CODE_REVIEW.md` Round 24, R24-B).
+
+### Added
+- **The randomisation test tests each arm against the reference** when there are more than two
+  arms. The overall test asks whether any arm grows differently; it does not say which. Each arm's
+  test is the same test with only that arm's and the reference's animals (or cages) relabelled, so
+  it asks whether that arm's growth differs from the reference's; the p-values are corrected over
+  the arms by Holm's method. `trajectory_permutation_test(reference_group =)` returns them as
+  `$by_arm`, with each test's smallest attainable p-value and the model's p-value for the same
+  question; `tumor_growth_statistics()` passes its reference, so its `permutation_test` has them.
+  On the dashboard they are a table under the overall test, in Download Results ("Randomisation
+  test", also in the report; the overall test was not in the downloads before) and in the R script. Each arm's test refits the models as often as the
+  overall test does, on fewer animals, so the test takes longer.
+
 ## [0.60.0] - 2026-12-02
 
 The Weight demo's warnings, the randomisation test's words, and "Beta" (`CODE_REVIEW.md` Round 24,

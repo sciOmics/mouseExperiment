@@ -117,6 +117,11 @@ test_that("R20-Z: the randomisation test is written as the call that ran", {
     expect_identical(run$env$perm$perm_statistics, res$permutation_test$perm_statistics)
     expect_equal(run$env$perm$observed_statistic, res$permutation_test$observed_statistic,
                  tolerance = 1e-8)
+    # R24.2: each arm against the reference, in the script and in Download Results.
+    expect_true(any(grepl("print(perm$by_arm)", run$script, fixed = TRUE)))
+    same_table(run$env$perm$by_arm, res$permutation_test$by_arm, "by_arm")
+    expect_match(paste(as.character(output$tg_dl_choices), collapse = " "),
+                 "Randomisation test", fixed = TRUE)
 
     # Before the test's result arrives, the script says so instead of running it.
     res$permutation_test <- NULL
