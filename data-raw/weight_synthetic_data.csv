@@ -1,99 +1,99 @@
 Date,Ear Tag,Treatment,Tumor Volume,Mouse Weight
-March 1,N,DMSO,0.8,19.8
-March 1,L,DMSO,0.6,21.1
-March 1,R,DMSO,1.2,19.5
-March 1,LR,DMSO,1.4,22.6
-March 1,LL,DMSO,0.9,20.2
-March 1,N,Drug A,0.7,19.5
-March 1,L,Drug A,0.9,20.8
-March 1,R,Drug A,1.2,21.8
-March 1,LR,Drug A,1.1,21.3
-March 1,LL,Drug A,0.6,20.6
-March 1,N,Drug B,0.2,19.0
-March 1,L,Drug B,0.6,22.7
-March 1,R,Drug B,0.4,21.9
-March 1,LR,Drug B,0.8,22.2
-March 1,LL,Drug B,0.65,19.5
-March 1,N,Drug A + B,0.4,22.9
-March 1,L,Drug A + B,0.2,21.9
-March 1,R,Drug A + B,0.3,22.0
-March 1,LR,Drug A + B,0.1,19.3
-March 1,LL,Drug A + B,0.25,20.2
-March 4,N,DMSO,4.27,19.7
-March 4,L,DMSO,3.13,21.0
-March 4,R,DMSO,6.56,19.3
-March 4,LR,DMSO,7.39,22.5
-March 4,LL,DMSO,4.89,20.2
-March 4,N,Drug A,3.8,19.4
-March 4,L,Drug A,4.82,20.7
-March 4,R,Drug A,6.51,21.7
-March 4,LR,Drug A,5.94,21.2
-March 4,LL,Drug A,3.13,20.5
-March 4,N,Drug B,0.8,18.7
-March 4,L,Drug B,2.43,22.3
-March 4,R,Drug B,1.68,21.6
-March 4,LR,Drug B,3.25,21.8
-March 4,LL,Drug B,2.71,19.2
-March 4,N,Drug A + B,0.95,21.5
-March 4,L,Drug A + B,0.43,20.8
-March 4,R,Drug A + B,0.67,20.5
-March 4,LR,Drug A + B,0.22,18.5
-March 4,LL,Drug A + B,0.57,19.2
-March 8,N,DMSO,22.47,19.5
-March 8,L,DMSO,16.52,20.9
-March 8,R,DMSO,35.88,19.3
-March 8,LR,DMSO,38.96,22.3
-March 8,LL,DMSO,25.48,20.2
-March 8,N,Drug A,20.55,19.2
-March 8,L,Drug A,26.44,20.5
-March 8,R,Drug A,35.77,21.5
-March 8,LR,Drug A,32.55,20.9
-March 8,LL,Drug A,16.96,20.3
-March 8,N,Drug B,3.33,18.3
-March 8,L,Drug B,9.69,21.7
-March 8,R,Drug B,6.64,21.1
-March 8,LR,Drug B,13.14,21.2
-March 8,LL,Drug B,11.3,18.7
-March 8,N,Drug A + B,2.02,19.9
-March 8,L,Drug A + B,0.91,19.5
-March 8,R,Drug A + B,1.57,18.9
-March 8,LR,Drug A + B,0.48,17.8
-March 8,LL,Drug A + B,1.37,18.4
-March 11,N,DMSO,120.13,19.5
-March 11,L,DMSO,87.46,20.9
-March 11,R,DMSO,189.93,19.1
-March 11,LR,DMSO,202.77,22.3
-March 11,LL,DMSO,135.78,20.0
-March 11,N,Drug A,108.32,19.0
-March 11,L,Drug A,144.26,20.3
-March 11,R,Drug A,194.05,21.3
-March 11,LR,Drug A,171.08,20.7
-March 11,LL,Drug A,92.83,20.1
-March 11,N,Drug B,13.09,17.9
-March 11,L,Drug B,39.29,21.2
-March 11,R,Drug B,27.04,20.7
-March 11,LR,Drug B,54.13,20.7
-March 11,LL,Drug B,44.27,18.3
-March 11,N,Drug A + B,4.27,18.1
-March 11,L,Drug A + B,2.12,18.4
-March 11,R,Drug A + B,3.56,17.2
-March 11,LR,Drug A + B,1.07,17.2
-March 11,LL,Drug A + B,3.05,17.6
-March 15,N,DMSO,642.78,19.5
-March 15,L,DMSO,473.21,20.7
-March 15,R,DMSO,1014.03,19.1
-March 15,LR,DMSO,1092.63,22.2
-March 15,LL,DMSO,716.31,19.8
-March 15,N,Drug A,563.34,18.9
-March 15,L,Drug A,785.8,20.1
-March 15,R,Drug A,1030.56,21.2
-March 15,LR,Drug A,916.25,20.6
-March 15,LL,Drug A,499.67,20.0
-March 15,N,Drug B,51.52,17.6
-March 15,L,Drug B,155.78,20.9
-March 15,R,Drug B,108.7,20.4
-March 15,LR,Drug B,226.38,20.4
-March 15,LL,Drug B,185.68,18.0
-March 15,L,Drug A + B,4.7,17.1
-March 15,LR,Drug A + B,2.31,16.8
-March 15,LL,Drug A + B,6.47,17.0
+March 1,N,DMSO,109.0,19.8
+March 1,L,DMSO,98.6,21.1
+March 1,R,DMSO,125.6,19.5
+March 1,LR,DMSO,132.6,22.6
+March 1,LL,DMSO,113.6,20.2
+March 1,N,Drug A,104.0,19.5
+March 1,L,Drug A,113.6,20.8
+March 1,R,Drug A,125.6,21.8
+March 1,LR,Drug A,121.9,21.3
+March 1,LL,Drug A,98.6,20.6
+March 1,N,Drug B,67.1,19.0
+March 1,L,Drug B,98.6,22.7
+March 1,R,Drug B,85.5,21.9
+March 1,LR,Drug B,109.0,22.2
+March 1,LL,Drug B,101.4,19.5
+March 1,N,Drug A + B,85.5,22.9
+March 1,L,Drug A + B,67.1,21.9
+March 1,R,Drug A + B,77.3,22.0
+March 1,LR,Drug A + B,52.7,19.3
+March 1,LL,Drug A + B,72.6,20.2
+March 4,N,DMSO,195.9,19.7
+March 4,L,DMSO,175.7,21.0
+March 4,R,DMSO,227.7,19.3
+March 4,LR,DMSO,237.4,22.5
+March 4,LL,DMSO,205.4,20.2
+March 4,N,Drug A,188.1,19.4
+March 4,L,Drug A,204.4,20.7
+March 4,R,Drug A,227.1,21.7
+March 4,LR,Drug A,219.9,21.2
+March 4,LL,Drug A,175.7,20.5
+March 4,N,Drug B,109.0,18.7
+March 4,L,Drug B,160.8,22.3
+March 4,R,Drug B,141.4,21.6
+March 4,LR,Drug B,178.1,21.8
+March 4,LL,Drug B,167.1,19.2
+March 4,N,Drug A + B,115.8,21.5
+March 4,L,Drug A + B,87.7,20.8
+March 4,R,Drug A + B,102.5,20.5
+March 4,LR,Drug A + B,69.4,18.5
+March 4,LL,Drug A + B,96.8,19.2
+March 8,N,DMSO,350.4,19.5
+March 8,L,DMSO,314.6,20.9
+March 8,R,DMSO,412.7,19.3
+March 8,LR,DMSO,424.8,22.3
+March 8,LL,DMSO,366.1,20.2
+March 8,N,Drug A,339.6,19.2
+March 8,L,Drug A,370.9,20.5
+March 8,R,Drug A,412.3,21.5
+March 8,LR,Drug A,398.9,20.9
+March 8,LL,Drug A,317.5,20.3
+March 8,N,Drug B,179.6,18.3
+March 8,L,Drug B,261.0,21.7
+March 8,R,Drug B,228.7,21.1
+March 8,LR,Drug B,290.4,21.2
+March 8,LL,Drug B,275.4,18.7
+March 8,N,Drug A + B,150.8,19.9
+March 8,L,Drug A + B,114.1,19.5
+March 8,R,Drug A + B,138.0,18.9
+March 8,LR,Drug A + B,91.2,17.8
+March 8,LL,Drug A + B,131.6,18.4
+March 11,N,DMSO,630.0,19.5
+March 11,L,DMSO,563.7,20.9
+March 11,R,DMSO,739.5,19.1
+March 11,LR,DMSO,756.6,22.3
+March 11,LL,DMSO,657.6,20.0
+March 11,N,Drug A,607.6,19.0
+March 11,L,Drug A,671.7,20.3
+March 11,R,Drug A,745.1,21.3
+March 11,LR,Drug A,713.0,20.7
+March 11,LL,Drug A,575.6,20.1
+March 11,N,Drug B,290.0,17.9
+March 11,L,Drug B,426.0,21.2
+March 11,R,Drug B,373.8,20.7
+March 11,LR,Drug B,476.6,20.7
+March 11,LL,Drug B,444.2,18.3
+March 11,N,Drug A + B,195.9,18.1
+March 11,L,Drug A + B,153.3,18.4
+March 11,R,Drug A + B,183.8,17.2
+March 11,LR,Drug A + B,120.7,17.2
+March 11,LL,Drug A + B,174.2,17.6
+March 15,N,DMSO,1133.1,19.5
+March 15,L,DMSO,1017.9,20.7
+March 15,R,DMSO,1329.1,19.1
+March 15,LR,DMSO,1364.3,22.2
+March 15,LL,DMSO,1176.9,19.8
+March 15,N,Drug A,1082.0,18.9
+March 15,L,Drug A,1215.6,20.1
+March 15,R,Drug A,1336.6,21.2
+March 15,LR,Drug A,1282.8,20.6
+March 15,LL,Drug A,1037.5,20.0
+March 15,N,Drug B,468.4,17.6
+March 15,L,Drug B,690.0,20.9
+March 15,R,Drug B,608.3,20.4
+March 15,LR,Drug B,786.4,20.4
+March 15,LL,Drug B,733.7,18.0
+March 15,L,Drug A + B,202.6,17.1
+March 15,LR,Drug A + B,158.0,16.8
+March 15,LL,Drug A + B,226.6,17.0

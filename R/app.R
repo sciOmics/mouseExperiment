@@ -154,7 +154,9 @@ dashboard_app <- function() {
                tags$img(src   = "images/mouse_icon.png",
                         id    = "nav-brand-icon",
                         title = "Toggle dark mode",
-                        alt   = "Toggle dark mode")),
+                        alt   = "Toggle dark mode"),
+               beta_badge()),   # R24.8 (issue #52)
+    windowTitle = "mouseExperiment",
     id       = "main_nav",
     position = "fixed-top",
     header = tagList(
@@ -272,7 +274,13 @@ dashboard_app <- function() {
     shiny::showModal(
       shiny::modalDialog(
         title = shiny::tagList(
-          shiny::icon("triangle-exclamation"), " Disclaimer"
+          shiny::icon("triangle-exclamation"), " Disclaimer", beta_badge()
+        ),
+        # R24.8 (issue #52)
+        shiny::p(
+          shiny::strong("mouseExperiment is in beta."), " Its features, defaults and",
+          " results may still change between releases, so note the version you used:",
+          " it is under About and in every download."
         ),
         shiny::p(
           shiny::strong("mouseExperiment"), " is provided \"as is\" for research purposes only,",

@@ -7411,3 +7411,46 @@ Their AIC are comparable on the same data, which is what `drc::mselect(linreg = 
 **After the deploy:** the cache's key includes the flags, so each model compiles once more; the volume was created on 2026-10-30, so little is lost. sciOmicsVPS's "3.0 GB" figures are updated separately.
 
 **Tests** (`test-r23-model-cache.R`): the image's flags are no longer rewritten to another level.
+
+## Round 24 — the maintainer's second manual review, and the first GitHub issues (2026-12-02)
+
+**Source.** Six notes dated 2026-10-30 in `docs/MANUAL_REVIEW_NOTES.md`, from using the dashboard on the Weight demo, and the two open GitHub issues, #51 and #52. Discussed with the maintainer on 2026-12-02; each is an item here, in that order, with the decision taken.
+
+| Item | Note | Decision |
+|---|---|---|
+| R24.1 | The randomisation test's "asymptotic p-value is more than 100× smaller" warning | Keep the warning; say in plain words what the two p-values are and why they differ |
+| R24.2 | What the randomisation test is for; what about group differences? | It tests one thing, whether the arms' trajectories differ at all (treatment × time). Add each arm against the reference: only those two arms' animals permuted, Holm-adjusted, in a table under the overall test, in the R script and the downloads |
+| R24.3 | Two warnings on the Weight demo: volumes near the zero floor; every arm's cage labels from one set | The cage warning was a bug: without a cage column the analysis fills a placeholder cage "1", then warned that every arm shares it. Fixed, and the placeholder's "1" no longer shows as a Cage column. The zero-floor warning was right: the demo's tumours started at 0.6 mm³. Its volumes now start near 100 mm³ |
+| R24.4 | The reference group not showing in Growth Rates | Not reproduced: after an LME4 run on the Weight, Combo, Dose Levels and All Features demos the reference arm is in both the Growth Rates table and its plot. The maintainer rechecks it later |
+| R24.5 | Growth Delay recomputes whenever a setting changes; better as an analysis type | An analysis type, "Growth delay (time to volume)", in Tumor Growth's Statistical Model menu, run with Run Analysis: its settings in the sidebar, its own tabs (with a Kaplan-Meier plot of time to the volume), Download Results, the R script and run history |
+| R24.6 | Body Weight Trajectory needs a y-axis range | Every dashboard plot with a continuous y-axis gets "Y-axis from / to" in its Scaling section, through `style_plot(y_limits =)`, so the R script reproduces it; data outside the range are kept (zoom, not filter) |
+| R24.7 | Issue #51: a downloadable data template, and best practices for data collection | A "Download data template" button on Data Upload: one CSV with every column the dashboard reads, required first, a few example animals; `data_template()` in the package; a Help section on collecting and recording data, linked from Data Upload |
+| R24.8 | Issue #52: a "Beta" label on the splash | A "Beta" badge beside the name in the navigation bar, and in the start-up Disclaimer's title, with one sentence: features and results may still change |
+
+**The plan.** One pull request each, stacked as in Round 23, in this order: R24-A (0.60.0: R24.1, R24.3, R24.8), R24-B (0.61.0: R24.2), R24-C (0.62.0: R24.6), R24-D (0.63.0: R24.5), R24-E (0.64.0: R24.7).
+
+### R24-0 Corrections to earlier rounds
+
+| Earlier entry | Correction |
+|---|---|
+| Round 23 status, "Open for the maintainer" | **All done.** The stack (#36–#45) was merged on 2026-10-29 and `staging` renamed `development`; the `image` and `R-CMD-check` checks are required on `production`; 0.58.0 was released and sciOmicsVPS #24 rolled out that night; R23.29 was prototyped and shipped in 0.59.0 (R23-K). |
+| Round 23 status, R23.28 "In sciOmicsVPS #24" | **Done:** production has had 5 CPUs since #24's rollout (sciOmicsVPS V3-U, 2026-10-29). |
+| R23-K "the entry is 3.5 MB" | On the Mac. On the server, the first model written to the volume was 1.8 MB (2026-10-30). |
+
+## R24-A Implementation log — v0.60.0: the Weight demo's warnings, the randomisation test's words, "Beta" (R24.1, R24.3, R24.8, 2026-12-02)
+
+**R24.3, the cage warning (a bug since 0.41.0).**
+- **Why.** Without a cage column, `tumor_growth_statistics()` gives every animal the placeholder cage `"1"`, so that the animal key and the cage code need no special case. R22.3's check for reused cage labels (0.41.0) then ran on the placeholder: every arm's labels were the one label `"1"`, so every study without cages was told its cage labels "come from one set". The Weight demo has no cage column.
+- **The fix.** `tumor_growth_statistics()` checks the labels only when the data have a cage column. The placeholder's `"1"` also no longer appears as a `Cage` column in `growth_rates` (the Growth Rates table showed it) or in the AUC path's per-animal table; `bayesian_tumor_growth()`'s fallback growth rates likewise. The other analyses already skipped the check without cages (`bayesian_tumor_growth()` and `bayesian_survival()` check only a real cage column; `survival_statistics()`, `analyze_body_weight()` and the randomisation test get no placeholder).
+
+**R24.3, the Weight demo's volumes.**
+- **Why.** The warning that the median volume (5.42) is close to the zero floor (2 mm³) was right. The demo's tumours started at 0.6 mm³ (the day-0 median) and grew 780-fold in two weeks, to 486 mm³ in DMSO. No study enrols tumours that small, and half of all the volumes were below 5.4 mm³, within a few units of the floor.
+- **The change** (`data-raw/weight_demo_volumes.R`). Each volume becomes 100 × (volume / 0.625)^0.35, to 0.1 mm³. The day-0 median is 100 mm³; DMSO's day-14 median is 1,177 mm³, a doubling time of about 4 days. A power of the old volume keeps each animal's curve, the arms' order and the scatter between animals; every growth rate on the log scale is multiplied by 0.35. The weights are unchanged.
+- **Measured** (day-14 medians, mm³): DMSO 1,177, Drug A 1,216, Drug B 690, Drug A + B 203. LME4 on the demo now gives no warning.
+- **Toxicity, with tumour mass removed** (the dashboard's default, 1 mg/mm³), each animal's worst net change, median by arm: DMSO −7.3 % (was −5.5 %), Drug A −8.4 % (−7.1 %), Drug B −10.6 % (−8.6 %), Drug A + B −21.5 % (−21.0 %). The larger tumours weigh more; the same three combination animals, and only they, cross 20 % (R23.24 holds).
+
+**R24.1, the randomisation test's warning.** The status line reads "Randomisation p = … The model's p-value for the same question (likelihood-ratio test) = …", and when the two differ by more than 100-fold: "The model's p-value rests on an approximation that holds only with many animals per arm; with groups this small it comes out too small. The randomisation p-value makes no such approximation: report it." The test itself is unchanged.
+
+**R24.8, "Beta" (issue #52).** `beta_badge()`, a small amber "Beta" pill, beside "mouseExperiment" in the navigation bar and in the Disclaimer's title. The Disclaimer opens with "mouseExperiment is in beta. Its features, defaults and results may still change between releases, so note the version you used: it is under About and in every download." The browser tab's title stays "mouseExperiment" (`windowTitle`), which `navbarPage()` would otherwise build from the brand's text, "Beta" included.
+
+**Tests** (`test-r24-fixes.R`): no cage warning and no `Cage` column without cages, in the LME4 and AUC paths, while reused real labels still warn; the demo's volumes (day-0 and day-14 medians, the arms' order, no zero-floor warning, the CSV and the dataset identical); the new warning rendered from a result; the badge in the navigation bar and the Disclaimer. `test-round21-background.R` now expects the status line's new wording. Full suite: 3,112 passed, 0 failed, 1 skipped (brms is installed, so its missing-package path cannot run).

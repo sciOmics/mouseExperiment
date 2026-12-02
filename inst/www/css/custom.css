@@ -44,6 +44,23 @@ body {
   transform: rotate(-8deg) scale(1.1);
 }
 
+/* "Beta" badge: navbar brand and the start-up Disclaimer (R24.8, issue #52) */
+.beta-badge {
+  display: inline-block;
+  margin-left: 0.6rem;
+  padding: 0.15em 0.55em;
+  border-radius: 0.8em;
+  background: var(--warning-color);
+  color: #1f1f1f;
+  font-size: 0.55em;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  vertical-align: middle;
+  cursor: default;
+}
+
 /* BS5: .navbar-brand */
 .navbar .navbar-brand,
 .navbar-brand {

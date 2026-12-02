@@ -880,6 +880,8 @@ tumor_growth_statistics <- function(df,
   growth_rates <- tgs_compute_growth_rates(auc_df, treatment_column, id_column,
                                            cage_column, time_column, volume_column,
                                            zero_floor = floor_value)
+  # R24.3: without a cage column the placeholder's "1" is not a cage.
+  if (no_cage_mode && !is.null(growth_rates)) growth_rates$Cage <- NULL
 
   # CODE_REVIEW.md T1 / R20.3 -- the model's random effects grouped on the raw
   # ID, so mouse "1" in Control and mouse "1" in DrugA were one animal. With IDs
@@ -921,7 +923,9 @@ tumor_growth_statistics <- function(df,
   cage_structure <- classify_cage_structure(
     analysis_df, cage_column, id_column, treatment_column
   )
-  warn_reused_cage_labels(analysis_df, cage_column, treatment_column)   # R22.3
+  # R22.3. R24.3: not on the placeholder, which gives every arm the cage "1"
+  # and so warned on every study without a cage column.
+  if (!no_cage_mode) warn_reused_cage_labels(analysis_df, cage_column, treatment_column)
   cage_analysis$structure <- cage_structure
   cage_handling <- resolve_cage_handling(cage_structure, handle_cage_effects,
                                          verbose = verbose)
@@ -992,6 +996,8 @@ tumor_growth_statistics <- function(df,
                 call. = FALSE)
         NULL
       })
+    if (no_cage_mode && !is.null(auc_analysis$individual))   # R24.3
+      auc_analysis$individual$Cage <- NULL
   }
 
   # Return the results for AUC model

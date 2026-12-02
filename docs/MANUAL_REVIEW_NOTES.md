@@ -30,6 +30,13 @@ mouseExperiment:
 - [] The dose response analysis: does this assume a linear relationship? Can it capture others (e.g. polynomial) or describe the most parsimonous fit? The plotting function allows Linear and LOESS trend line fits. Perhaps we should include other common fits? 
 - [] Do we want to move the "staging" environment so that it is no longer on a staging subdomain and is instead run local? This would free resources on the VPS. If so, we will want to change the name of "staging" to "development"
 
+2026-10-30
+- [] Permutation test on weight demo data set: " The asymptotic p-value is more than 100× smaller than the randomisation p-value. At these group sizes the chi-square approximation to the mixed-model likelihood-ratio test is unreliable, and the randomisation result is the one to report."
+- [] What is the use of having the permutation test? "Randomisation test of the treatment x time interaction;" is it only obtaining a p-value for that? What about for group differences? 
+- [] Tumor growth lme4 anlaysis on weight demo data set returns: " Analysis completed with 2 warning(s): tumor_growth_statistics(): the median volume (5.42) is close to the zero floor (2 mm3). Are the volumes in mm3? Set volume_units (or zero_floor) to match. Every arm's cage labels come from one set (1), so each label is read as one cage holding several arms. If cages are numbered within each arm, make the labels unique first: label_cages(), or 'Numbered within each arm' under Study Design on the dashboard."
+- [] Why is the reference group not showing in the "Growth Rates" tab? 
+- [] Growth delay tab could benefit from a box the user clicks to do the analysis instead of automatically doing it whenever values are changed. Actually, it is probably better as a analysis type (i.e. under the statistical model drop down menu). 
+- [] The "Body Weight Trajectory" needs a way for the user to adjust the y-axis scale. For example, a user may want to set the range from 10 - 20. 
 
 
 
