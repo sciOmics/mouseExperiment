@@ -38,10 +38,12 @@ test_that("R20.51: every non-Bayesian README example runs", {
     code <- paste(b, collapse = "\n")
     if (grepl("bayesian_", code)) next
     env <- new.env(parent = globalenv())
-    res <- tryCatch({
+    # In an empty temporary folder: an example may write a file, as
+    # data_template("my_study.csv") does (R24.7), and it must not land in tests/.
+    res <- withr::with_dir(withr::local_tempdir(), tryCatch({
       suppressMessages(suppressWarnings(eval(parse(text = code), envir = env)))
       "ok"
-    }, error = function(e) conditionMessage(e))
+    }, error = function(e) conditionMessage(e)))
     expect_identical(res, "ok", info = paste0("README block failed:\n", code))
     ran <- ran + 1L
   }
