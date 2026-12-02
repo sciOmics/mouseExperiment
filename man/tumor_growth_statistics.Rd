@@ -161,7 +161,10 @@ model's own p-values it assumes neither the Kenward-Roger / Satterthwaite
 denominator-df approximation nor normal random effects — but it is only valid
 if \code{unit} matches how the study actually randomised, so the unit is an
 explicit choice rather than a default. See \code{\link{perm_spec}}.
-CODE_REVIEW.md H.3.}
+CODE_REVIEW.md H.3. With more than two arms each arm is also tested
+against \code{reference_group}, Holm-adjusted, in
+\code{permutation_test$by_arm} (R24.2; see
+\code{\link{trajectory_permutation_test}}).}
 
 \item{volume_units}{Units of the volume column, \code{"mm3"} (default) or
 \code{"cm3"}. Used for the zero floor, and to warn when the volumes do not

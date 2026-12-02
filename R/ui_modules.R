@@ -77,6 +77,43 @@ effects_help <- function(unit = "animal") {
   )
 }
 
+#' "Y-axis from / to" for a plot with a continuous y axis (R24.6)
+#'
+#' Blank keeps the plot's own range; the data outside the range are kept,
+#' only the view changes ([style_plot()]'s `y_limits`).
+#' @param ns The module's namespace function.
+#' @param id The inputs' stem: `<id>_from` and `<id>_to`.
+#' @return A tag list.
+#' @keywords internal
+y_range_inputs <- function(ns, id) {
+  tip <- help_tip(paste(
+    "The part of the y axis shown. Leave either end blank for the plot's own.",
+    "Nothing is removed: data outside the range are kept, out of view."))
+  # One label over both, so the two boxes line up in a narrow panel.
+  tags$div(class = "form-group y-range-inputs",
+    tags$label(class = "control-label", "Y-axis range", tip),
+    fluidRow(
+      column(6, numericInput(ns(paste0(id, "_from")), "from", value = NA)),
+      column(6, numericInput(ns(paste0(id, "_to")), "to", value = NA))))
+}
+
+#' The range set by y_range_inputs(), for style_plot(y_limits =)
+#'
+#' @param input The module's input.
+#' @param id The inputs' stem.
+#' @param log Whether the y axis is log10, where an end of 0 or below is left
+#'   open.
+#' @return NULL when both ends are blank, or while they are the wrong way
+#'   round (as while typing); otherwise two numbers, NA for an open end.
+#' @keywords internal
+y_range_value <- function(input, id, log = FALSE) {
+  num <- function(v) if (is.numeric(v) && length(v) == 1L && is.finite(v)) as.numeric(v) else NA_real_
+  r <- c(num(input[[paste0(id, "_from")]]), num(input[[paste0(id, "_to")]]))
+  if (isTRUE(log)) r[!is.na(r) & r <= 0] <- NA_real_
+  if (all(is.na(r)) || (!anyNA(r) && r[1] >= r[2])) return(NULL)
+  r
+}
+
 # Helper: collapsible section for the plot control panel.
 # Starts collapsed; click the header to expand.
 ctrl_section <- function(id, icon_nm, title, ...) {

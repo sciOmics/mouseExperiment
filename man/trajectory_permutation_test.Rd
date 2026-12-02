@@ -14,7 +14,8 @@ trajectory_permutation_test(
   transform = c("log", "sqrt", "none"),
   spec = perm_spec(),
   verbose = FALSE,
-  zero_floor = 2
+  zero_floor = 2,
+  reference_group = NULL
 )
 }
 \arguments{
@@ -35,6 +36,16 @@ trajectory_permutation_test(
 the log (CODE_REVIEW.md R20.32): 2 for mm3 (the default), 0.002 for cm3.
 \code{\link[=tumor_growth_statistics]{tumor_growth_statistics()}} passes its own floor, so both test the same
 response.}
+
+\item{reference_group}{Optional: the reference arm. With more than two
+arms, each other arm is also tested against it (CODE_REVIEW.md R24.2).
+The overall test asks whether the arms' trajectories differ at all; it
+does not say which arms differ. Each arm's test is the same test on only
+that arm's and the reference's units, so it asks whether that arm's
+growth differs from the reference's. Its p-values are corrected over the
+arms by Holm's method. \code{\link[=tumor_growth_statistics]{tumor_growth_statistics()}} passes its own
+reference. Each arm's test refits the models as often as the overall
+test, on fewer animals.}
 }
 \value{
 A list with:
@@ -60,6 +71,15 @@ interpreting a null result as evidence of no effect.}
 \item{lrt_p_asymptotic}{The chi-square LRT p-value, for comparison. A large
 discrepancy against \code{p_value} is a signal that the asymptotic approximation
 is not to be trusted on this dataset.}
+\item{by_arm}{With \code{reference_group} and more than two arms, one row per
+other arm (R24.2): \code{Treatment}, \code{Reference}, \code{N_Arm} and \code{N_Reference}
+(the units permuted), \code{Statistic}, \code{P_Value} (that arm against the
+reference), \code{P_Adjusted} (Holm, over the arms), \code{Model_P} (the
+chi-square LRT p-value for the same question), \code{Min_Attainable_P},
+\code{Exact} and \code{Note} (why a row has no p-value, or that p < 0.05 cannot
+be reached). Otherwise NULL.}
+\item{reference_group, p_adjust_method}{The reference (NULL without one)
+and \code{"holm"}.}
 }
 \description{
 Tests the global null that treatment has no effect on the growth trajectory, by
@@ -107,6 +127,14 @@ trajectory_permutation_test(
   master_synthetic_data,
   spec = perm_spec(unit = "mouse", n_perm = 199, seed = 1)
 )
+\donttest{
+# Each arm against the vehicle as well (R24.2).
+pt <- trajectory_permutation_test(
+  master_synthetic_data, reference_group = "Vehicle",
+  spec = perm_spec(unit = "mouse", n_perm = 99, seed = 1)
+)
+pt$by_arm
+}
 }
 \seealso{
 \code{\link[=perm_spec]{perm_spec()}}, \code{\link[=tumor_growth_statistics]{tumor_growth_statistics()}}

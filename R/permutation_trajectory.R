@@ -174,6 +174,15 @@ enumerate_label_perms <- function(labels) {
 #'   the log (CODE_REVIEW.md R20.32): 2 for mm3 (the default), 0.002 for cm3.
 #'   [tumor_growth_statistics()] passes its own floor, so both test the same
 #'   response.
+#' @param reference_group Optional: the reference arm. With more than two
+#'   arms, each other arm is also tested against it (CODE_REVIEW.md R24.2).
+#'   The overall test asks whether the arms' trajectories differ at all; it
+#'   does not say which arms differ. Each arm's test is the same test on only
+#'   that arm's and the reference's units, so it asks whether that arm's
+#'   growth differs from the reference's. Its p-values are corrected over the
+#'   arms by Holm's method. [tumor_growth_statistics()] passes its own
+#'   reference. Each arm's test refits the models as often as the overall
+#'   test, on fewer animals.
 #' @return A list with:
 #'   \item{p_value}{Two-sided permutation p-value, `(1 + #{T* >= T}) / (1 + n_perm)`
 #'     so it is never exactly zero.}
@@ -197,12 +206,29 @@ enumerate_label_perms <- function(labels) {
 #'   \item{lrt_p_asymptotic}{The chi-square LRT p-value, for comparison. A large
 #'     discrepancy against `p_value` is a signal that the asymptotic approximation
 #'     is not to be trusted on this dataset.}
+#'   \item{by_arm}{With `reference_group` and more than two arms, one row per
+#'     other arm (R24.2): `Treatment`, `Reference`, `N_Arm` and `N_Reference`
+#'     (the units permuted), `Statistic`, `P_Value` (that arm against the
+#'     reference), `P_Adjusted` (Holm, over the arms), `Model_P` (the
+#'     chi-square LRT p-value for the same question), `Min_Attainable_P`,
+#'     `Exact` and `Note` (why a row has no p-value, or that p < 0.05 cannot
+#'     be reached). Otherwise NULL.}
+#'   \item{reference_group, p_adjust_method}{The reference (NULL without one)
+#'     and `"holm"`.}
 #' @seealso [perm_spec()], [tumor_growth_statistics()]
 #' @examples
 #' trajectory_permutation_test(
 #'   master_synthetic_data,
 #'   spec = perm_spec(unit = "mouse", n_perm = 199, seed = 1)
 #' )
+#' \donttest{
+#' # Each arm against the vehicle as well (R24.2).
+#' pt <- trajectory_permutation_test(
+#'   master_synthetic_data, reference_group = "Vehicle",
+#'   spec = perm_spec(unit = "mouse", n_perm = 99, seed = 1)
+#' )
+#' pt$by_arm
+#' }
 #' @export
 trajectory_permutation_test <- function(df,
                                         time_column      = "Day",
@@ -213,7 +239,8 @@ trajectory_permutation_test <- function(df,
                                         transform        = c("log", "sqrt", "none"),
                                         spec             = perm_spec(),
                                         verbose          = FALSE,
-                                        zero_floor       = 2) {
+                                        zero_floor       = 2,
+                                        reference_group  = NULL) {
   transform <- match.arg(transform)
   if (!inherits(spec, "perm_spec")) {
     stop("`spec` must come from perm_spec(). ",
@@ -293,6 +320,14 @@ trajectory_permutation_test <- function(df,
   }
   unit_labels <- stats::setNames(unit_tbl$trt, unit_tbl$unit)
   n_units <- length(unit_labels)
+  arms <- sort(unique(unit_tbl$trt))
+  if (!is.null(reference_group)) {
+    reference_group <- as.character(reference_group)
+    if (length(reference_group) != 1L || !reference_group %in% arms) {
+      stop("`reference_group` must be one of the arms: ",
+           paste(arms, collapse = ", "), ".", call. = FALSE)
+    }
+  }
   if (n_units < 3L) {
     stop("Only ", n_units, " exchangeable ", spec$unit,
          "(s) \u2014 too few to permute.", call. = FALSE)
@@ -426,6 +461,20 @@ trajectory_permutation_test <- function(df,
     (1 + sum(perm_stats[ok] >= observed - 1e-9)) / (1 + n_ok)
   }
 
+  # R24.2: each arm against the reference.
+  by_arm <- NULL
+  if (!is.null(reference_group) && length(arms) > 2L) {
+    trt <- df[[treatment_column]]
+    order_of <- if (is.factor(trt)) intersect(levels(trt), arms) else arms
+    by_arm <- me_perm_by_arm(
+      df, treatment_column, reference_group, setdiff(order_of, reference_group),
+      unit = spec$unit,
+      args = list(time_column = time_column, volume_column = volume_column,
+                  treatment_column = treatment_column, id_column = id_column,
+                  cage_column = cage_column, transform = transform, spec = spec,
+                  verbose = verbose, zero_floor = zero_floor))
+  }
+
   me_result(list(
     p_value                = p_value,
     observed_statistic     = observed,
@@ -441,6 +490,9 @@ trajectory_permutation_test <- function(df,
     n_distinct_statistics  = n_distinct_stats,
     min_attainable_p       = min_p,
     lrt_p_asymptotic       = lrt_p_asym,
+    by_arm                 = by_arm,
+    reference_group        = reference_group,
+    p_adjust_method        = "holm",
     transform_used         = transform,
     method = paste0(
       "Randomisation test of the treatment x time interaction; ML ",
@@ -451,4 +503,107 @@ trajectory_permutation_test <- function(df,
       else paste0(n_draw, " sampled permutations"),
       " of treatment labels at the ", spec$unit, " level")
   ), "me_permutation")
+}
+
+#' Each arm against the reference -- CODE_REVIEW.md R24.2
+#'
+#' The overall test says whether the arms' trajectories differ at all, not
+#' which arms differ. Each row here is the same test on only one arm's and the
+#' reference's units: relabelling them is valid under the null that the two
+#' arms grow alike, whatever the other arms do. The p-values are corrected
+#' over the arms by Holm's method, which holds whatever the dependence between
+#' them (they share the reference's animals).
+#'
+#' @param df The data the overall test was given.
+#' @param treatment_column Its treatment column.
+#' @param reference_group The reference arm.
+#' @param others The other arms, in the order to report them.
+#' @param unit "mouse" or "cage", for the notes.
+#' @param args The other arguments of [trajectory_permutation_test()].
+#' @return A data frame, one row per arm (see `by_arm` there).
+#' @noRd
+#' @keywords internal
+me_perm_by_arm <- function(df, treatment_column, reference_group, others, unit, args) {
+  trt <- as.character(df[[treatment_column]])
+  failed <- character(0)
+  rows <- lapply(others, function(a) {
+    if (isTRUE(args$verbose)) message("Randomisation test: ", a, " against ", reference_group)
+    other_warnings <- character(0)
+    r <- tryCatch(withCallingHandlers(
+      do.call(trajectory_permutation_test,
+              c(list(df = df[trt %in% c(reference_group, a), , drop = FALSE]), args)),
+      warning = function(w) {
+        # The resolution warning is the row's Min_Attainable_P and Note.
+        msg <- conditionMessage(w)
+        if (!grepl("distinct label assignments", msg, fixed = TRUE))
+          other_warnings <<- c(other_warnings, msg)
+        invokeRestart("muffleWarning")
+      }), error = function(e) e)
+    if (inherits(r, "error")) {
+      failed <<- c(failed, sprintf("%s: %s", a, conditionMessage(r)))
+      return(data.frame(Treatment = a, Reference = reference_group,
+                        N_Arm = NA_integer_, N_Reference = NA_integer_,
+                        Statistic = NA_real_, P_Value = NA_real_, P_Adjusted = NA_real_,
+                        Model_P = NA_real_, Min_Attainable_P = NA_real_, Exact = NA,
+                        Note = paste("Not run:", conditionMessage(r)),
+                        stringsAsFactors = FALSE))
+    }
+    sizes <- r$group_sizes
+    note <- c(if (r$min_attainable_p > 0.05)
+                sprintf("p < 0.05 cannot be reached with these %ss", unit),
+              other_warnings)
+    data.frame(Treatment = a, Reference = reference_group,
+               N_Arm = as.integer(sizes[[a]]), N_Reference = as.integer(sizes[[reference_group]]),
+               Statistic = r$observed_statistic, P_Value = r$p_value, P_Adjusted = NA_real_,
+               Model_P = r$lrt_p_asymptotic, Min_Attainable_P = r$min_attainable_p,
+               Exact = isTRUE(r$exhaustive), Note = paste(note, collapse = "; "),
+               stringsAsFactors = FALSE)
+  })
+  out <- do.call(rbind, rows)
+  ok <- !is.na(out$P_Value)
+  if (any(ok)) out$P_Adjusted[ok] <- stats::p.adjust(out$P_Value[ok], method = "holm")
+  rownames(out) <- NULL
+
+  if (length(failed)) {
+    warning("The randomisation test of an arm against ", reference_group,
+            " could not be run (", paste(failed, collapse = "; "), ").", call. = FALSE)
+  }
+  floor_arms <- out$Treatment[ok & out$Min_Attainable_P > 0.05]
+  if (length(floor_arms)) {
+    warning(sprintf(paste0(
+      "Against %s, %s cannot reach p < 0.05 at the %s level: two arms of these sizes ",
+      "allow too few distinct relabellings. See Min_Attainable_P in $by_arm."),
+      reference_group, paste(floor_arms, collapse = ", "), unit), call. = FALSE)
+  }
+  out
+}
+
+#' The randomisation test as one table -- CODE_REVIEW.md R24.2
+#'
+#' The overall test, then each arm against the reference: the dashboard's
+#' download and report.
+#'
+#' @param pt A [trajectory_permutation_test()] result.
+#' @return A data frame, or NULL without a result.
+#' @noRd
+#' @keywords internal
+me_perm_table <- function(pt) {
+  if (is.null(pt) || !is.numeric(pt$p_value)) return(NULL)
+  out <- data.frame(
+    Comparison = "All arms: does any arm grow differently?",
+    Unit = pt$unit %||% NA_character_, N_Units = as.integer(pt$n_units %||% NA),
+    Statistic = pt$observed_statistic %||% NA_real_, P_Value = pt$p_value,
+    P_Adjusted = NA_real_, Model_P = pt$lrt_p_asymptotic %||% NA_real_,
+    Min_Attainable_P = pt$min_attainable_p %||% NA_real_, Exact = isTRUE(pt$exhaustive),
+    Note = "", stringsAsFactors = FALSE)
+  ba <- pt$by_arm
+  if (is.data.frame(ba) && nrow(ba)) {
+    out <- rbind(out, data.frame(
+      Comparison = paste(ba$Treatment, "vs", ba$Reference),
+      Unit = out$Unit, N_Units = ba$N_Arm + ba$N_Reference, Statistic = ba$Statistic,
+      P_Value = ba$P_Value, P_Adjusted = ba$P_Adjusted, Model_P = ba$Model_P,
+      Min_Attainable_P = ba$Min_Attainable_P, Exact = ba$Exact, Note = ba$Note,
+      stringsAsFactors = FALSE))
+  }
+  out
 }

@@ -65,7 +65,8 @@
     tables = c(power_table = "Power by N per group")),
   me_permutation = list(
     title = function(x) "Randomisation test of the treatment x time interaction",
-    tables = character(0),
+    # R24.2: each arm against the reference, when there was one.
+    tables = c(by_arm = "Each arm against the reference: those two arms' units only, Holm-adjusted"),
     about = function(x) c(sprintf("p = %s (%s, %d permutations of %d %s units)",
                                   format(signif(x$p_value, 3)), x$method %||% "",
                                   as.integer(x$n_perm %||% NA), as.integer(x$n_units %||% NA),

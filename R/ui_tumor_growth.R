@@ -53,8 +53,9 @@ tumorGrowthUI <- function(id) {
                        tagList("Run randomisation test of treatment \u00d7 time", help_tip(paste(
                          "A permutation test of whether the arms' growth rates differ, which",
                          "needs neither the model's degrees-of-freedom approximation nor",
-                         "normal random effects. Each permutation refits the model, so it",
-                         "takes longer."))),
+                         "normal random effects. With more than two arms, each arm is also",
+                         "tested against the reference (Holm-adjusted). Each permutation",
+                         "refits the model, so it takes longer."))),
                        value = FALSE),
           conditionalPanel(ns = ns, condition = "input.tg_run_perm == true",
             uiOutput(ns("tg_perm_unit_note")),
@@ -785,8 +786,16 @@ tumorGrowthUI <- function(id) {
                         selected = "linear"
                       ),
                       numericInput(ns("tg_opt_xstart"), "X-axis start (Day)",
-                                   value = 0, min = 0, step = 1)
+                                   value = 0, min = 0, step = 1),
+                      y_range_inputs(ns, "tg_ylim_growth")   # R24.6
                     ),
+                    # R24.6: each plot keeps its own range; their units differ.
+                    conditionalPanel(ns = ns, "input.tg_plot_selector == 'growth_rate'",
+                      y_range_inputs(ns, "tg_ylim_rates")),
+                    conditionalPanel(ns = ns, "input.tg_plot_selector == 'auc'",
+                      y_range_inputs(ns, "tg_ylim_auc")),
+                    conditionalPanel(ns = ns, "input.tg_plot_selector == 'waterfall'",
+                      y_range_inputs(ns, "tg_ylim_waterfall")),
                     sliderInput(ns("tg_opt_text_size"), "Text size (pt)",
                                 min = 10, max = 24, value = 16, step = 1),
                     conditionalPanel(ns = ns,

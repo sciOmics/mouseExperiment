@@ -663,7 +663,10 @@ tgs_compute_auc <- function(auc_df, id_column, treatment_column, cage_column,
 #'   denominator-df approximation nor normal random effects — but it is only valid
 #'   if \code{unit} matches how the study actually randomised, so the unit is an
 #'   explicit choice rather than a default. See \code{\link{perm_spec}}.
-#'   CODE_REVIEW.md H.3.
+#'   CODE_REVIEW.md H.3. With more than two arms each arm is also tested
+#'   against \code{reference_group}, Holm-adjusted, in
+#'   \code{permutation_test$by_arm} (R24.2; see
+#'   \code{\link{trajectory_permutation_test}}).
 #'
 #' @return A list containing the following components:
 #' \describe{
@@ -1278,7 +1281,8 @@ tumor_growth_statistics <- function(df,
           transform        = transform,
           spec             = permutation_test,
           verbose          = verbose,
-          zero_floor       = floor_value
+          zero_floor       = floor_value,
+          reference_group  = reference_group   # R24.2: each arm against it
         ),
         error = function(e) {
           warning("Permutation test skipped: ", conditionMessage(e),

@@ -18,7 +18,8 @@ style_plot(
   legend_title = NULL,
   legend_position = NULL,
   y_scale = c("linear", "log10"),
-  x_limits = NULL
+  x_limits = NULL,
+  y_limits = NULL
 )
 }
 \arguments{
@@ -42,8 +43,13 @@ inside the plot: \code{"inplot_tl"}, \code{"inplot_tr"}, \code{"inplot_bl"}, \co
 
 \item{y_scale}{\code{"linear"} or \code{"log10"}.}
 
-\item{x_limits}{Two numbers, the x-axis range shown (the data outside it are
-kept, as with \code{\link[ggplot2:coord_cartesian]{ggplot2::coord_cartesian()}}).}
+\item{x_limits, y_limits}{Two numbers, the range of the x or y axis shown;
+either may be \code{NA}, which leaves that end as it is (since 0.62.0). The
+data outside the range are kept, as with \code{\link[ggplot2:coord_cartesian]{ggplot2::coord_cartesian()}}:
+the view zooms, nothing is dropped. With \code{y_scale = "log10"} the y range
+is on the volume scale and must be positive; a bound of 0 or below is
+dropped with a warning. An axis not given keeps the range the plot
+already had (CODE_REVIEW.md R24.6).}
 }
 \value{
 The styled ggplot.
@@ -51,7 +57,7 @@ The styled ggplot.
 \description{
 The dashboard's plot options as one function: a theme, colours and shapes
 for the groups, titles and axis labels, the text size, the legend's place,
-a log scale and the x-axis range. The R script in the dashboard's Download
+a log scale and the axis ranges. The R script in the dashboard's Download
 Results calls it with the options you chose, so its plots look like the
 dashboard's (R22 proposal F9). Each argument left \code{NULL} leaves that part of
 the plot as it is.
@@ -60,4 +66,6 @@ the plot as it is.
 p <- plot_tumor_growth(master_synthetic_data, cage_column = "Cage")
 style_plot(p, theme = "classic", title = "Tumour growth", text_size = 14,
            legend_position = "bottom", y_scale = "log10")
+# Zoom to 0-1,000 mm3 from day 7; the larger tumours are kept, out of view.
+style_plot(p, x_limits = c(7, NA), y_limits = c(0, 1000))
 }

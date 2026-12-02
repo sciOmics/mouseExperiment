@@ -1288,10 +1288,15 @@ tumor_growth_server <- function(id, rv) {
         "warning")
     } else NULL
 
+    by_arm <- tg_perm_by_arm_ui(pt)
     tagList(
       tags$hr(),
       h4("Randomisation test of the treatment \u00d7 time interaction"),
       p(class = "text-muted", pt$method),
+      # R24.2: what the test answers, and what it does not.
+      p("It asks one question: does any arm's tumour growth differ from the others'? ",
+        "A small p-value says at least one does; it does not say which.",
+        if (!is.null(by_arm)) " The table below tests each arm against the reference."),
       status_alert(sprintf(
         "Randomisation p = %.4f (%s). The model's p-value for the same question (likelihood-ratio test) = %.3g.",
         pt$p_value,
@@ -1310,6 +1315,7 @@ tumor_growth_server <- function(id, rv) {
           "warning")
       },
       floor_note,
+      by_arm,
       p(class = "text-muted",
         strong("Unit randomised: "), pt$unit,
         " \u2014 ", pt$n_units, " exchangeable units.")
@@ -1757,4 +1763,44 @@ tumor_growth_server <- function(id, rv) {
     cancel_input          = "tg_cancel_perm")
 
   })
+}
+
+#' Each arm against the reference, under the randomisation test (R24.2)
+#'
+#' @param pt The test's result, with `by_arm` from
+#'   [trajectory_permutation_test()].
+#' @return A tag list, or NULL when the run had no per-arm tests (two arms,
+#'   or a result from before 0.61.0).
+#' @keywords internal
+tg_perm_by_arm_ui <- function(pt) {
+  ba <- pt$by_arm
+  if (!is.data.frame(ba) || !nrow(ba)) return(NULL)
+  ref <- ba$Reference[1]
+  fp <- function(x) if (is.na(x)) "" else format_pval(x)
+  units <- if (identical(pt$unit, "cage")) "cages" else "animals"
+  has_note <- any(nzchar(ba$Note))
+  head_cells <- c("Arm", "Randomisation p", "Holm-adjusted p", "Model p (likelihood ratio)",
+                  "Smallest attainable p", paste(if (identical(pt$unit, "cage")) "Cages" else "Animals", "(arm + reference)"),
+                  if (has_note) "Note")
+  tagList(
+    h5(strong(paste("Each arm against", ref))),
+    p(class = "text-muted", sprintf(paste0(
+      "Each row repeats the test with only that arm's and %s's %s relabelled, so it ",
+      "asks whether that arm's growth differs from %s's. The p-values are corrected ",
+      "over the %d arms by Holm's method."), ref, units, ref, nrow(ba))),
+    tags$table(
+      class = "table table-condensed table-striped", style = "width:auto;",
+      tags$thead(tags$tr(lapply(head_cells, tags$th))),
+      tags$tbody(lapply(seq_len(nrow(ba)), function(i) {
+        adj <- ba$P_Adjusted[i]
+        tags$tr(
+          tags$td(ba$Treatment[i]),
+          tags$td(fp(ba$P_Value[i])),
+          tags$td(if (!is.na(adj) && adj < 0.05) strong(fp(adj)) else fp(adj)),
+          tags$td(fp(ba$Model_P[i])),
+          tags$td(fp(ba$Min_Attainable_P[i])),
+          tags$td(if (is.na(ba$N_Arm[i])) "" else paste(ba$N_Arm[i], "+", ba$N_Reference[i])),
+          if (has_note) tags$td(ba$Note[i]))
+      })))
+  )
 }
