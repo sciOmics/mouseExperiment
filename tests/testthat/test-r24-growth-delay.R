@@ -46,7 +46,7 @@ test_that("R24.5: plot_growth_delay() draws each arm's Kaplan-Meier curve of the
   d <- p$data[p$data$Treatment == "Drug", ]
   expect_equal(d$Time, c(0, 30, log(10) / 0.07, log(10) / 0.065, 40))
   expect_equal(d$Remaining, c(1, 1, 2 / 3, 1 / 3, 1 / 3))
-  geoms <- vapply(p$layers, function(l) class(l$geom)[1], "")
+  geoms <- unname(vapply(p$layers, function(l) class(l$geom)[1], ""))   # ggplot2 4 names the layers
   expect_identical(geoms, c("GeomHline", "GeomStep", "GeomPoint"))
   marks <- p$layers[[3]]$data
   expect_equal(marks$Time, c(30, 40))
@@ -57,7 +57,7 @@ test_that("R24.5: plot_growth_delay() draws each arm's Kaplan-Meier curve of the
   expect_match(p$labels$subtitle, "Dashed line: the median", fixed = TRUE)
   # Without the line and the marks: neither layer, and no subtitle.
   bare <- plot_growth_delay(gd, show_median = FALSE, show_censored = FALSE)
-  expect_identical(vapply(bare$layers, function(l) class(l$geom)[1], ""), "GeomStep")
+  expect_identical(unname(vapply(bare$layers, function(l) class(l$geom)[1], "")), "GeomStep")
   expect_null(bare$labels$subtitle)
   expect_identical(bare$labels$title, "Time to a tumour volume of 1000")
   expect_error(plot_growth_delay(list(a = 1)), "result of growth_delay")
