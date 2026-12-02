@@ -42,7 +42,15 @@ dataUploadUI <- function(id) {
               )),
               fileInput(ns("data_file"), NULL,
                        accept = ".csv"),
-              uiOutput(ns("file_validation_msg"))
+              uiOutput(ns("file_validation_msg")),
+              # R24.7 (issue #51): a template to start from, and how to keep
+              # records the dashboard can read.
+              tags$p(style = "font-size:12px; margin:0;",
+                downloadLink(ns("download_template"),
+                             tagList(icon("download"), " Download data template (CSV)")),
+                " \u2014 every column the dashboard reads, filled in for eight example animals. ",
+                actionLink(ns("help_collecting"),
+                           tagList(icon("clipboard-list"), " How to collect and record data")))
             )
           )
         )

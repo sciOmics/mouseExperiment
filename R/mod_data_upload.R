@@ -34,6 +34,28 @@ data_upload_server <- function(id, rv) {
     gc()
   }
 
+  # R24.7 (issue #51): the data template, and the Help section on collecting
+  # and recording data.
+  output$download_template <- downloadHandler(
+    filename = "mouseExperiment_data_template.csv",
+    content = function(file) {
+      data_template(file)
+      shinyjs::runjs("window.trackDownload('data', 'template', 'csv');")
+    })
+  # Help sits in the navbar's right-hand list (navbar.js moves it there), out
+  # of reach of updateNavbarPage(), so the link clicks its tab as a user would,
+  # then scrolls the section to just below the fixed navbar.
+  observeEvent(input$help_collecting, {
+    shinyjs::runjs(paste0(
+      "$('#nav-right a[data-value=\"Help\"]').click();",
+      "setTimeout(function () {",
+      "  var e = document.getElementById('help-collecting-data'); if (!e) return;",
+      "  var nav = document.querySelector('.navbar');",
+      "  window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY -",
+      "    (nav ? nav.offsetHeight : 0) - 10);",
+      "}, 300);"))
+  })
+
   # Reactive value to store uploaded data
   rv$uploaded_data <- NULL
   rv$data_valid <- FALSE

@@ -7576,3 +7576,53 @@ Other test files:
 - `test-endpoints.R`'s dashboard test now runs the delay as its own type and reads the script's `result`.
 - `test-docs-current.R` counts the models apart from the delay.
 - Both tests that source the R script use `withr::with_dir()` (see R24-C).
+
+## R24-E Implementation log — v0.64.0: a data template, and how to collect and record data (R24.7, issue #51, 2026-12-02)
+
+**Why.** Issue #51 asked for a template to download and for guidance on collecting data. The columns were listed in Help's Data Format table and in `docs/dashboard/DATA_FORMAT.md`, but there was no file to start from, and nothing said how to keep records the dashboard can read.
+
+**`data_template()`** (exported) returns the template as a data frame; with `file`, it also writes it as a CSV file.
+- **Columns.** The four required first (`ID`, `Treatment`, `Day`, `Volume`), then `Date`, `Length`, `Width`, `Cage`, `Dose`, `Weight`, `Sex`, `Necrotic`, `Survival_Censor` and `Removal_Reason`. Each name is one that Data Upload detects, so the template maps itself.
+- **Animals.** Eight: Vehicle (cages C1 and C2) and Drug A at dose 10 (C3 and C4), with one cage of females and one of males in each arm. They are measured on days 0, 3, 7, 10 and 14, from 2025-03-03.
+- **The values agree with each other:**
+  - `Length` and `Width` are the calipers of an ellipsoid with L = 1.5 W, and `Volume` is `calculate_volume()`'s ellipsoid volume of them;
+  - `Day` counts from the first `Date`;
+  - one vehicle animal (M02) passed 2,000 mm³ on day 10: its rows stop there, its last row has `Survival_Censor` 1 and `Removal_Reason` "Tumour volume limit", and the others end with "End of study";
+  - `Necrotic` is 1 from 1,800 mm³;
+  - Drug A's animals lose a little weight.
+- **The CSV file** is UTF-8, without row names, with missing values as empty cells (a removal reason only on an animal's last row), as a spreadsheet shows them.
+- **Its help page** has a table of what each column holds. Its example runs `growth_delay()` on the template as it is.
+
+**On the dashboard.** Two links under the file upload on the Data tab:
+- **"Download data template (CSV)"**: the same file, `mouseExperiment_data_template.csv`, counted as a download like the others.
+- **"How to collect and record data"**: opens Help at the new section. Help sits in the navbar's right-hand list, where `navbar.js` moves it, so `updateNavbarPage()` cannot select it. The first version used it: the message was sent and nothing changed. The link now clicks the Help tab as a user would, then scrolls the section to just below the fixed navbar.
+
+**Help, "Collecting and recording data"**, between Data Format and Key Concepts, in five parts:
+- **The layout:** one row per animal per measurement day under one header row; one column per kind of value, not a column per day; numbers only in number columns; no meaning in colour or bold.
+- **Animals, arms and cages:** an ID per animal for the whole study (ear-punch codes made unique with the cage); each arm spelled the same way on every row; the cage recorded, and whether animals or cages were assigned to the arms.
+- **Measurements:** dates as YYYY-MM-DD; the caliper length and width rather than only a computed volume; 0 is not blank; weights on the measurement days; measuring blind to the arm.
+- **When an animal leaves the study:** why, on its last row, and whether it reached the endpoint; its rows kept.
+- **Keeping the records:** the raw file unchanged, with corrections in a copy and a log; CSV in UTF-8; a data dictionary and backups; the Data check before analysing.
+
+**Docs.** README lists the function and gives an example. `docs/dashboard/DATA_FORMAT.md` has "The data template".
+
+**Found, not fixed** (for a later round):
+- **A Sex column of only "F" is read as `FALSE`.** `read.csv()`, and `read_study_csv()`, which reads the dashboard's uploads, read a column whose only values are "F" or "T" as a logical. An all-female study, the usual xenograft design, shows `FALSE` in its Sex column. The template has both sexes, so its own column reads as text; a test checks that. A possible fix: `read_study_csv()` keeps a column of only "T" and "F" as text.
+- **A Sex covariate with one level stops the body-weight model.** When every animal is one sex, Toxicity's Sex covariate fails with "Mixed model failed to converge: contrasts can be applied only to factors with 2 or more levels", and the message blames convergence. The covariate could be dropped with a note, or not offered, when there is one sex.
+
+**Seen on the dashboard** (shinytest2):
+- the two links under the upload;
+- the downloaded file, read back, equals `data_template()`;
+- the Help link opens Help with the section's heading just below the navbar, and works again after going back to Data.
+
+**Tests** (`test-r24-data-template.R`):
+- the columns, required first, each detected by Data Upload;
+- eight animals in two arms, one row per animal per day, one cage per animal and one sex per cage, both sexes;
+- `Volume` equal to `calculate_volume()` of the calipers, and `Day` to `calculate_dates()` of the dates;
+- the removed animal's last row, and a removal reason on every animal's last row only;
+- `growth_delay()` runs on it;
+- the CSV file: written invisibly, its header, empty cells for missing values, and read back equal by `read.csv()` and by `read_study_csv()`;
+- the links on the Data tab, and the Help section's id and text;
+- the dashboard's download, read back as an upload is.
+
+Full suite: 3,362 passed, 0 failed, 1 skipped (brms is installed, so its missing-package path cannot run).

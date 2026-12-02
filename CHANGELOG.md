@@ -5,6 +5,24 @@ All notable changes to the mouseExperiment package will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.64.0] - 2026-12-02
+
+A data template, and how to collect and record data (`CODE_REVIEW.md` Round 24, R24-E; GitHub
+issue #51).
+
+### Added
+- **"Download data template (CSV)" on the Data tab**, under the file upload: one CSV with every
+  column the dashboard reads, named so each is detected, the four required columns first (`ID`,
+  `Treatment`, `Day`, `Volume`), then `Date`, `Length`, `Width`, `Cage`, `Dose`, `Weight`, `Sex`,
+  `Necrotic`, `Survival_Censor` and `Removal_Reason`, filled in for eight example animals in two
+  arms. A column a study does not record can be deleted.
+- **`data_template()`**, the same template as a data frame, or written to a CSV file with
+  `data_template("my_study.csv")`. Its help page says what each column holds.
+- **Help, "Collecting and recording data"**: the layout (one row per animal per day, numbers only
+  in number columns, no meaning in colour), animal IDs, arms and cages, measurements (dates as
+  YYYY-MM-DD, calipers rather than a computed volume, 0 is not blank), animals leaving the study,
+  and keeping the records. The Data tab links to it ("How to collect and record data").
+
 ## [0.63.0] - 2026-12-02
 
 Growth delay as an analysis type (`CODE_REVIEW.md` Round 24, R24-D).

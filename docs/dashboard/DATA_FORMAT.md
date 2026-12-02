@@ -61,6 +61,10 @@ The Data Upload tab maps columns interactively, so the column names in your file
 | **Necrotic** | Necrosis handling in TG (exclude / covariate / none) | `Necrotic` (binary 0/1 or TRUE/FALSE) |
 | **Sex** | Toxicity covariate | `Sex`, `Gender` |
 
+### The data template
+
+The Data tab's **Download data template** (or `data_template()` in R, since v0.64.0) gives a CSV with every column the dashboard reads, named so that each is detected, filled in for eight example animals: `ID`, `Treatment`, `Day`, `Volume` (the required columns, first), then `Date`, `Length`, `Width`, `Cage`, `Dose`, `Weight`, `Sex`, `Necrotic`, `Survival_Censor` and `Removal_Reason`. Delete the columns a study does not record. Help, "Collecting and recording data", has the practices that keep a study's records analysable (CODE_REVIEW.md R24.7, issue #51).
+
 ### Example minimal valid input
 
 For a basic tumor-growth analysis:
