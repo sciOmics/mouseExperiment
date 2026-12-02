@@ -5,6 +5,31 @@ All notable changes to the mouseExperiment package will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.60.0] - 2026-12-02
+
+The Weight demo's warnings, the randomisation test's words, and "Beta" (`CODE_REVIEW.md` Round 24,
+R24-A).
+
+### Fixed
+- **Studies without a cage column were told that every arm's cage labels "come from one set".**
+  Without cages, `tumor_growth_statistics()` gives every animal the placeholder cage "1", and the
+  check for reused labels (0.41.0) ran on it. It now runs only on a real cage column, and the
+  placeholder no longer shows as a `Cage` column of 1s in `growth_rates` (the Growth Rates table)
+  or the AUC path's per-animal table.
+
+### Changed
+- **The Weight demo's tumour volumes (`weight_synthetic_data`) start near 100 mm³,** not 0.6, and
+  DMSO's reach about 1,200 by 15 March; the analyses rightly warned that they sat at the 2 mm³ zero
+  floor. Each animal's curve and the arms' order are kept (`data-raw/weight_demo_volumes.R`); the
+  weights are unchanged. With the larger tumours' mass removed, each arm's net weight loss is 1–2
+  points larger, and the same three combination animals cross 20 %.
+- **The randomisation test's warning** says what its two p-values are, and why the model's comes
+  out too small with groups this small: report the randomisation p-value.
+
+### Added
+- **"Beta"** beside the name in the dashboard's navigation bar and in the start-up Disclaimer, which
+  says that features, defaults and results may still change between releases (issue #52).
+
 ## [0.59.1] - 2026-10-30
 
 Stan models on the server compiled at `-O2` (`CODE_REVIEW.md` Round 23, R23-L).

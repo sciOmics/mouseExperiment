@@ -95,6 +95,18 @@ status_alert <- function(msg, type = "danger") {
              shiny::icon(icon_name, class = if (type == "info") "fa-spin"), msg)
 }
 
+#' The "Beta" badge (CODE_REVIEW.md R24.8, issue #52)
+#'
+#' Shown beside the name in the navigation bar and in the start-up
+#' Disclaimer's title.
+#' @return A \code{span} tag.
+#' @keywords internal
+beta_badge <- function() {
+  shiny::tags$span(class = "beta-badge",
+                   title = "mouseExperiment is in beta: features and results may still change",
+                   "Beta")
+}
+
 #' Multiple-comparison corrections offered for a tumour-growth model
 #'
 #' CODE_REVIEW.md R20.D39 -- the AUC path compares arms with independent Welch

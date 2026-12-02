@@ -1293,19 +1293,20 @@ tumor_growth_server <- function(id, rv) {
       h4("Randomisation test of the treatment \u00d7 time interaction"),
       p(class = "text-muted", pt$method),
       status_alert(sprintf(
-        "Permutation p = %.4f (%s). Asymptotic likelihood-ratio p = %.3g.",
+        "Randomisation p = %.4f (%s). The model's p-value for the same question (likelihood-ratio test) = %.3g.",
         pt$p_value,
         if (isTRUE(pt$exhaustive)) "exact \u2014 every assignment enumerated"
         else paste0(pt$n_perm_converged, " permutations"),
         pt$lrt_p_asymptotic),
         if (pt$p_value < 0.05) "success" else "info"),
+      # R24.1: what the gap means, in plain words.
       if (is.finite(pt$lrt_p_asymptotic) && pt$lrt_p_asymptotic > 0 &&
           pt$p_value / pt$lrt_p_asymptotic > 100) {
         status_alert(paste0(
-          "The asymptotic p-value is more than 100\u00d7 smaller than the ",
-          "randomisation p-value. At these group sizes the chi-square ",
-          "approximation to the mixed-model likelihood-ratio test is unreliable, ",
-          "and the randomisation result is the one to report."),
+          "The two p-values differ by more than a factor of 100. The model's ",
+          "p-value rests on an approximation that holds only with many animals ",
+          "per arm; with groups this small it comes out too small. The ",
+          "randomisation p-value makes no such approximation: report it."),
           "warning")
       },
       floor_note,

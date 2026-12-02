@@ -595,6 +595,8 @@ bayesian_tumor_growth <- function(
       zero_floor = floor_value
     )
   }
+  # R24.3: without a cage column the placeholder's "1" is not a cage.
+  if (no_cage_mode && !is.null(growth_rates)) growth_rates$Cage <- NULL
 
   # ── Data summary ───────────────────────────────────────────────────────────
   data_summary <- tgs_compute_summary(
