@@ -7626,3 +7626,62 @@ Other test files:
 - the dashboard's download, read back as an upload is.
 
 Full suite: 3,362 passed, 0 failed, 1 skipped (brms is installed, so its missing-package path cannot run).
+
+### Found while implementing Round 24 (R24.9 to R24.14)
+
+Six problems found on the way, reported to the maintainer on 2026-12-02 with the R24-E pull request. The maintainer's decision: "Address the issues you found." One more pull request, R24-F (0.65.0), stacked on R24-E.
+
+| Item | Found | Decision |
+|---|---|---|
+| R24.9 | Toxicity's plot Download button fails for the body-weight trajectory and the weight-loss Kaplan-Meier curves | Draw the plot from the module's plot reactives, as Download Results does |
+| R24.10 | The navbar's tabs wrap to a second line below about 1,600 px ("Results", then "Power Analysis"), over the top of the page | Keep them on one line: centred where they fit, after the name where they do not, closer together on narrow screens |
+| R24.11 | A Sex column of only "F", as in an all-female study, is read as `FALSE` | `read_study_csv()` reads the sex column as text |
+| R24.12 | Sex as a covariate with one sex stops the body-weight model, with a message that blames convergence | Leave it out with a warning; offer it on the dashboard only with both sexes; say "could not be fitted" when the model cannot be |
+| R24.13 | The Weight demo's tumours grow at the same rate within each arm (to 1 %), so the randomisation test of Drug A gave p = 0.04 where the model gave 0.60 | Give each animal its own growth rate |
+| R24.14 | The per-arm randomisation tests (R24.2) add most of the test's run time | Make them optional: `perm_spec(by_arm =)` and a checkbox, on by default |
+
+## R24-F Implementation log — v0.65.0: what implementing Round 24 found (R24.9 to R24.14, 2026-12-02)
+
+**R24.9, Toxicity's plot download.** The handler read the trajectory and the Kaplan-Meier curves back from their outputs (`output$tox_km_plot()`, `output[["tox_trajectory_plot"]]()`). `testServer()` allows that; a browser session does not, so in the dashboard both downloads failed ("Download ... failed" in shinytest2, with the Plot Size / Export section open). The therapeutic window was already built directly (R20.D50). The handler now draws from `plots$traj()` and `plots$km()`, the reactives that Download Results uses, so the PNG is the plot shown, styled and zoomed. Seen failing on 0.64.0 and working now, in the browser.
+
+**R24.10, the navbar.**
+- **The cause.** The analysis tabs are centred by absolute placement at `left: 50%`. An absolutely placed box can be at most half its container wide, so the list wrapped at half the window's width: "Results" went to a second line below about 1,600 px, and "Power Analysis" too below about 1,450 px. The second line fell over the top of the page.
+- **The fix**, in `custom.css`:
+  - the centred list is as wide as its tabs (`width: max-content`);
+  - below 1,380 px, where centred tabs would run into the name or into Help and About, they follow the name;
+  - below 1,200 px the tabs close up (smaller padding and text), and again below 1,100 px;
+  - below 1,000 px, where the bar takes two lines, the page starts lower (120 px).
+- **Measured** in the browser at 1,000, 1,024, 1,100, 1,200, 1,280, 1,380, 1,500 and 1,920 px: one line, with no overlap of the name or of Help and About.
+
+**R24.11, a Sex column of only "F".** `read.csv()` reads a column whose only values are "F" or "T" as a logical, so an all-female study's Sex column became `FALSE`. `read_study_csv()`, which reads the dashboard's uploads, now reads the sex column (as Data Upload detects it, a name containing "sex" or "gender") again as text when it came out logical. Only that column: a 0/1 or T/F flag column, such as Necrotic or an event column, is still read as before.
+
+**R24.12, one sex as a covariate.**
+- **`analyze_body_weight()`** leaves sex out of the covariates, with a warning ("Every animal's sex is "F", so sex was left out of the model's covariates."), when the rows it fits have fewer than two sexes. It stopped with "Mixed model failed to converge: contrasts can be applied only to factors with 2 or more levels".
+- **The failure message** said "failed to converge" for any model it could not fit; it now says "The mixed model could not be fitted:" and gives lme4's reason.
+- **On the dashboard**, Toxicity offers Sex among the covariates only when the mapped sex column has both sexes (`tox_covariate_choices()`); the Info tab says so.
+
+**R24.13, the Weight demo's growth rates.**
+- **What was wrong.** Within each arm the animals' log-scale growth rates differed by 0.5 % (coefficient of variation) in DMSO and Drug A, and by 3 % in the combination. Real tumours differ by tens of percent. Drug A grew 1 % faster than DMSO, and with rates that alike every Drug A animal grew faster than every DMSO animal: the randomisation test of Drug A against DMSO gave p = 0.04 while the model gave p = 0.60.
+- **The change** (`data-raw/weight_demo_growth.R`, run once, after `weight_demo_volumes.R`):
+  - each animal's growth from its first measurement is multiplied, on the log scale, by one of 0.85, 0.93, 1.00, 1.07 and 1.15, in a different order in each arm: a coefficient of variation of about 12 %;
+  - day-0 volumes and each arm's middle animal are unchanged, so R24.3's volumes (about 100 mm³ at the start, DMSO's median 1,177 mm³ on 15 March) and the arms' order are kept;
+  - the body weights are not changed.
+- **The analyses now** (LME4, DMSO the reference, 999 permutations):
+  - Drug A against DMSO: randomisation p = 0.83, model 0.83;
+  - Drug B: randomisation p = 0.056 (Holm 0.11); the model's comparison at the mean day p = 0.022 (Bonferroni); the randomisation test's own random-intercept LRT p = 3 × 10⁻⁵. That gap is what R24.1's warning explains: with animals growing at different rates, the asymptotic p-value of the random-intercept LRT is too small;
+  - Drug A + B: p = 0.008 (Holm 0.024), the smallest the 5 + 5 design allows.
+
+**R24.14, the per-arm tests made optional.**
+- **`perm_spec(by_arm = TRUE)`**, a new argument; `FALSE` runs the overall test only. A `perm_spec` made before 0.65.0 has no `by_arm` and runs the per-arm tests, as before. `print()` shows it.
+- **On the dashboard**, under the randomisation test: "Also test each arm against the reference", ticked by default, with a help tip on what each test answers and what the per-arm tests cost. The R script's `perm_spec()` call has `by_arm = FALSE` only when it is unticked (`tg_perm_call()`), so the default call is unchanged. Help's Randomisation test entry mentions it.
+- **The cost**, on the All Features demo (six arms of eight, mouse level, 199 permutations): 3.0 s for the overall test alone, 14.7 s with the five per-arm tests.
+
+**Tests** (`test-r24-followups.R`, and two browser tests in `test-shiny_app.R`):
+- **R24.9:** the handler's code reads no output back; each body-weight plot downloads as a PNG through the module; in the browser, both downloads give a PNG (they failed on 0.64.0).
+- **R24.10:** the CSS rules; in the browser, at six widths from 1,000 to 1,920 px, the tabs on one line with no overlap.
+- **R24.11:** a Sex column of only "F", and a Gender column with a missing value in a semicolon file, read as text; a T/F Necrotic column still logical; both sexes unchanged.
+- **R24.12:** one sex left out with the warning and the fixed formula without it; both sexes kept as a covariate; the covariate choices for each case.
+- **R24.13:** every arm's coefficient of variation between 8 and 20 %; the arms' order; Drug A's randomisation and model p-values both above 0.3; the combination below 0.05.
+- **R24.14:** `by_arm` stored, printed and checked; the overall test identical with and without the per-arm tests; an old spec runs them; the call with and without `by_arm = FALSE`; the checkbox in the sidebar.
+
+`test-r23-ui.R` now checks R23.18's Tumor Volume rule through `tox_covariate_choices()`: the first full run failed its check of the observer's source text, which moved into that function. Full suite: 3,434 passed, 0 failed, 1 skipped (brms is installed, so its missing-package path cannot run).

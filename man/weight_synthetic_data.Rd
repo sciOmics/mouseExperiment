@@ -40,6 +40,11 @@ Since 0.60.0 the tumour volumes start at about 100 mm3 and DMSO's reach
 about 1,200 by 15 March (CODE_REVIEW.md R24.3); they started at 0.6 mm3,
 which no study does, and the analyses warned that they sat at the zero
 floor. \code{data-raw/weight_demo_volumes.R} rescaled them.
+
+Since 0.65.0 each tumour grows at its own rate, the animals of an arm
+differing by about 12 \% (CODE_REVIEW.md R24.13); every tumour in an arm had
+grown at the same rate, to within 1 \%. \code{data-raw/weight_demo_growth.R} sets
+the rates.
 }
 \examples{
 d <- calculate_dates(weight_synthetic_data, reference_date = "March 1", year = 2025)

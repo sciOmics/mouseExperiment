@@ -287,6 +287,64 @@ test_that("the group colour and shape controls fit the plot-options panel at 140
   expect_lte(overflow, 0)
 })
 
+test_that("R24.10: the navbar's tabs stay on one line from 1,000 to 1,920 px", {
+  app <- shinytest2::AppDriver$new(
+    test_path("apps", "dashboard"),
+    name = "dashboard-navbar", timeout = 30000, load_timeout = 90000, wait = TRUE,
+    width = 1400, height = 800)
+  on.exit(app$stop(), add = TRUE)
+  app$run_js("$('.modal-footer button').click();")
+  layout <- paste0(
+    "(function () { var b = function (s) { return document.querySelector(s).getBoundingClientRect(); };",
+    " var tops = [].slice.call(document.querySelectorAll('.navbar-center > li, #nav-right > li'))",
+    "   .map(function (l) { return Math.round(l.getBoundingClientRect().top); });",
+    " return { rows: tops.filter(function (t, i) { return tops.indexOf(t) === i; }).length,",
+    "   gapLeft: b('.navbar-center').left - b('.navbar-brand').right,",
+    "   gapRight: b('#nav-right').left - b('.navbar-center').right }; })()")
+  # "Results" wrapped to a second line below about 1,600 px, over the page.
+  for (w in c(1000, 1100, 1280, 1400, 1500, 1920)) {
+    app$set_window_size(width = w, height = 800)
+    Sys.sleep(0.5)
+    l <- app$get_js(layout)
+    expect_identical(l$rows, 1L, info = paste(w, "px"))
+    expect_gte(l$gapLeft, 0)
+    expect_gte(l$gapRight, 0)
+  }
+})
+
+test_that("R24.9: Toxicity's Download button saves the trajectory and the Kaplan-Meier curves", {
+  app <- shinytest2::AppDriver$new(
+    test_path("apps", "dashboard"),
+    name = "dashboard-tox-download", timeout = 30000, load_timeout = 90000, wait = TRUE,
+    width = 1400, height = 1000)
+  on.exit(app$stop(), add = TRUE)
+  app$run_js("$('.modal-footer button').click();")
+  app$set_inputs(`data-demo_dataset` = "weight", wait_ = FALSE)
+  app$click("data-load_demo_data")
+  app$wait_for_idle(timeout = 30000)
+  app$run_js("$('a[data-value=\"Toxicity\"]').click();")
+  app$wait_for_js("$('#tox-run_tox_analysis').is(':visible')", timeout = 20000)
+  app$click("tox-run_tox_analysis")
+  app$set_inputs(`tox-tox_results_tabs` = "Plots", wait_ = FALSE)
+  app$wait_for_js("document.querySelector('#tox-tox_trajectory_plot img') !== null",
+                  timeout = 90000)
+  # The button is in "Plot Size / Export": a download link gets its address
+  # only once its section is open.
+  app$run_js("$('a[href=\"#ctrl-tox-export\"]').click();")
+  app$wait_for_js("($('#tox-download_tox_active_plot').attr('href') || '').length > 1",
+                  timeout = 20000)
+  png_sig <- as.raw(c(0x89, 0x50, 0x4e, 0x47))
+  for (sel in c("trajectory", "km")) {
+    app$set_inputs(`tox-tox_bw_plot_selector` = sel, wait_ = FALSE)
+    app$wait_for_idle(timeout = 20000)
+    # It read the plots back from their outputs, which only testServer()
+    # allows: in a browser both downloads failed.
+    f <- app$get_download("tox-download_tox_active_plot")
+    expect_identical(readBin(f, "raw", 4L), png_sig, info = sel)
+    expect_gt(file.size(f), 10000)
+  }
+})
+
 # ===========================================================================
 # Test: end-to-end upload → run TG LME4 → verify results populate
 # (CODE_REVIEW.md Round 2 I.5)

@@ -4,7 +4,7 @@
 \alias{perm_spec}
 \title{Permutation-test configuration}
 \usage{
-perm_spec(unit = c("mouse", "cage"), n_perm = 999L, seed = NULL)
+perm_spec(unit = c("mouse", "cage"), n_perm = 999L, seed = NULL, by_arm = TRUE)
 }
 \arguments{
 \item{unit}{The unit of randomisation — \strong{what was actually randomised to
@@ -26,6 +26,11 @@ cost scales linearly; 999 is a reasonable default and 199 is enough for a
 quick look.}
 
 \item{seed}{Optional integer seed. The caller's RNG state is restored on exit.}
+
+\item{by_arm}{With a reference arm and more than two arms, also test each
+arm against the reference (CODE_REVIEW.md R24.2; see
+\code{\link[=trajectory_permutation_test]{trajectory_permutation_test()}}). \code{FALSE} runs the overall test only,
+which saves the per-arm tests' refits (R24.14).}
 }
 \value{
 An object of class \code{perm_spec}.
@@ -38,6 +43,7 @@ signatures stay readable (CODE_REVIEW.md Round 2 D.2).
 \examples{
 perm_spec()
 perm_spec(unit = "cage", n_perm = 199, seed = 42)
+perm_spec(by_arm = FALSE)   # the overall test only
 }
 \seealso{
 \code{\link[=trajectory_permutation_test]{trajectory_permutation_test()}}, \code{\link[=tg_priors]{tg_priors()}}, \code{\link[=tg_mcmc]{tg_mcmc()}}

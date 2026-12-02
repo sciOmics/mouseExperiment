@@ -160,6 +160,11 @@
 #' which no study does, and the analyses warned that they sat at the zero
 #' floor. `data-raw/weight_demo_volumes.R` rescaled them.
 #'
+#' Since 0.65.0 each tumour grows at its own rate, the animals of an arm
+#' differing by about 12 % (CODE_REVIEW.md R24.13); every tumour in an arm had
+#' grown at the same rate, to within 1 %. `data-raw/weight_demo_growth.R` sets
+#' the rates.
+#'
 #' @format A data frame with 98 rows and 5 variables:
 #' \describe{
 #'   \item{Date}{Measurement date, "Month D" without a year (1 to 15 March).

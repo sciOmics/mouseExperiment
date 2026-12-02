@@ -10,6 +10,9 @@ add_tox_download_handlers(input, output, session, rv, plots = list())
 \item{input, output, session}{Standard moduleServer arguments.}
 
 \item{rv}{Shared reactiveValues.}
+
+\item{plots}{The module's plot reactives, \code{traj} and \code{km}
+(\code{\link[=add_tox_plots]{add_tox_plots()}}).}
 }
 \description{
 Bundles the toxicity module's \code{downloadHandler} bindings (CSV, active plot
@@ -17,9 +20,8 @@ and ZIP) in one helper so additions and behaviour changes happen in one
 place.
 }
 \details{
-\code{download_tox_active_plot} reaches into \code{output[[plot_id]]()} to obtain
-the currently-selected plot. That cross-binding still works after the
-split because every handler is bound to the same \code{output} environment
-the main server uses.
+\code{download_tox_active_plot} draws the selected plot from \code{plots}, the
+module's plot reactives (R24.9): an output cannot be read back in a real
+session.
 }
 \keyword{internal}

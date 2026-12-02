@@ -96,7 +96,38 @@ body {
     left: 50%;
     transform: translateX(-50%);
     float: none !important;
+    /* R24.10: an absolutely placed list at left: 50% may be at most half the
+       bar wide, so "Results" and then "Power Analysis" wrapped to a second
+       line below about 1,600 px. As wide as its tabs instead. */
+    width: max-content;
   }
+}
+/* R24.10: where the centred tabs would run into the name or Help/About, they
+   follow the name instead; below 1,200 px they also close up, and below
+   1,000 px, where the bar takes two lines, the page starts lower. */
+@media (min-width: 768px) and (max-width: 1379.98px) {
+  .navbar-nav.navbar-center {
+    position: static;
+    transform: none;
+    float: left !important;
+  }
+}
+@media (min-width: 768px) and (max-width: 1199.98px) {
+  .navbar-nav.navbar-center > li > a {
+    padding-left: 8px;
+    padding-right: 8px;
+    font-size: 1.3rem;
+  }
+}
+@media (min-width: 768px) and (max-width: 1099.98px) {
+  .navbar-nav.navbar-center > li > a {
+    padding-left: 6px;
+    padding-right: 6px;
+    font-size: 1.2rem;
+  }
+}
+@media (min-width: 768px) and (max-width: 999.98px) {
+  html body { padding-top: 120px; }   /* over the 70 px set further down */
 }
 
 /* Disabled navbar tab styling */

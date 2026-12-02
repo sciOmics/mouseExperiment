@@ -178,7 +178,7 @@ toxicityUI <- function(id) {
                     tags$p(tags$b("Covariates (optional):")),
                     tags$ul(
                       tags$li(strong("Tumor Volume"), " \u2014 controls for tumor-driven weight changes independent of drug toxicity. Offered only when 'Subtract estimated tumor weight' is off: with tumour mass subtracted, adjusting for volume as well would count tumour burden twice."),
-                      tags$li(strong("Sex"), " \u2014 adjusts for sex-specific baseline weight differences."),
+                      tags$li(strong("Sex"), " \u2014 adjusts for sex-specific baseline weight differences. Offered only when the data have both sexes."),
                       tags$li(strong("Initial Mass"), " \u2014 adjusts for pre-treatment weight variation across animals.")
                     ),
 
@@ -716,16 +716,12 @@ toxicity_server <- function(id, rv) {
 
   observe({
     req(rv$processed_data)
-    has_vol <- !is.null(rv$vol_col)  && rv$vol_col  != ""
     has_sex <- !is.null(rv$sex_col) && rv$sex_col != ""
-    available <- "initial_mass"
-    if (has_vol) available <- c("volume", available)
-    if (has_sex) available <- c(available, "sex")
-    # R23.18: with tumour mass subtracted, Tumor Volume is not offered.
-    if (isTRUE(input$tox_adjust_tumor)) available <- setdiff(available, "volume")
-    choices  <- c("Tumor Volume" = "volume", "Sex" = "sex", "Initial Mass" = "initial_mass")
-    choices  <- choices[choices %in% available]
-    selected <- intersect(isolate(input$tox_covariates) %||% character(0), available)
+    choices <- tox_covariate_choices(
+      has_volume  = !is.null(rv$vol_col) && rv$vol_col != "",
+      sex         = if (has_sex) rv$processed_data[[rv$sex_col]],
+      adjust_tumor = isTRUE(input$tox_adjust_tumor))
+    selected <- intersect(isolate(input$tox_covariates) %||% character(0), choices)
     updateCheckboxGroupInput(session, "tox_covariates", choices = choices, selected = selected)
   })
 
@@ -1129,4 +1125,21 @@ toxicity_server <- function(id, rv) {
   add_tox_download_handlers(input, output, session, rv, plots = tox_plots)
 
   }) # end moduleServer
+}
+
+#' The body-weight model's covariates on offer
+#'
+#' Tumor Volume needs a volume column and is not offered with tumour mass
+#' subtracted (R23.18). Sex needs a sex column with both sexes in it
+#' (R24.12): with one, it cannot be a covariate. Initial Mass is always
+#' offered.
+#' @param has_volume A volume column is mapped.
+#' @param sex The sex column's values, or NULL when none is mapped.
+#' @param adjust_tumor "Subtract estimated tumor weight" is on.
+#' @return The named choices for the Covariates checkboxes.
+#' @keywords internal
+tox_covariate_choices <- function(has_volume, sex = NULL, adjust_tumor = TRUE) {
+  sexes <- unique(as.character(sex[!is.na(sex)]))
+  choices <- c("Tumor Volume" = "volume", "Sex" = "sex", "Initial Mass" = "initial_mass")
+  choices[c(has_volume && !adjust_tumor, length(sexes) >= 2L, TRUE)]
 }

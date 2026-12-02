@@ -200,9 +200,12 @@ test_that("R23.18/R23.19: no covariate by default, no Tumor Volume while mass is
     session$setInputs(tox_adjust_tumor = FALSE)
     expect_identical(html_of(output$tox_covariate_note), "")
   })
+  # R24.12: the rule lives in tox_covariate_choices(), which the observer calls.
+  ch <- g("tox_covariate_choices")
+  expect_false("volume" %in% ch(has_volume = TRUE, adjust_tumor = TRUE))
+  expect_true("volume" %in% ch(has_volume = TRUE, adjust_tumor = FALSE))
   src <- dash_source("R", "mod_toxicity.R")
-  expect_match(src, 'if (isTRUE(input$tox_adjust_tumor)) available <- setdiff(available, "volume")',
-               fixed = TRUE)
+  expect_match(src, "adjust_tumor = isTRUE(input$tox_adjust_tumor)", fixed = TRUE)
   expect_match(src, 'est_method   <- "REML"', fixed = TRUE)
 })
 
