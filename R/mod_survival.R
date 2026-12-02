@@ -383,7 +383,9 @@ survivalUI <- function(id) {
                   ),
                   ctrl_section("surv-scaling", "expand", "Scaling",
                     sliderInput(ns("surv_opt_text_size"), "Text size (pt)",
-                                min = 10, max = 24, value = 16, step = 1)
+                                min = 10, max = 24, value = 16, step = 1),
+                    conditionalPanel(ns = ns, "input.surv_plot_selector == 'km'",
+                      y_range_inputs(ns, "surv_ylim_km"))   # R24.6
                   ),
                   ctrl_section("surv-export", "arrows-alt", "Plot Size / Export",
                     fluidRow(
@@ -1149,6 +1151,9 @@ survival_server <- function(id, rv) {
   })
 
   # KM plot builder — shared by renderPlot and download handler
+  # R24.6: the KM plot's "Y-axis from / to", debounced while it is typed.
+  surv_y_range <- debounce(reactive(y_range_value(input, "surv_ylim_km")), 600)
+
   km_plot_r <- reactive({
     req(rv$surv_results)
     if (isTRUE(rv$surv_results$error)) return(NULL)
@@ -1227,6 +1232,8 @@ survival_server <- function(id, rv) {
       } else {
         km_obj$plot <- km_obj$plot + ggplot2::theme(legend.position = legend_pos)
       }
+      # R24.6: zoom the curves; the x range set above (xlim) is kept.
+      km_obj$plot <- style_plot(km_obj$plot, y_limits = surv_y_range())
       km_obj
     }, error = function(e) rv$surv_results$km_plot)
   })

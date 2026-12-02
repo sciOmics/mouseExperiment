@@ -372,8 +372,14 @@ toxicityUI <- function(id) {
                     conditionalPanel(ns = ns,
                       "output.tox_model_type_val == 'bw' && input.tox_bw_plot_selector == 'trajectory'",
                       sliderInput(ns("tox_traj_line_width"), "Line width",
-                                  min = 0.5, max = 3, value = 1, step = 0.25)
-                    )
+                                  min = 0.5, max = 3, value = 1, step = 0.25),
+                      y_range_inputs(ns, "tox_ylim_traj")   # R24.6
+                    ),
+                    conditionalPanel(ns = ns,
+                      "output.tox_model_type_val == 'bw' && input.tox_bw_plot_selector == 'km'",
+                      y_range_inputs(ns, "tox_ylim_km")),
+                    conditionalPanel(ns = ns, "output.tox_model_type_val == 'et'",
+                      y_range_inputs(ns, "tox_ylim_twm"))
                   ),
                   ctrl_section("tox-export", "arrows-alt", "Plot Size / Export",
                     fluidRow(

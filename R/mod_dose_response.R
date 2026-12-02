@@ -340,6 +340,11 @@ doseResponseUI <- function(id) {
                                 "In plot - bottom right" = "inplot_br"),
                     selected = "right"
                   ),
+                  # R24.6: each plot keeps its own range; their units differ.
+                  conditionalPanel(ns = ns, "input.dr_plot_selector == 'scatter'",
+                    y_range_inputs(ns, "dr_ylim_scatter")),
+                  conditionalPanel(ns = ns, "input.dr_plot_selector == 'tgi'",
+                    y_range_inputs(ns, "dr_ylim_tgi")),
                   hr(),
                   h6(style = "font-size: 1.15rem; font-weight: 700; text-decoration: underline; margin-top: 10px; margin-bottom: 4px;",
                      icon("heading"), " Title, Labels & Subtitle"),
@@ -826,6 +831,11 @@ dose_response_server <- function(id, rv) {
   }
 
   # ---- Plots (rebuilt reactively so colour options take effect immediately) ----
+  # R24.6: each plot's "Y-axis from / to", debounced while it is typed.
+  dr_y_ranges <- debounce(reactive(list(
+    scatter = y_range_value(input, "dr_ylim_scatter"),
+    tgi     = y_range_value(input, "dr_ylim_tgi"))), 600)
+
   # R23.14: built from the current settings, so Download Results draws it even if it was never shown.
   dr_scatter_plot_r <- reactive({
 
@@ -885,6 +895,7 @@ dose_response_server <- function(id, rv) {
                       input$dr_plot_yaxis_label %||% "",
                       input$dr_plot_legend_label %||% "")
     p <- apply_legend_pos(p, input$dr_opt_legend_pos %||% "right")
+    p <- style_plot(p, y_limits = dr_y_ranges()$scatter)   # R24.6
     current_dr_scatter(p)
     p
   })
@@ -927,6 +938,7 @@ dose_response_server <- function(id, rv) {
                       input$dr_plot_yaxis_label %||% "",
                       input$dr_plot_legend_label %||% "")
     p <- apply_legend_pos(p, input$dr_opt_legend_pos %||% "right")
+    p <- style_plot(p, y_limits = dr_y_ranges()$tgi)   # R24.6
     current_dr_tgi(p)
     p
   })
