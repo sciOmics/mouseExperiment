@@ -240,7 +240,14 @@ synergyUI <- function(id) {
                         choices  = c("95% interval" = "CI", "None" = "none"),
                         selected = "CI"
                       )
-                    )
+                    ),
+                    # R24.6: each plot keeps its own range.
+                    conditionalPanel(ns = ns, "input.syn_plot_selector == 'main'",
+                      y_range_inputs(ns, "syn_ylim_main")),
+                    conditionalPanel(ns = ns, "input.syn_plot_selector == 'trend'",
+                      y_range_inputs(ns, "syn_ylim_trend")),
+                    conditionalPanel(ns = ns, "input.syn_plot_selector == 'tgi'",
+                      y_range_inputs(ns, "syn_ylim_tgi"))
                   ),
                   ctrl_section("syn-title", "heading", "Title & Subtitle",
                     textInput(ns("syn_plot_title"), "Title",
@@ -611,8 +618,9 @@ synergy_server <- function(id, rv) {
               values = c("Drug A" = "blue", "Drug B" = "red",
                          "Combination" = "purple", "Bliss Value" = "grey")) +
             ggplot2::labs(x = "Days", y = "Percent Tumor Growth Inhibition", color = NULL) +
-            # R20.D29: ylim() dropped negative TGIs; zoom instead.
-            ggplot2::coord_cartesian(ylim = c(min(0, unlist(syn_df[, c("TGI_Drug_A", "TGI_Drug_B", "TGI_Combo")]), na.rm = TRUE), 100)) +
+            # R20.D29: ylim() dropped negative TGIs; zoom instead. R24.6:
+            # and a TGI above 100 % (regression) stays in view.
+            ggplot2::coord_cartesian(ylim = syn_tgi_view(syn_df)) +
             ggplot2::theme_classic()
 
         }, error = function(e) {
@@ -919,6 +927,12 @@ synergy_server <- function(id, rv) {
     downloadButton(session$ns(btn_id), "Download Plot")
   })
 
+  # R24.6: each plot's "Y-axis from / to", debounced while it is typed.
+  syn_y_ranges <- debounce(reactive(list(
+    main  = y_range_value(input, "syn_ylim_main"),
+    trend = y_range_value(input, "syn_ylim_trend"),
+    tgi   = y_range_value(input, "syn_ylim_tgi"))), 600)
+
   # R23.14: built from the current settings, so Download Results draws it even if it was never shown.
   syn_main_plot_r <- reactive({
     req(rv$syn_results)
@@ -959,10 +973,14 @@ synergy_server <- function(id, rv) {
                                  input$syn_plot_subtitle    %||% "",
                                  input$syn_plot_title_align %||% "center",
                                  text_sz)
+    # R24.6: the single-day plot's range (over time this plot is not selectable).
+    y_lim <- if (!isTRUE(rv$syn_over_time)) syn_y_ranges()$main
+    final_p <- style_plot(final_p, y_limits = y_lim)
     current_syn_main_plot(final_p)
     if (!isTRUE(rv$syn_over_time)) {
       style <- list(title = input$syn_plot_title %||% "", subtitle = input$syn_plot_subtitle %||% "",
-                    title_align = input$syn_plot_title_align %||% "center", text_size = text_sz)
+                    title_align = input$syn_plot_title_align %||% "center", text_size = text_sz,
+                    y_limits = y_lim)
       if (identical(style$title_align, "center")) style$title_align <- NULL
       current_syn_plot_record(list(
         plot = record_call("plot_drug_synergy", list(synergy_results = NULL, colors = custom_colors),
@@ -1052,7 +1070,9 @@ synergy_server <- function(id, rv) {
       ggplot2::scale_color_manual(values = color_vals, labels = color_labels,
                                   guide = ggplot2::guide_legend(order = 1)) +
       ggplot2::labs(x = "Days", y = "Percent Tumor Growth Inhibition", color = NULL) +
-      ggplot2::ylim(0, 100) +
+      # R24.6: zoom, not ylim(0, 100), which dropped negative TGIs and those
+      # above 100 % (and broke the lines and shading there).
+      ggplot2::coord_cartesian(ylim = syn_tgi_view(syn_df)) +
       ggplot2::theme_classic() +
       ggplot2::theme(text = ggplot2::element_text(size = text_sz))
 
@@ -1062,6 +1082,7 @@ synergy_server <- function(id, rv) {
                            input$syn_plot_subtitle    %||% "",
                            input$syn_plot_title_align %||% "center",
                            text_sz)
+    p <- style_plot(p, y_limits = syn_y_ranges()$trend)   # R24.6
     current_syn_trend_plot(p)
     p
   })
@@ -1134,6 +1155,7 @@ synergy_server <- function(id, rv) {
                            input$syn_plot_subtitle    %||% "",
                            input$syn_plot_title_align %||% "center",
                            text_sz)
+    p <- style_plot(p, y_limits = syn_y_ranges()$tgi)   # R24.6
     current_syn_tgi_plot(p)
     p
   })
@@ -1236,4 +1258,18 @@ synergy_server <- function(id, rv) {
   })
 
   })
+}
+
+#' The synergy-over-time plots' default y range (R20.D29, R24.6)
+#'
+#' 0 to 100 % TGI, widened to any arm's TGI below 0 or above 100, so the
+#' default view shows every value; it is a zoom, so nothing is dropped.
+#' @param syn_df The synergy summary, with TGI columns.
+#' @return Two numbers.
+#' @keywords internal
+syn_tgi_view <- function(syn_df) {
+  cols <- intersect(c("TGI_Drug_A", "TGI_Drug_B", "TGI_Combo", "Bliss_Expected_TGI"), names(syn_df))
+  v <- suppressWarnings(as.numeric(unlist(syn_df[cols])))
+  v <- v[is.finite(v)]
+  c(min(0, v), max(100, v))
 }

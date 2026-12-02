@@ -125,6 +125,16 @@ add_tg_plots <- function(input, output, session, rv, ordered_tg_grps) {
     legend   = input$tg_plot_legend_label %||% ""
   )), 600)
 
+  # R24.6: each plot's "Y-axis from / to", debounced like the labels so a
+  # number being typed does not redraw the plot at every digit.
+  tg_y_ranges <- debounce(reactive(list(
+    growth    = y_range_value(input, "tg_ylim_growth",
+                              log = identical(input$tg_opt_yscale, "log10")),
+    rates     = y_range_value(input, "tg_ylim_rates"),
+    auc       = y_range_value(input, "tg_ylim_auc"),
+    waterfall = y_range_value(input, "tg_ylim_waterfall")
+  )), 600)
+
   # The cosmetic layer's settings, for the plot and for the R script (F9).
   tg_growth_style <- reactive({
     lbl <- tg_label_text()
@@ -144,7 +154,8 @@ add_tg_plots <- function(input, output, session, rv, ordered_tg_grps) {
          text_size = input$tg_opt_text_size %||% 16, x_label = lbl$xlab, y_label = lbl$ylab,
          legend_title = lbl$legend, legend_position = input$tg_opt_legend_pos %||% "right",
          y_scale = input$tg_opt_yscale %||% "linear",
-         x_limits = if (is.finite(x_upper)) c(x_start, x_upper))
+         x_limits = if (is.finite(x_upper)) c(x_start, x_upper),
+         y_limits = tg_y_ranges()$growth)
   })
 
   tg_growth_plot <- reactive({
@@ -290,7 +301,7 @@ add_tg_plots <- function(input, output, session, rv, ordered_tg_grps) {
                            input$tg_plot_xaxis_label %||% "", input$tg_plot_yaxis_label %||% "",
                            input$tg_plot_legend_label %||% "")
     p <- apply_legend_pos(p, legend_pos)
-    p
+    style_plot(p, y_limits = tg_y_ranges()$rates)   # R24.6
   })
 
   output$tg_plot_rates <- renderPlot({
@@ -357,7 +368,8 @@ add_tg_plots <- function(input, output, session, rv, ordered_tg_grps) {
                              xlab = input$tg_plot_xaxis_label %||% "",
                              ylab = input$tg_plot_yaxis_label %||% "",
                              legend_lab = input$tg_plot_legend_label %||% "")
-      apply_legend_pos(p, legend_pos)
+      # R24.6: a range typed in replaces the automatic one above.
+      style_plot(apply_legend_pos(p, legend_pos), y_limits = tg_y_ranges()$auc)
     }
 
     # ── Path A: AUC model ── per-animal AUC values available ──────────────
@@ -530,7 +542,7 @@ add_tg_plots <- function(input, output, session, rv, ordered_tg_grps) {
           axis.text.x = ggplot2::element_text(angle = 90, hjust = 1, vjust = 0.5))
 
       p <- apply_legend_pos(p, input$tg_opt_legend_pos %||% "right")
-      apply_plot_labels(p,
+      p <- apply_plot_labels(p,
         input$tg_plot_title    %||% "",
         input$tg_plot_subtitle %||% "",
         input$tg_plot_title_align %||% "center",
@@ -538,6 +550,7 @@ add_tg_plots <- function(input, output, session, rv, ordered_tg_grps) {
         input$tg_plot_xaxis_label %||% "",
         input$tg_plot_yaxis_label %||% "",
         input$tg_plot_legend_label %||% "")
+      style_plot(p, y_limits = tg_y_ranges()$waterfall)   # R24.6
 
     }, error = function(e) {
       NULL

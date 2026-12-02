@@ -5,6 +5,27 @@ All notable changes to the mouseExperiment package will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.62.0] - 2026-12-02
+
+A y-axis range on the dashboard's plots (`CODE_REVIEW.md` Round 24, R24-C).
+
+### Added
+- **"Y-axis range: from / to" on every dashboard plot with a continuous y axis**, in its plot
+  options (Scaling, or Options where a tab has no Scaling section): Tumor Growth's growth curves,
+  growth rates, AUC and waterfall; Survival's Kaplan-Meier curves; Toxicity's body-weight
+  trajectory, weight-loss Kaplan-Meier curves and therapeutic window; Dose Response's two plots;
+  Drug Synergy's three. Each plot keeps its own range. Either end may be left blank. It is a zoom:
+  the data outside the range are kept, out of view, and the downloads show what is displayed.
+  The R script's growth curves and Bliss plot carry the range.
+- **`style_plot(y_limits =)`**, the same zoom for any ggplot. `x_limits` and `y_limits` may have
+  an open end (`NA`); an axis not given keeps the plot's own range, and on a log10 axis a bound of
+  0 or below is dropped with a warning.
+
+### Fixed
+- **Drug Synergy's synergy-over-time plot dropped TGIs below 0 or above 100 %** (`ylim(0, 100)`),
+  breaking the lines and the shading there; the over-time Bliss plot in Download Results hid those
+  above 100 %. Both now show 0–100 %, widened to any TGI outside it, as a zoom.
+
 ## [0.61.0] - 2026-12-02
 
 Each arm against the reference in the randomisation test (`CODE_REVIEW.md` Round 24, R24-B).
