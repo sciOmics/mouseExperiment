@@ -7833,7 +7833,7 @@ The overnight review's usage limit stopped three calibration checks. A second Fa
 | Item | Severity | Status |
 |---|---|---|
 | R25.1–R25.8 | Blocker for beta | Open |
-| R25.9–R25.41 | Important | Open; R25.17, R25.18, R25.19 wait on questions 1, 4, 2 |
+| R25.9–R25.41 | Important | Open; questions 1, 2, 4 and 5 answered (2026-12-03) |
 | R25.42–R25.44 | Blocker for CRAN | Open |
 | R25.45 | Minor | Open |
 | R25.46 | Before the beta | Open |
@@ -7842,12 +7842,19 @@ The overnight review's usage limit stopped three calibration checks. A second Fa
 ### Open questions for the maintainer
 
 1. **Cage-level growth rates (R25.17).** Add a cage term where the design supports it: `(1 | cage)` in the endpoint model behind AUC, TGI, synergy and dose response when cages are nested and replicated, and try `(0 + Day | cage)` in the lme4 path, keeping it only if simulation shows it restores 5 % without a large loss of power. Where the design cannot support it (one cage per arm, or two), state in each result that the test assumes no cage-level differences in growth rate, and point to the cage-level randomisation test. The same statement belongs in the randomisation test's result when unit = "mouse" and cages are nested in arms, and in the Bayesian result, which shares the cause (follow-up). My recommendation is both: the term where it fits, the caveat where it does not.
+   - **Answer (2026-12-03):** as recommended.
 2. **The lme4 pairwise table (R25.19).** Make each arm's growth-rate difference from the reference (`emtrends`, as body weight has since R20.44) the primary table, with the log-volume comparison at the mean day kept beside it as "ratio of geometric means at day X"? This refines R20.31, which made the growth-rate row lead the ANOVA. My recommendation is yes.
+   - **Answer (2026-12-03):** yes, as recommended; F25.3 is done with it.
 3. **Real data on the hosted beta (R25.7).** Fix R25.7 before the beta; until it is released, the start-up modal asks testers to use the demos or made-up data. My recommendation is both.
+   - **Answer (2026-12-03):** both, as recommended.
 4. **AFT at small N (R25.18).** Switch to the t reference with the df correction (calibrated at 0.053-0.056 in the review's simulation), or keep Wald z with a small-sample caveat? My recommendation is the t reference.
+   - **Answer (2026-12-03):** the t reference, as recommended.
 5. **Dark mode (R25.37).** Fix it, or hide it for the beta? My recommendation is to hide it for the beta.
+   - **Answer (2026-12-03):** fix it: contrast of 4.5:1 or more in dark mode too, and the toggle reachable by keyboard.
 6. **CRAN choices (R25.44).** The version to submit (0.9.0 or 1.0.0); en-US or en-GB spelling; whether `anytime`, `car`, `clinfun`, `coin` and `mvtnorm`, each used for one thing, move to Suggests.
+   - **Answer (2026-12-03):** version 1.0.0; American spelling in everything a user reads (`Language: en-US`, an `inst/WORDLIST`). The dependencies: the maintainer asked for more detail first (open).
 7. **Proposals.** Which of F25.1–F25.11, and when? My suggestion is F25.1 and F25.2 before the beta grows beyond friends (they remove the commonest reason a first upload fails), F25.3 with R25.19, the rest after CRAN.
+   - **Answer (2026-12-03):** the maintainer asked for more detail first (open).
 
 **Suggested order.** One pull request each, stacked as in Round 24:
 - **R25-A, data in:** R25.1, R25.3, R25.4, R25.5, R25.9–R25.16.
