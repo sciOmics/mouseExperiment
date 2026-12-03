@@ -236,7 +236,7 @@ Three sources of operational visibility:
 
 1. **Structured logs (stdout):** the dashboard logs every analysis click, every download, every session start/end as a JSON line. Docker keeps them (`docker logs shiny-prod`); there is no central log aggregator.
 2. **Uptime checks:** `https://status.sciomics.bio` (Uptime Kuma) checks production and staging every 5 minutes (monitors are added by hand; see `sciOmicsVPS/docs/monitoring-setup.md`).
-3. **Umami analytics:** `https://analytics.mouseexperiment.com` records page views and the custom events emitted by `inst/www/js/umami-events.js` (analysis-start, analysis-complete, download).
+3. **Umami analytics:** `https://analytics.headpudding.com` records page views and the custom events emitted by `inst/www/js/umami-events.js` (analysis-start, analysis-complete, download).
 
 If the dashboard isn't responding, the first place to look is the Docker container's stdout:
 
