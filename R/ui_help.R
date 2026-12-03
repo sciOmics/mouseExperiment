@@ -42,7 +42,7 @@ helpUI <- function() {
 
     h3(icon("arrows-turn-right"), " Basic Workflow"),
     tags$ol(
-      tags$li(strong("Data tab"), " \u2014 upload a CSV file and map your columns (ID, time, volume, treatment). Optional columns: cage, dose, body weight, survival/censor indicator. The Data check below the summary then lists likely errors in the file (duplicates, negative volumes, large jumps, missed days) with their line numbers."),
+      tags$li(strong("Data tab"), " \u2014 upload a CSV file or an Excel workbook and map your columns (ID, time, volume, treatment). Optional columns: cage, dose, body weight, survival/censor indicator. The Data check below the summary then lists likely errors in the file (duplicates, negative volumes, large jumps, missed days) with their line numbers."),
       tags$li(strong("Study Design"), " (on the Data tab) \u2014 declare the tumour volume units (mm\u00b3 or cm\u00b3), the control group, and, when a cage column is mapped, whether cage labels are unique across the study or numbered within each arm (C1 and C2 in every arm are then different cages) and whether individual animals or whole cages were randomised. With a removal-reason column mapped, say what each reason means (death, weight loss, the volume limit, a planned end); Survival and Toxicity use it. Every analysis tab uses these settings; none has its own reference selector."),
       tags$li(strong("Analysis tabs"), " \u2014 each tab activates once the required columns are mapped:"),
       tags$ul(
@@ -64,7 +64,7 @@ helpUI <- function() {
 
     # \u2500\u2500 Data format \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
     h3(icon("table"), " Data Format"),
-    p("Upload data in ", strong("long format"), ": one row per measurement per animal, as a CSV file (.csv) of up to 30 MB. Commas, semicolons or tabs can separate the columns (with a semicolon or tab, a decimal comma is read correctly), and the file can be UTF-8, Latin-1 or UTF-16."),
+    p("Upload a CSV file (.csv) or an Excel workbook (.xlsx or .xls; one sheet, which you choose) of up to 30 MB, with ", strong("one row per measurement per animal"), ". A sheet with one row per animal and a column per day (\u201cDay 0\u201d, \u201cDay 3\u201d, or a date in each column's name) is turned into one row per measurement; the Data tab says so, and lets you keep the sheet as it is. In a CSV file, commas, semicolons or tabs can separate the columns, each column's decimal mark is read from its values, and the file can be UTF-8, Windows-1252 (Excel's) or UTF-16. In a workbook, rows above the header, such as a title, are skipped."),
 
     h4("Demo data"),
     p("No data of your own? The Data tab ships four demo datasets:"),
@@ -130,8 +130,10 @@ helpUI <- function() {
       tags$li(strong("One row per animal per measurement day"), ", with one header row and nothing above ",
               "it: no titles, merged cells, blank spacer rows or totals. Keep notes in a column of their ",
               "own or in a separate file, not in the cells of the data."),
-      tags$li(strong("One column per kind of value"), ", the same column for the whole study: ",
-              "not a column per day (\u201cDay_0\u201d, \u201cDay_7\u201d), which the dashboard cannot read."),
+      tags$li(strong("One column per kind of value"), ", the same column for the whole study. A sheet ",
+              "with a column per day (\u201cDay 0\u201d, \u201cDay 7\u201d) is read too: name each of those ",
+              "columns with its day or date, and say what it holds when a day has more than one value ",
+              "(\u201cDay 0 L\u201d and \u201cDay 0 W\u201d for a length and a width)."),
       tags$li(strong("Numbers only in number columns"), ": write 152.3, not \u201c152.3 mm3\u201d or ",
               "\u201c~150\u201d. Put the unit in the column name or the study notes, and use one unit ",
               "for the whole study."),
@@ -175,7 +177,8 @@ helpUI <- function() {
     tags$ul(
       tags$li(strong("Keep the raw file unchanged"), ". Correct mistakes in a copy, and note each ",
               "correction (what, when, why) in a log beside it."),
-      tags$li(strong("Save as CSV, UTF-8"), " for the dashboard, and keep the original spreadsheet too."),
+      tags$li(strong("Upload the workbook itself"), ", or save the sheet as CSV UTF-8; either way, keep the ",
+              "original spreadsheet too."),
       tags$li(strong("Write down what each column means"), ", with its unit, in a short data dictionary ",
               "kept with the file, and back the files up in more than one place."),
       tags$li("Before analysing, read the ", strong("Data check"), " on the Data tab: it lists duplicate ",
@@ -340,7 +343,7 @@ helpUI <- function() {
     h3(icon("wrench"), " Troubleshooting"),
     tags$dl(
       tags$dt("File won't upload"),
-      tags$dd("Save it as CSV (.csv), up to 30 MB. If a row is reported with the wrong number of fields, a value probably contains the separator, such as a comma inside a treatment name: quote that value or remove the comma."),
+      tags$dd("Upload a CSV file (.csv) or an Excel workbook (.xlsx or .xls), up to 30 MB. If a row is reported with the wrong number of fields, a value probably contains the separator, such as a comma inside a treatment name: quote that value or remove the comma."),
       tags$dt("Columns not auto-detected"),
       tags$dd("Use the column mapping dropdowns in the Data tab to assign columns manually."),
       tags$dt("Analysis tab is greyed out"),

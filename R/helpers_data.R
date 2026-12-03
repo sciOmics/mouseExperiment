@@ -867,59 +867,87 @@ pick_reference_group <- function(groups) {
 
 #' Validate uploaded data file
 #'
+#' Reads a CSV file ([read_study_csv()]) or one sheet of an Excel workbook
+#' ([read_study_excel()], F25.1), and turns a sheet with a column per day into
+#' one row per measurement ([wide_to_long()], F25.2) unless `reshape` is FALSE.
+#'
 #' @param file_path Path to uploaded file
 #' @param file_ext File extension
+#' @param sheet A workbook's sheet, by name or number.
+#' @param reshape Reshape a sheet with a column per day (TRUE), or keep it as
+#'   it is.
+#' @param value_name What the day columns hold when their names do not say.
 #'
-#' @return List with valid (logical), message (char), and data (df)
+#' @return List with valid (logical), message (char), data (df), notes (what
+#'   reading decided), sheets (a workbook's sheets, or NULL), sheet (the sheet
+#'   read, or NULL) and wide (NULL, or list(day_columns, value_name, applied)
+#'   when the data have a column per day).
 #' @keywords internal
-validate_uploaded_file <- function(file_path, file_ext) {
+validate_uploaded_file <- function(file_path, file_ext, sheet = 1, reshape = TRUE,
+                                   value_name = "Volume") {
+  fail <- function(msg) list(valid = FALSE, message = msg, data = NULL)
   tryCatch({
-    # CSV only. R data files (.rda/.RData) were removed in v26.09.001
-    # (CODE_REVIEW.md R20.D9): the path never worked, and it loaded uploaded
-    # objects into the process-wide global environment.
-    if (tolower(file_ext) == "csv") {
+    # R data files (.rda/.RData) were removed in v26.09.001 (CODE_REVIEW.md
+    # R20.D9): the path never worked, and it loaded uploaded objects into the
+    # process-wide global environment.
+    ext <- tolower(file_ext)
+    sheets <- NULL
+    sheet_read <- NULL
+    if (ext %in% c("xlsx", "xls", "xlsm") || is_excel_file(file_path)) {
+      sheets <- excel_sheet_names(file_path)
+      data <- read_study_excel(file_path, sheet = sheet)
+      sheet_read <- if (is.numeric(sheet)) sheets[sheet] else sheet
+    } else if (ext %in% c("csv", "tsv", "txt")) {
       data <- read_study_csv(file_path)   # R20.D23
     } else {
-      return(list(
-        valid = FALSE,
-        message = "Unsupported file format. Please upload a CSV file.",
-        data = NULL
-      ))
+      return(fail("Unsupported file format. Please upload a CSV file or an Excel workbook (.xlsx)."))
     }
-    
-    # Basic validation
-    if (!is.data.frame(data)) {
-      return(list(
-        valid = FALSE,
-        message = "Loaded file is not a data frame.",
-        data = NULL
-      ))
+    if (!is.data.frame(data)) return(fail("Loaded file is not a data frame."))
+    if (nrow(data) == 0) return(fail("Data frame is empty."))
+    # R25.9/R25.10: what reading decided or dropped, and columns that look
+    # numeric but contain text.
+    notes <- attr(data, "notes") %||% character(0)
+    n_read <- nrow(data)
+    wide <- NULL
+    day_cols <- wide_day_columns(data)
+    if (length(day_cols)) {
+      wide <- list(day_columns = day_cols, value_name = value_name, applied = FALSE)
+      if (isTRUE(reshape)) {
+        long <- tryCatch(withCallingHandlers(
+          wide_to_long(data, day_cols, value_name),
+          warning = function(w) invokeRestart("muffleWarning")),   # it is in the notes
+          error = function(e) e)
+        if (inherits(long, "error")) {
+          notes <- c(notes, paste0("The sheet has a column per day, but it could not be turned ",
+                                   "into one row per measurement: ", conditionMessage(long)))
+        } else {
+          notes <- c(notes, attr(long, "notes"))
+          data <- long
+          wide$applied <- TRUE
+        }
+      }
     }
-    
-    if (nrow(data) == 0) {
-      return(list(
-        valid = FALSE,
-        message = "Data frame is empty.",
-        data = NULL
-      ))
-    }
-    
     list(
       valid = TRUE,
-      message = paste("Successfully loaded", nrow(data), "rows and", 
-                      ncol(data), "columns"),
-      data = data,
-      # R25.9/R25.10: what reading decided or dropped, and columns that look
-      # numeric but contain text.
-      notes = attr(data, "notes") %||% character(0)
-    )
+      message = paste0("Successfully loaded ", nrow(data), " rows and ", ncol(data), " columns",
+                       if (isTRUE(wide$applied)) sprintf(" (from %d rows with a column per day)", n_read),
+                       if (!is.null(sheet_read)) sprintf(", from the sheet '%s'", sheet_read),
+                       "."),
+      data = data, notes = notes, sheets = sheets, sheet = sheet_read, wide = wide)
   }, error = function(e) {
-    list(
-      valid = FALSE,
-      message = paste("Error loading file:", conditionMessage(e)),
-      data = NULL
-    )
+    fail(paste("Error loading file:", conditionMessage(e)))
   })
+}
+
+#' Is a file an Excel workbook, whatever its name?
+#'
+#' An `.xlsx` is a ZIP archive (it starts "PK"); an `.xls` is an OLE2 file.
+#' @noRd
+is_excel_file <- function(path) {
+  if (!file.exists(path)) return(FALSE)
+  b <- tryCatch(readBin(path, "raw", n = 8L), error = function(e) raw(0))
+  (length(b) >= 4L && all(b[1:4] == as.raw(c(0x50, 0x4B, 0x03, 0x04)))) ||
+    (length(b) >= 8L && all(b[1:8] == as.raw(c(0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1))))
 }
 
 # read_study_csv() moved to R/prepare_study.R and is exported (R20-AB).

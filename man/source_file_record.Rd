@@ -4,15 +4,20 @@
 \alias{source_file_record}
 \title{The uploaded file, kept for the R script (R20-AC)}
 \usage{
-source_file_record(path, name = basename(path))
+source_file_record(path, name = basename(path), sheet = NULL, wide = NULL)
 }
 \arguments{
 \item{path}{Where it is now.}
 
 \item{name}{Its name as uploaded.}
+
+\item{sheet}{For a workbook, the sheet read (F25.1); NULL for a CSV file.}
+
+\item{wide}{For a sheet with a column per day that was reshaped (F25.2),
+\code{list(day_columns, value_name)}; NULL otherwise.}
 }
 \value{
-list(name, ext, bytes).
+list(name, ext, bytes, sheet, wide).
 }
 \description{
 The uploaded file, kept for the R script (R20-AC)

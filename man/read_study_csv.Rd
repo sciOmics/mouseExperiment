@@ -17,7 +17,10 @@ containing "sex" or "gender"), is always text: \code{\link[utils:read.table]{uti
 column of only "F" as \code{FALSE}. A column of whole numbers with leading
 zeros ("007") is text. The attribute \code{notes} describes what was decided
 or dropped, and columns that look numeric but contain text; it is
-absent when there is nothing to say.
+absent when there is nothing to say. When names were changed, the
+attribute \code{header} gives them as written; when rows are not simply the
+lines after the header (blank lines, dropped rows), \code{file_lines} gives
+each row's line in the file.
 }
 \description{
 Reads what spreadsheet programs write: comma-, semicolon- or tab-separated
@@ -37,4 +40,8 @@ header nor a value (both left by spreadsheets after the data), are dropped.
 f <- system.file("sample_data", "combo_treatment_synthetic_data.csv",
                  package = "mouseExperiment")
 head(read_study_csv(f))
+}
+\seealso{
+\code{\link[=read_study_excel]{read_study_excel()}} for a workbook; \code{\link[=wide_to_long]{wide_to_long()}} for a sheet
+with a column per day.
 }

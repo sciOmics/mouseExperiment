@@ -137,6 +137,8 @@ data_upload_server <- function(id, rv) {
     }
 
     reset_analyses(rv)
+    upload_src(NULL)
+    upload_info(NULL)
     study_defaults(list(volume_units = "mm3"))  # every demo is in mm3
     rv$uploaded_data  <- result$data
     rv$source_file    <- source_file_record(data_path)   # R20-AC: for the R script
@@ -169,33 +171,30 @@ data_upload_server <- function(id, rv) {
 
   })
 
-  # File upload handler
-  observeEvent(input$data_file, {
-    req(input$data_file)
-    file_info <- input$data_file
-    file_path <- file_info$datapath
-    # Extract file extension manually
-    file_parts <- strsplit(file_info$name, "\\.")[[1]]
-    file_ext <- tolower(file_parts[length(file_parts)])
-    
-    # Validate and load file
-    result <- validate_uploaded_file(file_path, file_ext)
-    
+  # File upload handler. The file is kept for the session, so that another
+  # sheet of a workbook (F25.1), or the layout of a sheet with a column per
+  # day (F25.2), can be chosen without uploading it again.
+  upload_src  <- reactiveVal(NULL)   # list(path, name, ext)
+  upload_info <- reactiveVal(NULL)   # list(sheets, sheet, wide), for the options below
+
+  load_upload <- function(sheet = 1, reshape = TRUE, value_name = "Volume") {
+    src <- upload_src()
+    result <- validate_uploaded_file(src$path, src$ext, sheet = sheet, reshape = reshape,
+                                     value_name = value_name)
     if (result$valid) {
       reset_analyses(rv)
       rv$uploaded_data <- result$data
-      rv$source_file   <- source_file_record(file_path, file_info$name)   # R20-AC: for the R script
+      # R20-AC: for the R script, with the sheet and the reshape (F25.1, F25.2).
+      rv$source_file   <- source_file_record(src$path, src$name, sheet = result$sheet,
+                                             wide = if (isTRUE(result$wide$applied)) result$wide)
       rv$data_valid <- TRUE
       rv$detected_cols <- detect_columns(colnames(result$data))
       ref_default(list(value  = earliest_study_date(result$data, rv$detected_cols$date),
                        column = rv$detected_cols$date))
       study_defaults(if (is.null(rv$detected_cols$volume)) list(volume_units = "mm3") else list())
+      upload_info(result[c("sheets", "sheet", "wide")])
 
-      log_upload(session, file_info$name, nrow(result$data), ncol(result$data))
-
-      # Track file upload with Umami
-      shinyjs::runjs(sprintf("window.trackDataUpload(%s, %d, %d);",
-                             js_string(file_ext), nrow(result$data), ncol(result$data)))  # R20.D22
+      log_upload(session, src$name, nrow(result$data), ncol(result$data))
 
       # Display validation message, and what reading decided (R25.9/R25.10)
       output$file_validation_msg <- renderUI({
@@ -204,19 +203,80 @@ data_upload_server <- function(id, rv) {
               tags$ul(style = "margin:6px 0 0 0;", lapply(result$notes, tags$li)))
         } else status_alert(result$message, "success")
       })
-      
     } else {
       rv$data_valid <- FALSE
       rv$uploaded_data <- NULL
       rv$source_file   <- NULL
+      upload_info(NULL)
       output$file_validation_msg <- renderUI({
         status_alert(result$message, "danger")
       })
       # Track file upload error
       shinyjs::runjs("window.trackError('validation', 'Upload invalid', 'data_upload');")  # R20.D12
     }
+    result
+  }
+
+  observeEvent(input$data_file, {
+    req(input$data_file)
+    file_info <- input$data_file
+    # Extract file extension manually
+    file_parts <- strsplit(file_info$name, "\\.")[[1]]
+    file_ext <- tolower(file_parts[length(file_parts)])
+    upload_src(list(path = file_info$datapath, name = file_info$name, ext = file_ext))
+    result <- load_upload()
+    if (result$valid) {
+      # Track file upload with Umami
+      shinyjs::runjs(sprintf("window.trackDataUpload(%s, %d, %d);",
+                             js_string(file_ext), nrow(result$data), ncol(result$data)))  # R20.D22
+    }
   })
-  
+
+  # F25.1, F25.2: a workbook's sheet, and a sheet with a column per day.
+  output$upload_options_ui <- renderUI({
+    info <- upload_info()
+    if (is.null(info)) return(NULL)
+    sheet_ui <- if (length(info$sheets) > 1L) {
+      selectInput(session$ns("upload_sheet"), "Sheet", choices = info$sheets,
+                  selected = info$sheet)
+    }
+    wide_ui <- if (!is.null(info$wide)) {
+      tagList(
+        checkboxInput(session$ns("upload_reshape"),
+                      tagList("One row per animal with a column per day: make each day a row",
+                              help_tip(paste0(
+                                "The day columns (", paste(utils::head(info$wide$day_columns, 3L),
+                                                           collapse = ", "),
+                                if (length(info$wide$day_columns) > 3L) ", ...",
+                                ") become rows, with a Day (or Date) column. Untick to use ",
+                                "the sheet as it is."))),
+                      value = isTRUE(info$wide$applied)),
+        selectInput(session$ns("upload_value_name"),
+                    tagList("The day columns hold",
+                            help_tip("For day columns whose names do not say, such as \"Day 7\". Names such as \"Day 7 L\" and \"Day 7 W\" say they hold a length and a width.")),
+                    choices = c("Tumor volume" = "Volume", "Body weight" = "Weight",
+                                "Length" = "Length", "Width" = "Width"),
+                    selected = info$wide$value_name, width = "220px"))
+    }
+    if (is.null(sheet_ui) && is.null(wide_ui)) return(NULL)
+    div(class = "well well-sm", style = "margin:6px 0;", sheet_ui, wide_ui)
+  })
+
+  observeEvent(list(input$upload_sheet, input$upload_reshape, input$upload_value_name), {
+    info <- upload_info()
+    req(upload_src(), info)
+    sheet   <- input$upload_sheet %||% info$sheet %||% 1
+    reshape <- input$upload_reshape %||% TRUE
+    vname   <- input$upload_value_name %||% "Volume"
+    same <- identical(sheet, info$sheet %||% 1) &&
+      (is.null(info$wide) || (identical(reshape, isTRUE(info$wide$applied)) &&
+                                identical(vname, info$wide$value_name)))
+    if (same) return()
+    # Another sheet starts from its own layout: reshaped when it has a column per day.
+    if (!identical(sheet, info$sheet %||% 1)) { reshape <- TRUE; vname <- "Volume" }
+    load_upload(sheet = sheet, reshape = reshape, value_name = vname)
+  }, ignoreInit = TRUE)
+
   # File info output
   output$file_info <- renderText({
     if (is.null(rv$uploaded_data)) {
@@ -826,7 +886,10 @@ data_upload_server <- function(id, rv) {
     s <- rv$settings
     d <- rv$uploaded_data
     req(has_col(d, s$col_treatment), has_col(d, s$col_id))
-    d$.File_Line <- seq_len(nrow(d)) + 1L
+    # F25.1: the file's own lines (blank lines skipped, a workbook's rows, a
+    # reshaped animal's row), when reading recorded them.
+    fl <- attr(d, "file_lines")
+    d$.File_Line <- if (length(fl) == nrow(d)) fl else seq_len(nrow(d)) + 1L
     # As measured: calculate_volume() swaps a width above the length.
     cal <- identical(s$volume_method, "calculate") && has_col(d, s$col_length) &&
       has_col(d, s$col_width)

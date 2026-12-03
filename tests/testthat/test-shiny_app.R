@@ -148,6 +148,39 @@ test_that("column mapping UI renders after loading demo data", {
 # Test: the Study Design panel and the date note in a real browser (R20-D.H,
 # R20.D1)
 # ===========================================================================
+test_that("F25.1, F25.2: an Excel workbook, its sheets and its layout, in the browser", {
+  skip_if_not_installed("readxl")
+  app <- start_driver()
+  on.exit(app$stop(), add = TRUE)
+  app$upload_file(`data-data_file` = test_path("fixtures", "study_workbook.xlsx"))
+  app$wait_for_idle(timeout = 15000)
+  # "Volumes": eight animals, a column per day, reshaped to 29 rows.
+  expect_identical(trimws(app$get_text("#test_nrow")), "29")
+  expect_match(app$get_text("#data-file_validation_msg"), "from the sheet 'Volumes'")
+  expect_true(isTRUE(app$get_value(input = "data-upload_reshape")))
+  # Kept as it is.
+  app$set_inputs(`data-upload_reshape` = FALSE)
+  app$wait_for_idle(timeout = 15000)
+  expect_identical(trimws(app$get_text("#test_nrow")), "8")
+  # Another sheet starts reshaped again, the box ticked again by the redrawn options.
+  app$set_inputs(`data-upload_sheet` = "Weights")
+  app$wait_for_idle(timeout = 15000)
+  expect_identical(trimws(app$get_text("#test_nrow")), "24")
+  expect_true(isTRUE(app$get_value(input = "data-upload_reshape")))
+  expect_identical(app$get_value(input = "data-upload_value_name"), "Volume")
+  app$set_inputs(`data-upload_value_name` = "Weight")
+  app$wait_for_idle(timeout = 15000)
+  expect_identical(trimws(app$get_text("#test_nrow")), "24")
+  expect_match(app$get_text("#data-file_validation_msg"), "columns Date, Weight")
+  # The long sheet has no day columns: no layout option (Shiny keeps the old
+  # box's last value, which then plays no part).
+  app$set_inputs(`data-upload_sheet` = "Long")
+  app$wait_for_idle(timeout = 15000)
+  expect_identical(trimws(app$get_text("#test_nrow")), "4")
+  expect_false(grepl("make each day a row", app$get_html("#data-upload_options_ui")))
+  expect_match(app$get_html("#data-upload_options_ui"), "Long")
+})
+
 test_that("Study Design panel renders, and the date layout is stated", {
   app <- start_driver()
   on.exit(app$stop(), add = TRUE)
