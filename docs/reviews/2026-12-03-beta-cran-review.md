@@ -588,3 +588,12 @@ The 32 killed include: p-adjustment ignored (lme4, AUC, survival, growth delay),
 - **Timings** were taken on a heavily loaded machine (eight reviewers, the suite and the check at once); treat absolute numbers as upper bounds.
 - **Cage-effect sizes** in the calibration simulations are the reviewers' assumptions, not estimates from real studies; the direction of the findings does not depend on them, the size does.
 - **Reproductions by a second pair of eyes:** I re-ran findings 1.1, 1.2, 2.1 and 6.2 myself and read the cited lines for 6.1; the rest rest on one reviewer's executed scripts, kept under `/private/tmp/overnight-review-20261203-work/`.
+
+## Addendum (2026-12-03, later the same day): the checks the usage limit cut short
+
+A second run finished the three calibration checks listed in the first bullet above; the results are in `2026-12-03-followup-calibration.md`, beside this file.
+
+- **Trajectory randomisation test:** calibrated when the permuted unit is the randomised unit (3.3-6.8 % at 5-12 animals per arm; per-arm Holm family-wise 4.5-6.0 %), with 3-7 points less power than the lme4 test. The "exact p 0.26 against chi-square p 0.0017" above was the chi-square p being wrong: the `Model_P` column rejects a true null 41-48 % of the time when growth rates differ between animals. With unit = "mouse" and cage-level rate effects, 12-19 %. Per-arm tests with 4 cages per arm can never reject, and no warning says so.
+- **EC50 interval:** covers 95-99 % mid-range where it is reported; the fit returns no EC50 in 10-17 % of studies mid-range and 36-42 % near the top dose, because of the lower bound passed to drc, and gives intervals spanning more than four orders of magnitude in 22-42 % near the top. **New blocker:** a dose series that R writes in scientific notation (0, 0.5, 1, 10, 100, 1000) stops `dose_response_statistics()` with "subscript out of bounds".
+- **Small-sample coverage:** without cage effects the default Bayesian interval for the growth-rate difference covers 95-97 % and the lme4 t interval 93-97 % at 5 and 8 animals per arm; with cage-level rate effects both fall to 78-79 % at 8 per arm. 77-80 % of default Bayesian fits at 5 per arm report divergent transitions.
+- **Still not run:** Bayesian survival against Cox at small N, and body-weight models with loss followed by recovery.
