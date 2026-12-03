@@ -195,6 +195,20 @@ analyze_body_weight <- function(df,
     )
   }
 
+  # R24.12: with one sex in the data (an all-female study, the usual
+  # xenograft design) sex cannot be a covariate. lmer() stopped with
+  # "contrasts can be applied only to factors with 2 or more levels", which
+  # was reported as a failure to converge.
+  if ("sex" %in% covariates && has_sex) {
+    sexes <- unique(as.character(wd$Sex[!is.na(wd$Sex) & !is.na(wd$Net_Weight)]))
+    if (length(sexes) < 2L) {
+      covariates <- setdiff(covariates, "sex")
+      warning(if (length(sexes)) paste0("Every animal's sex is \"", sexes, "\"")
+              else "No animal has a sex recorded",
+              ", so sex was left out of the model's covariates.", call. = FALSE)
+    }
+  }
+
   fixed_terms <- "Treatment * Day"
   if ("volume" %in% covariates && has_volume) {
     fixed_terms <- paste(fixed_terms, "+ Volume")
@@ -250,7 +264,9 @@ analyze_body_weight <- function(df,
     formula_simple <- stats::as.formula(paste(response_col, "~", fixed_terms, "+", re_simple))
     simple <- fit_lmer(formula_simple)
     if (is.null(simple$model)) {
-      stop("Mixed model failed to converge: ", paste(simple$warnings, collapse = "; "))
+      # R24.12: not always a convergence failure; say what lmer() said.
+      stop("The mixed model could not be fitted: ", paste(simple$warnings, collapse = "; "),
+           call. = FALSE)
     }
     model <- simple$model
     model_simplified <- TRUE

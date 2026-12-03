@@ -11,7 +11,10 @@ read_study_csv(path)
 }
 \value{
 A data frame. Column names are made syntactic, as by
-\code{\link[utils:read.table]{utils::read.csv()}}; empty fields and "NA" are missing values.
+\code{\link[utils:read.table]{utils::read.csv()}}; empty fields and "NA" are missing values. The sex
+column, as Data Upload detects it (a name containing "sex" or
+"gender"), is always text: \code{\link[utils:read.table]{utils::read.csv()}} reads a column of only "F"
+as \code{FALSE}.
 }
 \description{
 Reads what spreadsheet programs write: comma-, semicolon- or tab-separated

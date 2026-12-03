@@ -264,9 +264,8 @@ tumor_growth_server <- function(id, rv) {
     # Built as a call and evaluated, so the R script writes the same call
     # (R20-Z) instead of a deparsed perm_spec object.
     perm_call <- if (isTRUE(input$tg_run_perm)) {
-      bquote(perm_spec(unit   = .(rv$settings$randomisation_unit %||% "mouse"),
-                       n_perm = .(as.integer(input$tg_perm_n %||% 999L)),
-                       seed   = 20260730L))
+      tg_perm_call(rv$settings$randomisation_unit %||% "mouse", input$tg_perm_n %||% 999L,
+                   by_arm = !isFALSE(input$tg_perm_by_arm))
     } else NULL
     perm <- if (!is.null(perm_call)) eval(perm_call, asNamespace("mouseExperiment")) else NULL
     tg_args <- list(
@@ -1825,4 +1824,22 @@ tg_perm_by_arm_ui <- function(pt) {
           if (has_note) tags$td(ba$Note[i]))
       })))
   )
+}
+
+#' The randomisation test's settings, as a call
+#'
+#' Built as a call and evaluated, so the R script writes the same call (R20-Z).
+#' `by_arm` appears only when the per-arm tests are off (R24.14), so the
+#' default call is unchanged.
+#' @param unit The randomisation unit, "mouse" or "cage".
+#' @param n_perm Permutations.
+#' @param by_arm Test each arm against the reference too.
+#' @return A call to [perm_spec()].
+#' @keywords internal
+tg_perm_call <- function(unit, n_perm, by_arm = TRUE) {
+  pc <- bquote(perm_spec(unit   = .(unit),
+                         n_perm = .(as.integer(n_perm)),
+                         seed   = 20260730L))
+  if (!isTRUE(by_arm)) pc$by_arm <- FALSE
+  pc
 }

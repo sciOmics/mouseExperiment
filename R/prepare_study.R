@@ -19,7 +19,10 @@
 #'
 #' @param path Path to the file.
 #' @return A data frame. Column names are made syntactic, as by
-#'   [utils::read.csv()]; empty fields and "NA" are missing values.
+#'   [utils::read.csv()]; empty fields and "NA" are missing values. The sex
+#'   column, as Data Upload detects it (a name containing "sex" or
+#'   "gender"), is always text: [utils::read.csv()] reads a column of only "F"
+#'   as `FALSE`.
 #' @export
 #' @examples
 #' f <- system.file("sample_data", "combo_treatment_synthetic_data.csv",
@@ -62,10 +65,21 @@ read_study_csv <- function(path) {
       bad, nf[bad], nf[1], if (sep == "\t") "tab" else sep, if (sep == "\t") "tab" else sep),
       call. = FALSE)
   }
-  utils::read.table(path, sep = sep, dec = dec, header = TRUE, quote = "\"",
-                    comment.char = "", fill = FALSE, stringsAsFactors = FALSE,
-                    check.names = TRUE, strip.white = TRUE, fileEncoding = enc,
-                    na.strings = c("NA", ""))
+  read <- function(col_classes = NA) {
+    utils::read.table(path, sep = sep, dec = dec, header = TRUE, quote = "\"",
+                      comment.char = "", fill = FALSE, stringsAsFactors = FALSE,
+                      check.names = TRUE, strip.white = TRUE, fileEncoding = enc,
+                      na.strings = c("NA", ""), colClasses = col_classes)
+  }
+  df <- read()
+  # R24.11: a sex column of only "F" (all females, the usual xenograft study)
+  # was read as FALSE, a logical, like any column of only "F" or "T". Sex is
+  # a label, so that column is read again as text.
+  sex <- detect_columns(names(df))$sex
+  if (!is.null(sex) && is.logical(df[[sex]])) {
+    df[[sex]] <- read(stats::setNames("character", sex))[[sex]]
+  }
+  df
 }
 
 #' Remove excluded animals, arms and cages

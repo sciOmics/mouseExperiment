@@ -5,6 +5,38 @@ All notable changes to the mouseExperiment package will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.65.0] - 2026-12-02
+
+What implementing Round 24 found (`CODE_REVIEW.md` R24.9 to R24.14, R24-F).
+
+### Added
+- **`perm_spec(by_arm =)`**, and on Tumor Growth "Also test each arm against the reference" under
+  the randomisation test (on by default). Unticked, only the overall test runs: on the All
+  Features demo (six arms of eight) the test took 3 s instead of 15 s at 199 permutations. The R
+  script's `perm_spec()` call carries `by_arm = FALSE` when it is off.
+
+### Changed
+- **The Weight demo's tumours each grow at their own rate**, the animals of an arm differing by
+  about 12 %. Every tumour in an arm grew at the same rate, to within 1 %, so the randomisation
+  test found Drug A's 1 % faster growth than DMSO's (p = 0.04) where the model did not (p = 0.60).
+  Day-0 volumes, each arm's middle animal and the arms' order are unchanged; the body weights are
+  not changed. `data-raw/weight_demo_growth.R` sets the rates.
+- **Sex is offered as a body-weight covariate only when the data have both sexes.**
+  `analyze_body_weight()` leaves a one-sex covariate out, with a warning.
+
+### Fixed
+- **Toxicity's plot Download button** failed for the body-weight trajectory and the weight-loss
+  Kaplan-Meier curves: it read the plots back from their outputs, which a browser session does not
+  allow. It now saves the plot shown.
+- **The navbar's tabs wrapped to a second line** ("Results" below about 1,600 px wide, and "Power Analysis" below
+  about 1,450 px), over the top of the page. They now stay on one line from 1,000 px; below 1,380 px they
+  follow the name instead of being centred, and below 1,200 px they close up.
+- **A Sex column of only "F" was read as `FALSE`** (`read.csv()` reads a column of only "F" or "T"
+  as a logical). `read_study_csv()`, which reads uploads, reads the sex column as text.
+- **A body-weight model that could not be fitted** said "Mixed model failed to converge" whatever
+  the cause; it now says "could not be fitted" and gives lme4's reason. A one-sex covariate was
+  one such cause.
+
 ## [0.64.0] - 2026-12-02
 
 A data template, and how to collect and record data (`CODE_REVIEW.md` Round 24, R24-E; GitHub

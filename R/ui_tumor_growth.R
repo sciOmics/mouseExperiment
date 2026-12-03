@@ -58,14 +58,24 @@ tumorGrowthUI <- function(id) {
                          tagList("Run randomisation test of treatment \u00d7 time", help_tip(paste(
                            "A permutation test of whether the arms' growth rates differ, which",
                            "needs neither the model's degrees-of-freedom approximation nor",
-                           "normal random effects. With more than two arms, each arm is also",
-                           "tested against the reference (Holm-adjusted). Each permutation",
+                           "normal random effects. With more than two arms, each arm can also",
+                           "be tested against the reference (Holm-adjusted). Each permutation",
                            "refits the model, so it takes longer."))),
                          value = FALSE),
             conditionalPanel(ns = ns, condition = "input.tg_run_perm == true",
               uiOutput(ns("tg_perm_unit_note")),
               numericInput(ns("tg_perm_n"), "Permutations",
-                          value = 999, min = 99, max = 9999, step = 100)
+                          value = 999, min = 99, max = 9999, step = 100),
+              # R24.14: the per-arm tests repeat the permutations for each arm.
+              checkboxInput(ns("tg_perm_by_arm"),
+                           tagList("Also test each arm against the reference", help_tip(paste(
+                             "With more than two arms: the overall test says whether any arm",
+                             "grows differently, not which. Each arm's test permutes only that",
+                             "arm's and the reference's animals, and its p-value is corrected",
+                             "over the arms (Holm). Each arm's test refits the model as often",
+                             "as the overall test, so with many arms or large arms it adds",
+                             "most of the time; untick it for the overall test alone."))),
+                           value = TRUE)
             ),
 
             selectInput(ns("tg_p_adjust"),

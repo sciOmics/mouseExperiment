@@ -43,19 +43,28 @@
 #'   cost scales linearly; 999 is a reasonable default and 199 is enough for a
 #'   quick look.
 #' @param seed Optional integer seed. The caller's RNG state is restored on exit.
+#' @param by_arm With a reference arm and more than two arms, also test each
+#'   arm against the reference (CODE_REVIEW.md R24.2; see
+#'   [trajectory_permutation_test()]). `FALSE` runs the overall test only,
+#'   which saves the per-arm tests' refits (R24.14).
 #' @return An object of class `perm_spec`.
 #' @seealso [trajectory_permutation_test()], [tg_priors()], [tg_mcmc()]
 #' @examples
 #' perm_spec()
 #' perm_spec(unit = "cage", n_perm = 199, seed = 42)
+#' perm_spec(by_arm = FALSE)   # the overall test only
 #' @export
-perm_spec <- function(unit = c("mouse", "cage"), n_perm = 999L, seed = NULL) {
+perm_spec <- function(unit = c("mouse", "cage"), n_perm = 999L, seed = NULL,
+                      by_arm = TRUE) {
   unit <- match.arg(unit)
   n_perm <- as.integer(n_perm)
   if (is.na(n_perm) || n_perm < 1L) {
     stop("`n_perm` must be a positive integer.", call. = FALSE)
   }
-  structure(list(unit = unit, n_perm = n_perm, seed = seed),
+  if (!is.logical(by_arm) || length(by_arm) != 1L || is.na(by_arm)) {
+    stop("`by_arm` must be TRUE or FALSE.", call. = FALSE)
+  }
+  structure(list(unit = unit, n_perm = n_perm, seed = seed, by_arm = by_arm),
             class = "perm_spec")
 }
 
@@ -65,6 +74,7 @@ print.perm_spec <- function(x, ...) {
   cat("  randomisation unit:", x$unit, "\n")
   cat("  permutations      :", x$n_perm, "\n")
   cat("  seed              :", if (is.null(x$seed)) "(caller's RNG)" else x$seed, "\n")
+  cat("  each arm vs ref.  :", if (isFALSE(x$by_arm)) "no" else "yes", "\n")
   invisible(x)
 }
 
@@ -182,7 +192,7 @@ enumerate_label_perms <- function(labels) {
 #'   growth differs from the reference's. Its p-values are corrected over the
 #'   arms by Holm's method. [tumor_growth_statistics()] passes its own
 #'   reference. Each arm's test refits the models as often as the overall
-#'   test, on fewer animals.
+#'   test, on fewer animals; `perm_spec(by_arm = FALSE)` skips them.
 #' @return A list with:
 #'   \item{p_value}{Two-sided permutation p-value, `(1 + #{T* >= T}) / (1 + n_perm)`
 #'     so it is never exactly zero.}
@@ -463,7 +473,9 @@ trajectory_permutation_test <- function(df,
 
   # R24.2: each arm against the reference.
   by_arm <- NULL
-  if (!is.null(reference_group) && length(arms) > 2L) {
+  # R24.14: perm_spec(by_arm = FALSE) skips them (a spec made before 0.65.0
+  # has no by_arm, and runs them).
+  if (!is.null(reference_group) && length(arms) > 2L && !isFALSE(spec$by_arm)) {
     trt <- df[[treatment_column]]
     order_of <- if (is.factor(trt)) intersect(levels(trt), arms) else arms
     by_arm <- me_perm_by_arm(

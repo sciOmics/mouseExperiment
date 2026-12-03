@@ -45,7 +45,7 @@ that arm's and the reference's units, so it asks whether that arm's
 growth differs from the reference's. Its p-values are corrected over the
 arms by Holm's method. \code{\link[=tumor_growth_statistics]{tumor_growth_statistics()}} passes its own
 reference. Each arm's test refits the models as often as the overall
-test, on fewer animals.}
+test, on fewer animals; \code{perm_spec(by_arm = FALSE)} skips them.}
 }
 \value{
 A list with:
