@@ -119,6 +119,9 @@ therapeutic_window_metric <- function(df,
                                       seed        = NULL,
                                       zero_floor       = NULL) {
 
+  # R25.9: a numeric column with text in it says so, instead of losing values.
+  df <- me_numeric_columns(df, list(weight_column, volume_column, time_column), "therapeutic_window_metric")
+  df <- me_resolve_cages(df, treatment_column, id_column, cage_column, time_column, "therapeutic_window_metric")
   endpoint_method <- match.arg(endpoint_method)
   if (!is.numeric(tolerability_threshold) || length(tolerability_threshold) != 1L ||
       !is.finite(tolerability_threshold) || tolerability_threshold >= 100) {

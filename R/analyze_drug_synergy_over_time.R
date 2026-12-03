@@ -102,6 +102,9 @@ analyze_drug_synergy_over_time <- function(df,
                                       volume_units = c("mm3", "cm3"),
                                       zero_floor = NULL) {
 
+  # R25.9: a numeric column with text in it says so, instead of losing values.
+  df <- me_numeric_columns(df, list(volume_column, time_column), "analyze_drug_synergy_over_time")
+  df <- me_resolve_cages(df, treatment_column, id_column, cage_column, time_column, "analyze_drug_synergy_over_time")
   endpoint_method <- match.arg(endpoint_method)
   volume_units <- match.arg(volume_units)
   floor_value  <- me_zero_floor(volume_units, zero_floor)

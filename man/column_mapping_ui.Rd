@@ -4,7 +4,7 @@
 \alias{column_mapping_ui}
 \title{Column Mapping UI}
 \usage{
-column_mapping_ui(col_names, detected_cols, ns = NS(NULL))
+column_mapping_ui(col_names, detected_cols, ns = NS(NULL), reference_date = "")
 }
 \description{
 Column Mapping UI

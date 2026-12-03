@@ -58,6 +58,9 @@ growth_delay <- function(df, volume, time_column = "Day", volume_column = "Volum
                          cage_column = NULL, reference_group = NULL,
                          n_boot = 2000L, seed = NULL,
                          p_adjust_method = c("holm", "bonferroni", "fdr", "none")) {
+  # R25.9: a numeric column with text in it says so, instead of losing values.
+  df <- me_numeric_columns(df, list(time_column, volume_column), "growth_delay")
+  df <- me_resolve_cages(df, treatment_column, id_column, cage_column, time_column, "growth_delay")
   p_adjust_method <- match.arg(p_adjust_method)
   for (col in c(time_column, volume_column, treatment_column, id_column)) {
     if (!has_col(df, col)) stop("Column '", col, "' is not in the data.", call. = FALSE)

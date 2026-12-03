@@ -71,7 +71,7 @@ RUN R -q -e " \
   options(warn = 2); \
   pkgs <- c( \
     'remotes', \
-    'anytime', 'bayesplot', 'brms', 'car', 'clinfun', 'coin', 'coxphf', \
+    'bayesplot', 'brms', 'car', 'clinfun', 'coin', 'coxphf', \
     'dplyr', 'drc', 'emmeans', 'ggplot2', 'ggpubr', 'lme4', 'lmerTest', \
     'posterior', 'rlang', 'rstan', 'survival', \
     'shiny', 'shinycssloaders', 'shinyFeedback', 'shinyjs', 'DT', 'tidyr', \

@@ -803,6 +803,11 @@ tumor_growth_statistics <- function(df,
   if (length(missing_cols) > 0) {
     stop("Missing required columns: ", paste(missing_cols, collapse = ", "))
   }
+  # R25.9: a day or volume column with text in it says so; R25.1: rows
+  # without a day are left out before anything uses the day.
+  df <- me_numeric_columns(df, list(time_column, volume_column), "tumor_growth_statistics")
+  df <- me_resolve_cages(df, treatment_column, id_column, cage_column, time_column, "tumor_growth_statistics")
+  df <- me_drop_dayless(df, time_column, volume_column, "tumor_growth_statistics")
 
   # When cage_column is NULL or not present in the data, create a synthetic
   # single-value placeholder so all downstream [[cage_column]] references work
@@ -1056,7 +1061,7 @@ tumor_growth_statistics <- function(df,
     # R20.31: growth rate first, and "Treatment" at the mean study day (not day 0).
     growth_first <- tgs_growth_first_anova(
       model, time_column, treatment_column,
-      centre_day = mean(analysis_df[[time_column]]),
+      centre_day = me_model_mean_day(model, analysis_df, time_column),   # R25.1
       other_rows = anova_table,
       satterthwaite = grepl("Satterthwaite", anova_type))
     if (!is.null(growth_first)) {
@@ -1073,7 +1078,7 @@ tumor_growth_statistics <- function(df,
       # study-day quantiles (min, Q1, median, Q3, max) to capture how the
       # treatment × time interaction unfolds — marginalising at a single point
       # discards the interaction structure that is the primary analysis target.
-      mean_day <- mean(analysis_df[[time_column]])
+      mean_day <- me_model_mean_day(model, analysis_df, time_column)   # R25.1
       day_range <- unique(sort(analysis_df[[time_column]]))
       quant_days <- unique(round(stats::quantile(
         day_range,
@@ -1263,7 +1268,8 @@ tumor_growth_statistics <- function(df,
     # on the effective sample size is 1 + (mice_per_cage - 1) * ICC.
     cage_analysis$icc <- if (isTRUE(cage_handling$random)) {
       # R20.68: at the mean study day, like the Treatment test.
-      cage_icc(model, cage_column, time_column, at = mean(analysis_df[[time_column]]))
+      cage_icc(model, cage_column, time_column,
+               at = me_model_mean_day(model, analysis_df, time_column))
     } else NULL
 
     # CODE_REVIEW.md H.3 — randomisation test of the interaction, run only when

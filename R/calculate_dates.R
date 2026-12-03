@@ -1,7 +1,8 @@
 #' Study days from dates in one known format
 #'
-#' Reads the dates with one format, given or detected from the first date,
-#' and counts days from `reference_date`. For a column whose day/month order
+#' Reads the dates with one format, or, without `date_format`, as
+#' [study_days()] reads them (month-first where the column cannot say), and
+#' counts calendar days from `reference_date`. For a column whose day/month order
 #' is not known, use [study_days()], which decides it from the whole column
 #' (a value such as 13/03/2025 settles day-first) and stops when the column
 #' cannot say; it is what the dashboard uses.
@@ -29,143 +30,55 @@
 #'                      date_format = "%m/%d/%Y")
 calculate_dates <- function(df, reference_date, date_column = "Date", 
                             date_format = NULL, year = NULL) {
-  
-  # Input validation
-  if(!date_column %in% colnames(df)) {
-    stop(paste("Column", date_column, "not found in data frame"))
+  if (!date_column %in% colnames(df)) {
+    stop(paste("Column", date_column, "not found in data frame"), call. = FALSE)
   }
-  
-  df_result <- df
-  
-  # Attempt to auto-detect common date formats if none provided
+  # R25.14: df[[ ]], so a tibble gives its dates rather than a one-column
+  # tibble that every parser turned into NA.
+  x <- as.character(df[[date_column]])
+  ref <- as.character(reference_date)
   if (is.null(date_format)) {
-    # Try to detect the date format based on the first date in the dataset
-    first_date <- as.character(df[1, date_column])
-    
-    # Also check start_date format to ensure we handle it correctly
-    start_date_str <- as.character(reference_date)
-    
-    # Check for MM/DD/YYYY format (e.g., "03/24/2025")
-    if (grepl("^\\d{1,2}/\\d{1,2}/\\d{4}$", first_date)) {
-      date_format <- "%m/%d/%Y"
-      message("Auto-detected date format: MM/DD/YYYY")
-    }
-    # Check for DD-Mon format (e.g., "24-Mar" or "17-Mar")
-    else if (grepl("^\\d{1,2}-[A-Za-z]{3}$", first_date) || 
-             grepl("^\\d{1,2}-[A-Za-z]{3}$", start_date_str)) {
-      date_format <- "%d-%b"
-      message("Auto-detected date format: DD-Mon (requires year parameter)")
-      if (is.null(year)) {
-        warning("No year provided for DD-Mon format. Will use current year for calculation.")
-        # Use current year if no year provided
-        year <- as.numeric(format(Sys.Date(), "%Y"))
-      }
-    }
-    # Check for YYYY-MM-DD format (e.g., "2023-03-24")
-    else if (grepl("^\\d{4}-\\d{1,2}-\\d{1,2}$", first_date)) {
-      date_format <- "%Y-%m-%d"
-      message("Auto-detected date format: YYYY-MM-DD")
-    }
-  }
-  
-  # Parse dates based on whether a specific format was provided or detected
-  if (!is.null(date_format)) {
-    # Custom date format parsing
-    
-    # Check if year needs to be added
-    if (grepl("%Y", date_format) || !is.null(year)) {
-      # If format includes year or year is provided separately
-      
-      if (!is.null(year) && !grepl("%Y", date_format)) {
-        # Append year to date strings if needed
-        dates <- paste(df[,date_column], year, sep = "-")
-        date_format_with_year <- paste(date_format, "%Y", sep = "-")
-        dates_parsed <- as.POSIXct(strptime(dates, format = date_format_with_year))
-      } else {
-        # Format already includes year
-        dates_parsed <- as.POSIXct(strptime(df[,date_column], format = date_format))
-      }
-      
-      # Parse start date - try the data format first, then fall back to common formats
-      # (dashboard always supplies start_date in YYYY-MM-DD regardless of data format)
-      if (!is.null(year) && !grepl("%Y", date_format)) {
-        start_date_with_year <- paste(reference_date, year, sep = "-")
-        start_date_parsed <- as.POSIXct(strptime(start_date_with_year, format = date_format_with_year))
-      } else {
-        start_date_parsed <- as.POSIXct(strptime(reference_date, format = date_format))
-      }
-      # If the data-format parse failed (e.g. start_date is YYYY-MM-DD but data is MM/DD/YYYY),
-      # try a sequence of common unambiguous formats before reaching the anytime fallback below.
-      if (is.na(start_date_parsed)) {
-        for (fmt in c("%Y-%m-%d", "%m/%d/%Y", "%d/%m/%Y", "%d-%b-%Y", "%B %d %Y", "%B %d, %Y")) {
-          start_date_parsed <- as.POSIXct(strptime(reference_date, format = fmt))
-          if (!is.na(start_date_parsed)) break
-        }
-      }
-    } else {
-      # Format without year and no year provided (not recommended)
-      warning("No year information in dates. Results may be incorrect.")
-      dates_parsed <- as.POSIXct(strptime(df[,date_column], format = date_format))
-      start_date_parsed <- as.POSIXct(strptime(reference_date, format = date_format))
-    }
+    # R25.14: read as study_days() reads (in place of anytime, which gave Day 0
+    # for Excel serial numbers and rounded times of day), with a year given
+    # for year-less dates, and month-first where the column cannot say.
+    if (!is.null(year) && !grepl("[0-9]{4}", ref)) ref <- paste(ref, year)
+    info <- detect_date_format(df, date_column, ref, date_order = "mdy")
+    if (length(info$notes)) warning(paste(info$notes, collapse = " "), call. = FALSE)
+    dates <- info$dates
+    start <- info$reference
   } else {
-    # Use anytime for automatic parsing (original behavior)
-    message("Using automatic date parsing. For more reliable results, specify date_format.")
-    start_date_parsed <- anytime::anytime(reference_date)
-    dates_parsed <- anytime::anytime(df[,date_column])
-  }
-  
-  # Check if date parsing was successful
-  if (any(is.na(dates_parsed))) {
-    warning("Some dates could not be parsed. Check your date format.")
-  }
-  
-  if (is.na(start_date_parsed)) {
-    # Try a fallback approach for start date
-    tryCatch({
-      message("Trying another way to parse reference_date...")
-      # Check if start_date might be in DD-Mon format
-      if (grepl("^\\d{1,2}-[A-Za-z]{3}$", reference_date)) {
-        # Use current year if none provided
-        if (is.null(year)) {
-          year <- as.numeric(format(Sys.Date(), "%Y"))
-          message("Using current year (", year, ") for calculations.")
-        }
-        # Format with explicit year
-        start_date_with_year <- paste(reference_date, year, sep = "-")
-        date_format_with_year <- "%d-%b-%Y"
-        start_date_parsed <- as.POSIXct(strptime(start_date_with_year, format = date_format_with_year))
-        
-        # Also reparse the data dates to match format
-        if (grepl("^\\d{1,2}-[A-Za-z]{3}$", df[1, date_column])) {
-          dates <- paste(df[,date_column], year, sep = "-")
-          dates_parsed <- as.POSIXct(strptime(dates, format = date_format_with_year))
-        }
-      } else {
-        # Fall back to anytime as last resort
-        start_date_parsed <- anytime::anytime(reference_date)
+    fmt <- date_format
+    if (!is.null(year) && !grepl("%Y", fmt, fixed = TRUE)) {
+      x   <- paste(x, year, sep = "-")
+      ref <- paste(ref, year, sep = "-")
+      fmt <- paste(fmt, "%Y", sep = "-")
+    } else if (!grepl("%Y|%y", fmt)) {
+      warning("No year information in dates. Results may be incorrect.", call. = FALSE)
+    }
+    # Dates, not times: a time of day after the date is ignored, so days are
+    # calendar days.
+    dates <- as.Date(strptime(x, format = fmt, tz = "UTC"))
+    start <- as.Date(strptime(ref, format = fmt, tz = "UTC"))
+    # The dashboard gives the reference date as YYYY-MM-DD whatever the data's
+    # format.
+    if (is.na(start)) {
+      for (f in c("%Y-%m-%d", "%m/%d/%Y", "%d/%m/%Y", "%d-%b-%Y", "%B %d %Y", "%B %d, %Y")) {
+        start <- as.Date(strptime(as.character(reference_date), format = f, tz = "UTC"))
+        if (!is.na(start)) break
       }
-      
-      # Check if successful now
-      if (is.na(start_date_parsed)) {
-        stop("reference_date could not be parsed. Give date_format explicitly.")
-      }
-    }, error = function(e) {
-      stop(paste("reference_date could not be parsed:", e$message, 
-                 "\nTry specifying date_format parameter (e.g., date_format = '%d-%b', year = 2023)."))
-    })
+    }
+    if (any(is.na(dates) & !is.na(df[[date_column]]))) {
+      warning("Some dates could not be parsed. Check your date format.", call. = FALSE)
+    }
   }
-  
-  # Calculate days difference
-  Day <- as.numeric(round(difftime(dates_parsed, start_date_parsed, units = "days")))
-  
-  # Add Day column to the result dataframe
-  # First check if Day column already exists, and if so, remove it
+  if (is.na(start)) {
+    stop("reference_date could not be parsed. Give it as YYYY-MM-DD, or give ",
+         "date_format (e.g., date_format = '%d-%b', year = 2025).", call. = FALSE)
+  }
+  df_result <- df
   if ("Day" %in% colnames(df_result)) {
     df_result <- df_result[, !colnames(df_result) %in% "Day", drop = FALSE]
   }
-  result <- cbind(df_result, Day)
-  
-  # Return the result
-  return(result)
+  df_result$Day <- as.numeric(dates - start)
+  df_result
 }

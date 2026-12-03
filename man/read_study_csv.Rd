@@ -11,17 +11,27 @@ read_study_csv(path)
 }
 \value{
 A data frame. Column names are made syntactic, as by
-\code{\link[utils:read.table]{utils::read.csv()}}; empty fields and "NA" are missing values. The sex
-column, as Data Upload detects it (a name containing "sex" or
-"gender"), is always text: \code{\link[utils:read.table]{utils::read.csv()}} reads a column of only "F"
-as \code{FALSE}.
+\code{\link[utils:read.table]{utils::read.csv()}}. Empty fields, "NA", "N/A", "#N/A", "-" and "NULL"
+are missing values. The sex column, as Data Upload detects it (a name
+containing "sex" or "gender"), is always text: \code{\link[utils:read.table]{utils::read.csv()}} reads a
+column of only "F" as \code{FALSE}. A column of whole numbers with leading
+zeros ("007") is text. The attribute \code{notes} describes what was decided
+or dropped, and columns that look numeric but contain text; it is
+absent when there is nothing to say.
 }
 \description{
 Reads what spreadsheet programs write: comma-, semicolon- or tab-separated
-values; a decimal comma with semicolons or tabs (as Excel writes in much of
-Europe); UTF-8, Latin-1 or UTF-16. A row whose number of fields differs from
-the header's stops with a message naming the line, usually a value with an
-unquoted separator in it. This is how the dashboard reads an upload.
+values; a decimal comma or point, with or without thousands separators;
+UTF-8, Windows-1252 (Excel's "CSV" on Windows) or UTF-16. A row whose
+number of fields differs from the header's stops with a message naming the
+line, usually a value with an unquoted separator in it. This is how the
+dashboard reads an upload.
+}
+\details{
+Each column decides its own decimal mark from values that can only be read
+one way ("101,5" or "0.25"); a column of values such as "1,234" follows the
+rest of the file. Rows with no values at all, and columns with neither a
+header nor a value (both left by spreadsheets after the data), are dropped.
 }
 \examples{
 f <- system.file("sample_data", "combo_treatment_synthetic_data.csv",

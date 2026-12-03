@@ -28,6 +28,9 @@ tumor_doubling_time <- function(df,
                                 treatment_column = "Treatment",
                                 id_column = "ID",
                                 cage_column = NULL) {
+  # R25.9: a numeric column with text in it says so, instead of losing values.
+  df <- me_numeric_columns(df, list(time_column, volume_column), "tumor_doubling_time")
+  df <- me_resolve_cages(df, treatment_column, id_column, cage_column, time_column, "tumor_doubling_time")
   # Validate inputs
   required <- c(time_column, volume_column, treatment_column, id_column)
   missing <- setdiff(required, colnames(df))

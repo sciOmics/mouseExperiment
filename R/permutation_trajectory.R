@@ -251,6 +251,9 @@ trajectory_permutation_test <- function(df,
                                         verbose          = FALSE,
                                         zero_floor       = 2,
                                         reference_group  = NULL) {
+  # R25.9: a numeric column with text in it says so, instead of losing values.
+  df <- me_numeric_columns(df, list(time_column, volume_column), "trajectory_permutation_test")
+  df <- me_resolve_cages(df, treatment_column, id_column, cage_column, time_column, "trajectory_permutation_test")
   transform <- match.arg(transform)
   if (!inherits(spec, "perm_spec")) {
     stop("`spec` must come from perm_spec(). ",

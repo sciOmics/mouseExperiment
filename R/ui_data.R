@@ -95,11 +95,27 @@ dataUploadUI <- function(id) {
 
 #' Column Mapping UI
 #' @keywords internal
-column_mapping_ui <- function(col_names, detected_cols, ns = NS(NULL)) {
+column_mapping_ui <- function(col_names, detected_cols, ns = NS(NULL),
+                              reference_date = "") {
+  # R25.5: suggestions made from a word within a longer column name.
+  role_labels <- c(id = "Mouse/Subject ID", day = "Day", volume = "Volume",
+                   length = "Length", width = "Width", treatment = "Treatment Group",
+                   cage = "Cage ID", date = "Date", dose = "Dose Level",
+                   survival_event = "Event/Censor Status", weight = "Weight / Mass",
+                   sex = "Sex / Gender", necrotic = "Necrotic Flag",
+                   removal_reason = "Removal Reason")
+  fuzzy <- intersect(attr(detected_cols, "fuzzy"), names(role_labels))
   wellPanel(
     h4(strong("Configure Column Mapping")),
     tags$p("Select which columns contain your data. ", 
       "Suggested columns are pre-selected."),
+    if (length(fuzzy))
+      div(class = "alert alert-warning", style = "padding:6px 10px;",
+          icon("circle-question"),
+          " Please check these suggestions, made from a word in the column name: ",
+          paste(sprintf("%s: '%s'", role_labels[fuzzy],
+                        vapply(fuzzy, function(r) detected_cols[[r]], "")),
+                collapse = "; "), "."),
     
     fluidRow(
       column(4,
@@ -132,8 +148,11 @@ column_mapping_ui <- function(col_names, detected_cols, ns = NS(NULL)) {
                                   "Day first (DD/MM/YYYY)" = "dmy",
                                   "Month first (MM/DD/YYYY)" = "mdy"),
                       selected = "auto"),
-          textInput(ns("reference_date"), "Reference Date (YYYY-MM-DD)",
-                   value = "2025-03-24",
+          # R25.4: the earliest date in the column, not a fixed date.
+          textInput(ns("reference_date"),
+                   tagList("Reference Date (YYYY-MM-DD)",
+                           help_tip("The study's Day 0. It starts at the earliest date in the Date column; change it to the day of implantation or randomization if that is Day 0.")),
+                   value = reference_date,
                    placeholder = "First measurement date"),
           # R20.D4: a date the preview cannot use is reported here, where it
           # was typed, instead of being swallowed.

@@ -124,6 +124,8 @@ survival_statistics <- function(df,
                               permutation_logrank = TRUE,
                               verbose = TRUE) {
 
+  # R25.9: a numeric column with text in it says so, instead of losing values.
+  df <- me_numeric_columns(df, list(time_column), "survival_statistics")
   p_adjust_method <- match.arg(p_adjust_method)
   randomisation_unit <- match.arg(randomisation_unit)
 

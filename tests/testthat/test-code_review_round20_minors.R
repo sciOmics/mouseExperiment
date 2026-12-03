@@ -124,7 +124,8 @@ test_that("R20.61: the mean line ends when an arm is mostly gone; units and pre-
   enrolled <- tapply(d$ID[d$Treatment == "Vehicle"], d$Cage[d$Treatment == "Vehicle"],
                      function(x) length(unique(x)))
   n_veh <- sum(enrolled)
-  last_day <- max(md$Day[md$Group == "Vehicle"])
+  # R25.13: the plot's own arm column is .me_group (it was Group).
+  last_day <- max(md$Day[md$.me_group == "Vehicle"])
   n_left <- length(unique(paste(d$ID, d$Cage)[d$Treatment == "Vehicle" & d$Day == last_day &
                                                   is.finite(d$Volume)]))
   expect_gte(n_left, ceiling(n_veh / 2))

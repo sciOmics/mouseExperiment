@@ -65,6 +65,8 @@ aft_survival <- function(df, time_column = "Time", event_column = "Event",
                          p_adjust_method = c("holm", "bonferroni", "fdr", "none"),
                          randomisation_unit = c("mouse", "cage"),
                          conf_level = 0.95, return_model = FALSE) {
+  # R25.9: a numeric column with text in it says so, instead of losing values.
+  df <- me_numeric_columns(df, list(time_column), "aft_survival")
   distribution <- match.arg(distribution)
   p_adjust_method <- match.arg(p_adjust_method)
   randomisation_unit <- match.arg(randomisation_unit)
@@ -106,9 +108,19 @@ aft_survival <- function(df, time_column = "Time", event_column = "Event",
   fit_d <- d[!d$Treatment %in% no_events, , drop = FALSE]
   fit_d$Treatment <- factor(fit_d$Treatment, levels = setdiff(arms, no_events))
 
+  # R25.15: when only the reference arm has events there is no time ratio to
+  # estimate; the reference arm's own curve is fitted, and every other arm
+  # gets the "no events" note (it was "contrasts can be applied only to
+  # factors with 2 or more levels").
+  only_ref <- nlevels(fit_d$Treatment) < 2L
+  if (only_ref) {
+    warning("aft_survival(): no arm other than the reference ('", reference_group,
+            "') has an event, so no time ratio can be estimated.", call. = FALSE)
+  }
+  form <- if (only_ref) survival::Surv(Time, Event) ~ 1 else survival::Surv(Time, Event) ~ Treatment
   dists <- if (distribution == "auto") c("weibull", "lognormal", "loglogistic") else distribution
   fits <- lapply(dists, function(dd) tryCatch(
-    survival::survreg(survival::Surv(Time, Event) ~ Treatment, data = fit_d, dist = dd),
+    survival::survreg(form, data = fit_d, dist = dd),
     error = function(e) e))
   names(fits) <- dists
   ok <- !vapply(fits, inherits, logical(1), "error")
@@ -125,7 +137,8 @@ aft_survival <- function(df, time_column = "Time", event_column = "Event",
   # Time ratios: exp(coefficient), Wald on the log scale.
   co <- summary(fit)$table
   z <- stats::qnorm(1 - (1 - conf_level) / 2)
-  terms <- paste0("Treatment", setdiff(levels(fit_d$Treatment), reference_group))
+  others <- setdiff(levels(fit_d$Treatment), reference_group)
+  terms <- if (length(others)) paste0("Treatment", others) else character(0)
   est <- co[terms, "Value"]
   se <- co[terms, "Std. Error"]
   p <- co[terms, "p"]

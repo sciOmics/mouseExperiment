@@ -325,3 +325,86 @@ warn_reused_cage_labels <- function(df, cage_column, treatment_column) {
   if (!is.null(msg)) warning(msg, call. = FALSE)
   invisible(msg)
 }
+
+#' The cages of animals that change cage, or have a blank cage cell
+#'
+#' CODE_REVIEW.md R25.12. An animal is its arm, ID and cage, so an animal moved
+#' to another cage at day 12 became two animals (33 in a 32-animal model, a
+#' phantom censored animal in survival), and one blank cage cell made a third,
+#' with a time of 0. Ear tags are reused between cages, so the same ID and arm
+#' in two cages is usually two animals; it is read as one animal moved when the
+#' cages follow one another in time (every day in the first cage before every
+#' day in the next). That animal keeps its first cage throughout. A blank cage
+#' cell takes the cage of the animal's other rows when they have one.
+#'
+#' @param df Study data.
+#' @param treatment_column,id_column,cage_column,time_column Column names;
+#'   without a cage column `df` is returned unchanged, and without a time
+#'   column no animal is read as moved.
+#' @param fn The calling function's name, for the warnings.
+#' @return `df` with its cage column resolved; each kind of change is counted
+#'   in a warning.
+#' @noRd
+me_resolve_cages <- function(df, treatment_column, id_column, cage_column,
+                             time_column = NULL, fn) {
+  if (!has_col(df, cage_column) || !has_col(df, treatment_column) ||
+      !has_col(df, id_column) || !nrow(df)) return(df)
+  orig <- df[[cage_column]]
+  cg <- trimws(as.character(orig))
+  cg[!is.na(cg) & !nzchar(cg)] <- NA_character_
+  tx <- as.character(df[[treatment_column]])
+  id <- as.character(df[[id_column]])
+  ok <- !is.na(tx) & !is.na(id) & nzchar(trimws(id))
+  grp <- paste(tx, id, sep = "\r")
+  grp[!ok] <- NA_character_
+  n_cage <- tapply(cg, grp, function(x) length(unique(x[!is.na(x)])))
+  any_na <- tapply(cg, grp, anyNA)
+  todo <- names(n_cage)[n_cage > 1L | (n_cage == 1L & any_na)]
+  if (!length(todo)) return(df)
+  tm <- if (has_col(df, time_column)) suppressWarnings(as.numeric(df[[time_column]]))
+  new <- cg
+  filled <- 0L; moved <- 0L; example <- NULL
+  for (g in todo) {
+    i <- which(grp == g)
+    cages <- unique(cg[i][!is.na(cg[i])])
+    if (length(cages) == 1L) {
+      new[i] <- cages
+      filled <- filled + 1L
+      next
+    }
+    if (is.null(tm)) next
+    rng <- vapply(cages, function(k) {
+      t <- tm[i][cg[i] %in% k & is.finite(tm[i])]
+      if (length(t)) range(t) else c(NA_real_, NA_real_)
+    }, numeric(2))
+    if (anyNA(rng)) next
+    o <- order(rng[1L, ])
+    rng <- rng[, o, drop = FALSE]
+    if (all(rng[1L, -1L] > rng[2L, -ncol(rng)])) {
+      new[i] <- cages[o][1L]
+      moved <- moved + 1L
+      if (is.null(example)) {
+        example <- sprintf("ID '%s' in arm '%s': cages %s", id[i[1L]], tx[i[1L]],
+                           paste(cages[o], collapse = ", "))
+      }
+    }
+  }
+  if (filled) {
+    warning(sprintf(paste0(
+      "%s(): %d animal(s) have rows with no cage; those rows were given the ",
+      "cage of the animal's other rows."), fn, filled), call. = FALSE)
+  }
+  if (moved) {
+    warning(sprintf(paste0(
+      "%s(): %d animal(s) are in more than one cage, one after the other (for ",
+      "example %s); each is read as one animal in its first cage. If they are ",
+      "different animals, give them different IDs."), fn, moved, example),
+      call. = FALSE)
+  }
+  if (filled || moved) {
+    df[[cage_column]] <- if (is.numeric(orig)) as.numeric(new)
+                         else if (is.factor(orig)) factor(new)
+                         else new
+  }
+  df
+}

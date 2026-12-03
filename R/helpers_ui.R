@@ -252,13 +252,40 @@ completion_status <- function(results, success_msg = "Analysis completed success
 study_reference <- function(rv, labels) {
   labels <- unique(as.character(stats::na.omit(labels)))
   if (!length(labels)) return(NULL)
-  ctrl <- rv$settings$control_group %||% ""
-  if (nzchar(ctrl)) {
-    if (ctrl %in% labels) return(ctrl)
-    with_dose <- labels[startsWith(labels, paste0(ctrl, " "))]
-    if (length(with_dose)) return(sort(with_dose)[1L])
-  }
+  own <- control_labels(rv, labels)
+  if (length(own)) return(own[1L])
   pick_reference_group(labels)
+}
+
+#' The labels that are the study's control group
+#'
+#' CODE_REVIEW.md R25.3: the control's "Treatment Dose" label was found by
+#' prefix, so with arms "Vehicle" and "Vehicle + RT" and a dose column,
+#' "Vehicle + RT 0" sorted first and became the reference of every comparison,
+#' while the note confirmed it. The labels are now the control's own rows'
+#' labels, built as the analysis builds them; without the data, a label is the
+#' control's when what follows the name is a dose.
+#'
+#' @param rv Shared reactiveValues.
+#' @param labels Group labels the analysis uses.
+#' @return The matching labels, sorted (empty when there is no control group).
+#' @keywords internal
+control_labels <- function(rv, labels) {
+  ctrl <- rv$settings$control_group %||% ""
+  if (!nzchar(ctrl)) return(character(0))
+  if (ctrl %in% labels) return(ctrl)
+  d    <- rv$processed_data %||% rv$uploaded_data
+  tx   <- rv$settings$col_treatment %||% rv$tx_col
+  dose <- rv$settings$col_dose
+  own <- if (!is.null(d) && has_col(d, tx) && has_col(d, dose)) {
+    unique(arm_labels(d[as.character(d[[tx]]) %in% ctrl, , drop = FALSE], tx, dose))
+  } else character(0)
+  hit <- labels[labels %in% own]
+  if (!length(hit)) {
+    rest <- substring(labels, nchar(ctrl) + 2L)
+    hit <- labels[startsWith(labels, paste0(ctrl, " ")) & grepl("^([-+]?[0-9.,]|NA$)", rest)]
+  }
+  sort(hit)
 }
 
 #' Read-only note naming a tab's reference group
@@ -278,7 +305,7 @@ reference_note <- function(rv, ref) {
                          "Reference group: set ", where, "."))
   }
   ctrl <- rv$settings$control_group %||% ""
-  is_ctrl <- nzchar(ctrl) && (identical(ref, ctrl) || startsWith(ref, paste0(ctrl, " ")))
+  is_ctrl <- nzchar(ctrl) && ref %in% control_labels(rv, ref)   # R25.3
   shiny::tags$p(style = "font-size:12px;", "Reference group: ", shiny::strong(ref),
     if (is_ctrl) paste0(" (", where, ").")
     else if (nzchar(ctrl)) shiny::tags$span(class = "text-warning", paste0(

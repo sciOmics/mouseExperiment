@@ -12,24 +12,40 @@
 #' Read a study CSV file, whatever its delimiter, decimal mark and encoding
 #'
 #' Reads what spreadsheet programs write: comma-, semicolon- or tab-separated
-#' values; a decimal comma with semicolons or tabs (as Excel writes in much of
-#' Europe); UTF-8, Latin-1 or UTF-16. A row whose number of fields differs from
-#' the header's stops with a message naming the line, usually a value with an
-#' unquoted separator in it. This is how the dashboard reads an upload.
+#' values; a decimal comma or point, with or without thousands separators;
+#' UTF-8, Windows-1252 (Excel's "CSV" on Windows) or UTF-16. A row whose
+#' number of fields differs from the header's stops with a message naming the
+#' line, usually a value with an unquoted separator in it. This is how the
+#' dashboard reads an upload.
+#'
+#' Each column decides its own decimal mark from values that can only be read
+#' one way ("101,5" or "0.25"); a column of values such as "1,234" follows the
+#' rest of the file. Rows with no values at all, and columns with neither a
+#' header nor a value (both left by spreadsheets after the data), are dropped.
 #'
 #' @param path Path to the file.
 #' @return A data frame. Column names are made syntactic, as by
-#'   [utils::read.csv()]; empty fields and "NA" are missing values. The sex
-#'   column, as Data Upload detects it (a name containing "sex" or
-#'   "gender"), is always text: [utils::read.csv()] reads a column of only "F"
-#'   as `FALSE`.
+#'   [utils::read.csv()]. Empty fields, "NA", "N/A", "#N/A", "-" and "NULL"
+#'   are missing values. The sex column, as Data Upload detects it (a name
+#'   containing "sex" or "gender"), is always text: [utils::read.csv()] reads a
+#'   column of only "F" as `FALSE`. A column of whole numbers with leading
+#'   zeros ("007") is text. The attribute `notes` describes what was decided
+#'   or dropped, and columns that look numeric but contain text; it is
+#'   absent when there is nothing to say.
 #' @export
 #' @examples
 #' f <- system.file("sample_data", "combo_treatment_synthetic_data.csv",
 #'                  package = "mouseExperiment")
 #' head(read_study_csv(f))
 read_study_csv <- function(path) {
-  raw <- readBin(path, "raw", n = min(file.size(path), 262144L))
+  # R25.10: the whole file decides the encoding (a cut at 256 kB could fall
+  # inside a character and send a UTF-8 file to Latin-1); a file that is not
+  # UTF-8 is Windows-1252, a superset of Latin-1 that Excel writes.
+  raw <- readBin(path, "raw", n = file.size(path))
+  if (length(raw) >= 4L && all(raw[1:4] == as.raw(c(0x50, 0x4B, 0x03, 0x04)))) {
+    stop("This file is an Excel workbook, not a CSV file. In Excel, use File > ",
+         "Save As and choose \"CSV UTF-8\".", call. = FALSE)
+  }
   enc <- if (length(raw) >= 2L && raw[1] == as.raw(0xFF) && raw[2] == as.raw(0xFE)) {
     "UTF-16LE"
   } else if (length(raw) >= 2L && raw[1] == as.raw(0xFE) && raw[2] == as.raw(0xFF)) {
@@ -39,8 +55,9 @@ read_study_csv <- function(path) {
   } else if (validUTF8(rawToChar(raw[raw != as.raw(0)]))) {
     "UTF-8"
   } else {
-    "latin1"
+    "CP1252"
   }
+  rm(raw)
   con <- file(path, encoding = enc)
   head_lines <- tryCatch(readLines(con, n = 50L, warn = FALSE), finally = close(con))
   head_lines <- head_lines[nzchar(trimws(head_lines))]
@@ -52,7 +69,6 @@ read_study_csv <- function(path) {
     if (all(n == n[1]) && n[1] > 0) n[1] else 0L
   }, integer(1))
   sep <- if (any(counts > 0)) names(counts)[which.max(counts)] else ","
-  dec <- if (sep != "," && any(grepl("[0-9],[0-9]", unquoted))) "," else "."
   # Every row must have the header's number of fields.
   con <- file(path, encoding = enc)
   nf <- tryCatch(utils::count.fields(con, sep = sep, quote = "\"", blank.lines.skip = TRUE,
@@ -65,20 +81,33 @@ read_study_csv <- function(path) {
       bad, nf[bad], nf[1], if (sep == "\t") "tab" else sep, if (sep == "\t") "tab" else sep),
       call. = FALSE)
   }
-  read <- function(col_classes = NA) {
-    utils::read.table(path, sep = sep, dec = dec, header = TRUE, quote = "\"",
-                      comment.char = "", fill = FALSE, stringsAsFactors = FALSE,
-                      check.names = TRUE, strip.white = TRUE, fileEncoding = enc,
-                      na.strings = c("NA", ""), colClasses = col_classes)
+  # R25.10: everything is read as text, and each column then decides how it
+  # writes numbers (me_convert_columns()).
+  df <- utils::read.table(path, sep = sep, header = TRUE, quote = "\"",
+                          comment.char = "", fill = FALSE, stringsAsFactors = FALSE,
+                          check.names = FALSE, strip.white = TRUE, fileEncoding = enc,
+                          na.strings = .me_na_strings, colClasses = "character")
+  notes <- character(0)
+  # Spreadsheets leave empty rows and unnamed empty columns after the data
+  # (R25.1: an empty row gave every arm p = 1).
+  empty_col <- !nzchar(trimws(names(df))) & vapply(df, function(x) all(is.na(x)), logical(1))
+  if (any(empty_col)) df <- df[!empty_col]
+  empty_row <- if (ncol(df)) rowSums(!is.na(df)) == 0L else logical(0)
+  if (any(empty_row)) {
+    df <- df[!empty_row, , drop = FALSE]
+    notes <- c(notes, sprintf("%d empty row(s) were dropped.", sum(empty_row)))
   }
-  df <- read()
+  rownames(df) <- NULL
+  names(df) <- make.names(names(df), unique = TRUE)
   # R24.11: a sex column of only "F" (all females, the usual xenograft study)
   # was read as FALSE, a logical, like any column of only "F" or "T". Sex is
-  # a label, so that column is read again as text.
+  # a label, so it stays text.
   sex <- detect_columns(names(df))$sex
-  if (!is.null(sex) && is.logical(df[[sex]])) {
-    df[[sex]] <- read(stats::setNames("character", sex))[[sex]]
-  }
+  df <- me_convert_columns(df, sep, keep_text = sex %||% character(0))
+  notes <- c(notes, attr(df, "notes"))
+  # Only when there is something to say, so an ordinary file reads as
+  # read.csv() would read it.
+  attr(df, "notes") <- if (length(notes)) notes
   df
 }
 
@@ -257,6 +286,11 @@ label_arms <- function(df, treatment_column = "Treatment", dose_column = NULL,
 #'   data's units, when the limit defines events.
 #' @param removal_reason_column,death_reasons The column of removal reasons,
 #'   and the reasons that count as deaths.
+#' @details An animal's last row is its last observed one: a row with a volume
+#'   (when `volume_column` is given), a flagged event or a removal reason.
+#'   Empty rows after it, as in a sheet with a row for every animal on every
+#'   day, do not extend its time. Give `volume_column` with an event column
+#'   too, so that rows with no volume are recognized.
 #' @return One row per animal (its event row, or its last), with `Time`,
 #'   `Event` and `.animal_key`. The attribute `death_events_added` is the
 #'   number of deaths added from the removal reasons (NA when not used).
@@ -269,6 +303,9 @@ survival_events <- function(df, time_column = "Day", treatment_column = "Treatme
                             id_column = "ID", cage_column = NULL, event_column = NULL,
                             volume_column = NULL, volume_limit = NULL,
                             removal_reason_column = NULL, death_reasons = NULL) {
+  # R25.9: a numeric column with text in it says so, instead of losing values.
+  df <- me_numeric_columns(df, list(time_column, volume_column, event_column), "survival_events")
+  df <- me_resolve_cages(df, treatment_column, id_column, cage_column, time_column, "survival_events")
   for (col in c(time_column, treatment_column, id_column)) {
     if (!has_col(df, col)) stop("Column '", col, "' is not in the data.", call. = FALSE)
   }
@@ -280,6 +317,14 @@ survival_events <- function(df, time_column = "Day", treatment_column = "Treatme
   if (!by_volume && !has_col(df, event_column)) {
     stop("Give an event column, or a volume column and a volume limit.", call. = FALSE)
   }
+  # R25.11: an animal's time is its last observed row, not its last row. A
+  # sheet with a row for every animal on every day (volumes left empty after
+  # removal) credited animals lost early with event-free time to the end of
+  # the study. A row is observed when it has a volume (with a volume column),
+  # an event flagged, or a removal reason; animals with no such row keep all
+  # their rows.
+  df <- survival_observed_rows(df, treatment_column, id_column, cage_column,
+                               volume_column, event_column, removal_reason_column)
   out <- survival_animal_rows(df, time_column, treatment_column, id_column, cage_column,
                               event_col = if (!by_volume) event_column)
   if (by_volume) {
@@ -303,4 +348,34 @@ survival_events <- function(df, time_column = "Day", treatment_column = "Treatme
   }
   attr(out, "death_events_added") <- added
   out
+}
+
+#' The rows on which an animal was observed
+#'
+#' @inheritParams survival_events
+#' @return `df` without the rows that carry nothing: no volume (with
+#'   `volume_column`), no flagged event and no removal reason. Without a
+#'   volume column, a row with any event value is observed. An animal with no
+#'   observed row keeps its rows.
+#' @noRd
+survival_observed_rows <- function(df, treatment_column, id_column, cage_column = NULL,
+                                   volume_column = NULL, event_column = NULL,
+                                   removal_reason_column = NULL) {
+  ev <- if (has_col(df, event_column)) suppressWarnings(as.numeric(df[[event_column]]))
+  obs <- if (has_col(df, volume_column)) {
+    flagged <- if (is.null(ev)) FALSE else ev %in% 1
+    !is.na(suppressWarnings(as.numeric(df[[volume_column]]))) | flagged
+  } else if (!is.null(ev)) {
+    !is.na(ev)
+  } else {
+    return(df)
+  }
+  if (has_col(df, removal_reason_column)) {
+    r <- trimws(as.character(df[[removal_reason_column]]))
+    obs <- obs | (!is.na(r) & nzchar(r))
+  }
+  key <- animal_key(df[[treatment_column]], df[[id_column]],
+                    if (has_col(df, cage_column)) df[[cage_column]])
+  seen <- key %in% key[obs]
+  df[obs | !seen, , drop = FALSE]
 }

@@ -544,6 +544,14 @@ detect_date_format <- function(data, date_column, reference_date,
   m <- .match_date_layouts(raw)
   if (all(is.na(m$layout))) {
     ex <- utils::head(raw[!is.na(raw)], 1L)
+    # R25.14: Excel writes a date as a serial number (45740) when the cell is
+    # formatted as a number; anytime read those as Day 0.
+    if (length(ex) && all(grepl("^[0-9]+(\\.[0-9]+)?$", raw[!is.na(raw)]))) {
+      stop("The values in ", what, " are numbers (for example '", ex, "'), not ",
+           "dates: Excel writes dates as numbers when their cells are formatted as ",
+           "numbers. Format the column as dates in Excel and save the file again, ",
+           "or map a Day column instead.", call. = FALSE)
+    }
     stop("None of the values in ", what, " is a recognised date",
          if (length(ex)) paste0(" (for example '", ex, "')"), ". Use ",
          "YYYY-MM-DD, DD/MM/YYYY or MM/DD/YYYY, or map a Day column instead.",
@@ -648,6 +656,29 @@ detect_date_format <- function(data, date_column, reference_date,
        notes = notes)
 }
 
+#' The earliest date in a date column, as YYYY-MM-DD
+#'
+#' CODE_REVIEW.md R25.4: the dashboard's Reference Date box starts here. Dates
+#' without a year, and columns whose day/month order cannot be decided, give
+#' "" (the user enters the date).
+#'
+#' @inheritParams detect_date_format
+#' @return A string: the date, or "".
+#' @keywords internal
+earliest_study_date <- function(data, date_column, date_order = "auto") {
+  if (is.null(data) || is.null(date_column) || !nzchar(date_column) ||
+      !date_column %in% names(data)) return("")
+  raw <- trimws(as.character(data[[date_column]]))
+  raw <- raw[!is.na(raw) & nzchar(raw)]
+  if (!length(raw)) return("")
+  m <- .match_date_layouts(raw)
+  if (any(m$layout %in% c("d_mon", "mon_d"))) return("")
+  info <- tryCatch(detect_date_format(data, date_column, "1970-01-01", date_order),
+                   error = function(e) NULL)
+  if (is.null(info) || all(is.na(info$dates))) return("")
+  format(min(info$dates, na.rm = TRUE), "%Y-%m-%d")
+}
+
 #' Add a study Day column computed from a date column
 #'
 #' Reads the dates with [detect_date_format()] and passes them to
@@ -682,6 +713,15 @@ study_days_info <- function(data, date_column, reference_date, date_order = "aut
       "%d measurement(s) fall before the reference date %s (earliest Day %s). ",
       "Check that the reference date is the study's Day 0."),
       length(neg), format(info$reference), format(min(out$Day[neg]))))
+  }
+  # R25.4: a reference date long before the data (a year out, or another
+  # study's date) puts the first measurement hundreds of days in.
+  first <- suppressWarnings(min(out$Day, na.rm = TRUE))
+  if (is.finite(first) && first > 100) {
+    notes <- c(notes, sprintf(paste0(
+      "The first measurement is %s days after the reference date %s. ",
+      "Check that the reference date is the study's Day 0."),
+      format(first), format(info$reference)))
   }
   list(data = out, layout = info$layout, reason = info$reason, notes = notes)
 }
@@ -868,7 +908,10 @@ validate_uploaded_file <- function(file_path, file_ext) {
       valid = TRUE,
       message = paste("Successfully loaded", nrow(data), "rows and", 
                       ncol(data), "columns"),
-      data = data
+      data = data,
+      # R25.9/R25.10: what reading decided or dropped, and columns that look
+      # numeric but contain text.
+      notes = attr(data, "notes") %||% character(0)
     )
   }, error = function(e) {
     list(
@@ -883,71 +926,112 @@ validate_uploaded_file <- function(file_path, file_ext) {
 
 #' Detect column names matching common patterns
 #'
+#' CODE_REVIEW.md R25.5: names are matched as whole words ("id" in "Mouse_ID",
+#' not in "Width"); a column takes one role at most, roles found by an exact
+#' name first; and roles found from a word within a longer name are listed in
+#' the attribute `fuzzy`, so Data Upload can ask the user to check them.
+#'
 #' @param col_names Character vector of column names
 #'
-#' @return List with detected column mappings
+#' @return List with detected column mappings, and the attribute `fuzzy`: the
+#'   roles matched from a word within a longer name.
 #' @keywords internal
 detect_columns <- function(col_names) {
-  col_names_lower <- tolower(col_names)
-
-  detected <- list(
-    # "mouse tag" / "ear tag" / "tag" cover non-standard ID column names
-    id = detect_column(col_names, col_names_lower,
-                       c("id", "mouse_id", "animal_id", "subject",
-                         "mouse tag", "ear tag", "tag")),
-    day = detect_column(col_names, col_names_lower,
-                        c("day", "time", "timepoint", "day_number")),
-    # "tumor volume" (space) covers columns named without underscore
-    volume = detect_column(col_names, col_names_lower,
-                           c("volume", "tumor_volume", "tumor volume", "tv")),
-    # "tumor length" prefix catches "Tumor Length (mm)" via startsWith fallback
-    length = detect_column(col_names, col_names_lower,
-                           c("length", "tumor_length", "tumor length")),
-    # "tumor width" prefix catches "Tumor Width (mm)" via startsWith fallback
-    width  = detect_column(col_names, col_names_lower,
-                           c("width", "tumor_width", "tumor width")),
-    treatment = detect_column(col_names, col_names_lower,
-                              c("treatment", "group", "treatment_group")),
-    cage = detect_column(col_names, col_names_lower,
-                         c("cage", "cage_id")),
-    date = detect_column(col_names, col_names_lower,
-                         c("date", "measurement_date")),
-    dose = detect_column(col_names, col_names_lower,
-                         c("dose", "dose_level", "concentration", "conc")),
+  patterns <- list(
+    id = c("id", "mouse_id", "animal_id", "mouse id", "animal id", "subject",
+           "subject_id", "mouse", "animal", "mouse tag", "ear tag", "tag"),
+    day = c("day", "days", "study day", "study_day", "time", "timepoint", "day_number"),
+    volume = c("volume", "tumor_volume", "tumor volume", "tumour volume", "tv"),
+    length = c("length", "tumor_length", "tumor length"),
+    width  = c("width", "tumor_width", "tumor width"),
+    treatment = c("treatment", "group", "treatment_group", "treatment group", "arm",
+                  "treatment arm"),
+    cage = c("cage", "cage_id"),
+    date = c("date", "measurement_date"),
+    dose = c("dose", "dose_level", "concentration", "conc"),
     # (A survival_time role was detected here and never used: time to event is
     # each animal's last measurement day, or the day it crosses the volume
     # limit. Removed in 26.10.009 with its Help row.)
-    survival_event = detect_column(col_names, col_names_lower,
-                                    c("survival_event", "event", "survival_censor", "censor")),
-    weight = detect_column(col_names, col_names_lower,
-                           c("weight", "body_weight", "body weight", "mouse_weight",
-                             "mouse weight", "mass", "body_mass", "body mass", "bw")),
-    sex    = detect_column(col_names, col_names_lower,
-                           c("sex", "gender", "m/f")),
-    necrotic = detect_column(col_names, col_names_lower,
-                             c("necrotic", "necrosis", "necr",
-                               "is_necrotic", "necrotic_flag")),
+    survival_event = c("survival_event", "event", "survival_censor", "censor"),
+    weight = c("weight", "body_weight", "body weight", "mouse_weight", "mouse weight",
+               "mass", "body_mass", "body mass", "bw"),
+    sex = c("sex", "gender", "m/f"),
+    necrotic = c("necrotic", "necrosis", "necr", "is_necrotic", "necrotic_flag"),
     # R20-D.H: why each animal left the study.
-    removal_reason = detect_column(col_names, col_names_lower,
-                                   c("removal_reason", "removal reason", "reason",
-                                     "cause_of_death", "cause of death", "fate"))
-  )
-
+    removal_reason = c("removal_reason", "removal reason", "reason",
+                       "cause_of_death", "cause of death", "fate"))
+  col_names_lower <- tolower(col_names)
+  detected <- stats::setNames(vector("list", length(patterns)), names(patterns))
+  used <- character(0); fuzzy <- character(0)
+  # Exact names first, for every role; then words within names, for the
+  # roles still open, from columns no role has taken.
+  for (pass in c("exact", "word")) {
+    for (role in names(patterns)) {
+      if (!is.null(detected[[role]])) next
+      free <- !col_names %in% used
+      hit <- detect_column(col_names[free], col_names_lower[free], patterns[[role]],
+                           exact_only = pass == "exact", word_only = pass == "word")
+      if (!is.null(hit)) {
+        detected[[role]] <- hit
+        used <- c(used, hit)
+        if (pass == "word") fuzzy <- c(fuzzy, role)
+      }
+    }
+  }
+  attr(detected, "fuzzy") <- fuzzy
   detected
 }
 
+#' The words of a column name
+#'
+#' Lower case, split at anything but letters and digits and at a change from
+#' lower to upper case ("MouseID" is "mouse id").
+#' @noRd
+name_words <- function(x) {
+  x <- gsub("([a-z])([A-Z])", "\\1 \\2", x)
+  w <- strsplit(tolower(x), "[^a-z0-9]+")
+  lapply(w, function(v) v[nzchar(v)])
+}
+
 #' Helper to find column in names
+#'
+#' An exact name (case, separators, camelCase and a trailing unit ignored)
+#' first, then a name containing the pattern's words in sequence ("Final Tumor
+#' Length" for "length"; not "Width" for "id").
+#' @param exact_only,word_only Limit the search to one of the two passes.
 #' @keywords internal
-detect_column <- function(col_names, col_names_lower, patterns) {
-  # 1. Exact match (case-insensitive)
-  for (pattern in patterns) {
-    match_idx <- which(col_names_lower == pattern)
-    if (length(match_idx) > 0) return(col_names[match_idx[1]])
+detect_column <- function(col_names, col_names_lower, patterns,
+                          exact_only = FALSE, word_only = FALSE) {
+  if (!length(col_names)) return(NULL)
+  words <- name_words(col_names)
+  # 1. Exact match: the same words ("Mouse_ID", "mouse id", "MouseID" alike)
+  if (!word_only) {
+    # A trailing unit is not part of the name: "Length_mm", "Tumor Volume
+    # (mm^3)", "Body Weight (g)".
+    drop_unit <- function(w) {
+      n <- length(w)
+      if (n > 2L && w[n] %in% c("2", "3") && w[n - 1L] %in% c("mm", "cm")) w <- w[-n]
+      n <- length(w)
+      if (n > 1L && w[n] %in% c("mm", "cm", "mm2", "mm3", "cm3", "g", "kg", "mg", "ml")) w <- w[-n]
+      w
+    }
+    nn <- vapply(words, function(w) paste(drop_unit(w), collapse = " "), "")
+    for (pattern in patterns) {
+      match_idx <- which(nn == paste(name_words(pattern)[[1]], collapse = " "))
+      if (length(match_idx) > 0) return(col_names[match_idx[1]])
+    }
   }
-  # 2. Contains match — handles columns with prefixes/suffixes/units, e.g.
-  #    "Tumor Length (mm)" or "Mean Tumor Volume" match their respective patterns
+  if (exact_only) return(NULL)
+  # 2. The pattern's words, in sequence, within the name's words
   for (pattern in patterns) {
-    match_idx <- which(grepl(pattern, col_names_lower, fixed = TRUE))
+    pw <- name_words(pattern)[[1]]
+    if (!length(pw)) next
+    hit <- vapply(words, function(w) {
+      n <- length(w); k <- length(pw)
+      if (n < k) return(FALSE)
+      any(vapply(seq_len(n - k + 1L), function(i) identical(w[i:(i + k - 1L)], pw), logical(1)))
+    }, logical(1))
+    match_idx <- which(hit)
     if (length(match_idx) > 0) return(col_names[match_idx[1]])
   }
   NULL

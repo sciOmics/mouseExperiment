@@ -5,6 +5,66 @@ All notable changes to the mouseExperiment package will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.66.0] - 2026-12-03
+
+Data in: reading files, columns, dates and animals (`CODE_REVIEW.md` Round 25, R25-A: R25.1,
+R25.3 to R25.5, R25.9 to R25.16).
+
+### Changed
+- **`read_study_csv()` reads numbers column by column.** Each column decides its decimal mark
+  from its own values ("101,5", "0.25"), so a tab or semicolon file's English thousands
+  separators ("1,234") are no longer read as decimals; a column whose values could be either
+  follows the rest of the file, and the choice is listed. `NA`, `N/A`, `n/a`, `#N/A`, `-`,
+  `NULL` and empty cells are missing. A column that is mostly numbers with some text ("<50") is
+  listed. IDs such as `001` stay text. Empty rows and unnamed empty columns are dropped. The
+  whole file is checked for UTF-8; otherwise it is read as Windows-1252, Excel's encoding. An
+  Excel workbook saved with a `.csv` name is refused with a message saying how to save a CSV.
+  Data Upload lists what was decided under the upload message.
+- **Column auto-detection on Data Upload matches whole words** (`detect_columns()`): "Width" is
+  no longer taken for the ID. "Mouse", "Animal", "Arm", "Study Day", camelCase names
+  (`MouseID`) and names with a unit (`Length_mm`, `Tumor Volume (mm3)`) are recognized; a column
+  takes one role at most; a role found from a word within a longer name is listed as a
+  suggestion to check, and its box says "please check".
+- **The Reference Date box starts at the earliest date in the Date column** (a demo's own date
+  where it has one), not 2025-03-24: a 2026 file started at Day 343 and its first model failed.
+  A first measurement more than 100 days after the reference date is reported.
+- **`check_study_data()` finds more.** Problems: arm names that differ only in case or spaces
+  ("Vehicle", "vehicle "), values in numeric columns that are not numbers, an animal that
+  changes cage, an ID that changes arm. To check: rows with no cage, event values other than 0
+  and 1, and one volume a tenth of its neighbors. Notes: days before 0, volumes that look like
+  cm3 or weights like kilograms, a cage holding several arms. Empty rows are no longer reported
+  as "Missing ID, arm or day".
+- **`calculate_dates()` reads dates as `study_days()` does** when no `date_format` is given:
+  tibbles, date-times (calendar days) and month-first dates where the column cannot say; Excel
+  serial numbers are refused with a message, instead of all becoming Day 0.
+
+### Fixed
+- **One row without a day made every tumor-growth comparison p = 1** (`tumor_growth_statistics()`
+  and `bayesian_tumor_growth()`): the comparisons were made at a mean day of NA. Rows without a
+  day are left out, counted in a warning when they carried a volume, and the comparisons are at
+  the mean day of the rows the model used.
+- **A column of numbers with one text cell was analyzed on the values that happened to parse**,
+  without a word (`growth_delay()` used 4 of 8 animals per arm). The analyses now warn with the
+  count and examples, and stop when most values are not numbers.
+- **The dashboard's reference arm was found by prefix**: with arms "Vehicle" and "Vehicle + RT"
+  and a dose column, "Vehicle + RT 0" became the reference. It is now the control's own label.
+- **`survival_events()` censored an animal at its last row**, even an empty one, so a sheet with
+  a row for every animal on every day gave lost animals event-free time to the end of the study.
+  An animal's time is now its last row with a volume, an event or a removal reason.
+- **An animal moved to another cage became two animals**, and a blank cage cell a third. The
+  analyses now read an animal in one cage and then another as one animal in its first cage, and
+  give a blank cage cell the animal's cage, with a warning each. An ear tag used in two cages on
+  the same days is still two animals.
+- **The growth plot was all grey, with legend "NA",** when the treatment column was named
+  `Group` and a dose was mapped.
+- **`aft_survival()` failed** ("contrasts can be applied only to factors with 2 or more levels")
+  when no arm but the reference had an event; it returns the table, each other arm noted "no
+  events".
+- **`study_days()` and `calculate_dates()` gave all-NA days for a tibble.**
+
+### Removed
+- **The `anytime` dependency.**
+
 ## [0.65.0] - 2026-12-02
 
 What implementing Round 24 found (`CODE_REVIEW.md` R24.9 to R24.14, R24-F).
