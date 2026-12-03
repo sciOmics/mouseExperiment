@@ -7687,3 +7687,186 @@ Six problems found on the way, reported to the maintainer on 2026-12-02 with the
 - **R24.14:** `by_arm` stored, printed and checked; the overall test identical with and without the per-arm tests; an old spec runs them; the call with and without `by_arm = FALSE`; the checkbox in the sidebar.
 
 `test-r23-ui.R` now checks R23.18's Tumor Volume rule through `tox_covariate_choices()`: the first full run failed its check of the observer's source text, which moved into that function. Full suite: 3,434 passed, 0 failed, 1 skipped (brms is installed, so its missing-package path cannot run).
+
+## Round 25 — the overnight review for the public beta and CRAN (2026-12-03)
+
+**Source.** An independent review of `development` at `4038c8b` (0.65.0), run overnight on 2026-12-03 by Claude Fable 5.2 to prepare the public beta and the CRAN submission. Its report is `docs/reviews/2026-12-03-beta-cran-review.md` (PR #59); each item below names the report's section, where the evidence is (file:line, the command, its output). A follow-up run the same day finished the three checks the usage limit had cut short; its results are `docs/reviews/2026-12-03-followup-calibration.md` (summary below, "Follow-up checks"). The scripts, logs and screenshots are in `/private/tmp/overnight-review-20261203-work/` on the Mac and are not kept.
+
+**Reproduced a second time**, in a fresh R session against the installed 0.65.0 (2026-12-03):
+- **R25.1:** `master_synthetic_data` with `Day[10] <- NA`: Drug_A High − Vehicle goes from −2.398 (p 6.2e-12) to 0.090 (p 1); every contrast reads p = 1.
+- **R25.2:** 9 controls with events on days 11-18, 9 treated with events on days 21-28 and one censored at 35: `survival_statistics()` gives `method_used = "cox"`, HR 4.6e-10, CI 0 to Inf, p 0.998; log-rank p 1.6e-5.
+- **R25.3:** `study_reference()` with control "Vehicle" and labels "Vehicle 0", "Vehicle + RT 0", "Drug 10" returns "Vehicle + RT 0".
+- **R25.5:** `detect_columns(c("Mouse", "Group", "Date", "Length_mm", "Width_mm"))$id` is "Width_mm".
+- **R25.8:** `dose_response_statistics()` on doses 0, 0.5, 1, 10, 100, 1000 stops with "subscript out of bounds" in `dr_[, ctrl]`.
+- **R25.14:** `study_days()` on a tibble returns Day NA, NA.
+- **Read in the code:** R25.4 (`R/ui_data.R:136`, `value = "2025-03-24"`) and R25.7 (`me_model_cache_put()`, `R/utils_bayes.R:947-953`, drops only the draws; the cached fit keeps `$data`).
+
+**What held up.** The lme4 path, Cox, Firth, Kaplan-Meier, AFT, growth delay, the permutation tests (exact enumeration against brute force), the analytic and simulated power, the Bliss arithmetic and the dose-response EC50 all match reference implementations (`lme4`/`emmeans`, `survival`, `coxphf`, `coin`, `drc`, `clinfun`). Every tab's downloaded R script, run in a fresh R process, reproduced the dashboard's tables to about 1e-15. The same seed gives the same draws in the session, on the worker and from the model cache. The follow-up checks add: the trajectory randomisation test holds 5 % when the permuted unit is the randomised unit, with only 3-7 points less power than the lme4 test; the EC50 interval's formula is sound where the fit succeeds; and at 5 and 8 animals per arm, without cage effects, the Bayesian and lme4 intervals for the growth-rate difference both cover 93-97 %. `R CMD check --as-cran` with ggplot2 4.0.4 passed the code, the documentation, the examples, the vignette and the tests (its one ERROR and one WARNING are this Mac's missing LaTeX); the full suite passed under ggplot2 4.0.4 apart from one failure that comes from running on a copy without `.git`.
+
+### R25-0 Corrections to earlier rounds
+
+| Earlier entry | Correction |
+|---|---|
+| R20.80 "✅ Fixed: plots no longer hold the fitted model" | The dashboard's Bayesian tumour-growth result serialises to 30.5 MB again, 12.4 MB of it the posterior plot drawn from 0.16 MB of draws (report §2.7.4). What R20.80's test checks (no plot reaches a `brmsfit`) may still hold; the size came back another way, probably with the posterior plot (R23.12). To confirm in R25.33. |
+| R23.23 "Label every interval with its level" | Done on screen (`dt_table()`), not in the CSVs or the HTML report, which still say `lower.CL`/`upper.CL` (report §6.6). |
+| R23.29 "keep compiled models on disk" | Not recorded: the cached fit keeps the study's data, so users' uploads stay on the server's volume across deploys (R25.7). |
+| R20.21 "the Firth fallback" | Fixed only the case of an arm with no events. Separation in which every event of one arm comes after every event of the other still gets plain Cox and p ≈ 1 (R25.2). |
+| `docs/dashboard/DATA_FORMAT.md` §5 | Describes validation that does not exist (negative volumes, event values, an ID in two arms rejected; duplicates averaged; a cage change resolved with a warning). R25.12, R25.40. |
+| Report §11, items 4 and 12 | Two of the review's proposals were already decided: the best-response waterfall was removed with mRECIST in R23.1, and a Prism export was declined in Round 22 (F7). They are left out of the proposals below. |
+
+### Blockers for the beta
+
+| Item | Finding (report §) | Proposed fix |
+|---|---|---|
+| R25.1 | **One row with a blank day makes every tumour-growth comparison wrong, silently** (§1.1). `R/tumor_growth_statistics.R:1059, 1076, 1266` take `mean(day)` without `na.rm`, so emmeans is evaluated at Day = NA: p = 1 for every arm. Excel's trailing empty rows are enough. Same pattern in `R/bayesian_tumor_growth.R:506, 697` (read, not run). | Take the mean day from the model frame; drop rows with no day before fitting and say how many; `read_study_csv()` drops rows and columns that are entirely empty. Test with a trailing empty row. |
+| R25.2 | **Cox gives p ≈ 1 when one arm's events all come after the other's** (§2.1). `check_separation()` (`R/survival_statistics.R:654-667`) only looks for arms with no events. Same in `weight_loss_threshold()` (`:296-325`). Simulated: 49 % of 8-per-arm volume-limit studies at a time ratio of 2. | Treat coxph's "Loglik converged before variable" warning, a coefficient beyond ±10 or an infinite interval as separation, and use Firth, in both functions. The fixture above as a test. |
+| R25.3 | **The dashboard's reference arm is matched by prefix** (§1.2). With a dose column mapped, "Vehicle" finds "Vehicle + RT 0" first (`R/helpers_ui.R:258`), and `reference_note()` confirms the wrong arm. | Build the control's label as the analysis does and match it exactly. Test with "Vehicle" / "Vehicle + X". |
+| R25.4 | **Reference Date is pre-filled with the demo's 2025-03-24** (§6.1, `R/ui_data.R:136`). A 2026 file starts at day 343, with no warning, and the first model fails with "singular fit … increase sample size". | Default to the earliest date in the mapped column and say so beside the box; warn when the first day is large. Centre Day inside the models (R25.6) so an offset cannot make a fit fail. |
+| R25.5 | **The ID column is auto-mapped to `Width`** (§6.2, `R/helpers_data.R:895-897, 948-951`): the "contains" fallback finds "id" in "Width", with a green tick. "Mouse", "Animal", "Arm" and "Study Day" are not recognised. | Match whole tokens; add mouse, animal, subject, arm, study day; never give one column two roles; mark a fuzzy match "please check". |
+| R25.6 | **The default Bayesian tumour-growth result depends on where the day axis starts** (§2.7.1). The treatment main effects are arm differences at Day 0 with a `normal(0, sd)` prior (`R/utils_bayes.R:747`), so counting days from implantation moves the effect from −2.41 to −3.68 (first day 7) or −5.16 (day 14), with clean diagnostics; lmer gives −2.398 throughout. | Fit on centred time (day minus the first study day) and report at the same day as now. Test that `Day + k` leaves the contrasts unchanged. `clean = FALSE` when treedepth saturates. |
+| R25.7 | **The model cache keeps users' study data on the server** (§10.1, §10.4). The cached fit keeps `$data` and the animal keys in `ranef`; the server's cache volume survives deploys and keeps 40 models, evicted by count. The upload log line names the file; error messages are logged verbatim; About says data stays in the session and that there are no cookies. | Strip `data`, `ranef` levels and `stanvars` before caching (a reviewer tested that `update(newdata =)` then gives identical draws); clear the server's volume once; a test that no input string is in a cached file. Log a hash of the file name, and error classes. A short privacy statement at the upload control and in the start-up modal; recommend `run_dashboard()` for confidential data. |
+| R25.8 | **Dose response stops with "subscript out of bounds" when R writes the doses in scientific notation** (follow-up, check 2): doses 0, 0.5, 1, 10, 100, 1000, an ordinary log series. `R/dose_response_statistics.R:136-137` labels the doses with `format()`, which gives "0e+00", "5e-01", …, and the control is then looked up as the literal "0" (`:152`, `:311`). | Labels without scientific notation (`format(..., scientific = FALSE)`), and `ctrl_dose` from the same call. A test with doses 0, 0.5, 1, 10, 100, 1000. |
+
+### Important
+
+**Data in.**
+
+| Item | Finding (report §) | Proposed fix |
+|---|---|---|
+| R25.9 | A Volume, Weight, Day or Dose column with one text cell (`1.611,3`, `n/a`, `<50`, `dead`) becomes text, and several functions analyse whichever values parse, silently (§1.3): `growth_delay()` used 4 of 8 animals per arm. | One shared numeric coercion that stops or warns with the count, the column and the first bad values; common spreadsheet tokens in `na.strings`; `read_study_csv()` warns when a mostly numeric column was read as text. |
+| R25.10 | `read_study_csv()` reads `1,234` as 1.234 in tab or semicolon files, because any `digit,digit` sets a decimal comma for the whole file (§1.4, `R/prepare_study.R:57`). | Decide the decimal mark per column after reading as text; strip thousands separators only when unambiguous; report what was done. |
+| R25.11 | `survival_events()` censors at an animal's last row, even when it is blank, not at its last measurement (§1.5, `R/helpers_data.R:286-291`): full-grid sheets credit lost animals with time to the end. | Time from the last row with a measured volume or an event. |
+| R25.12 | An animal that changes cage, or has one blank cage or ID cell, becomes two animals, without a warning (§1.6). | Data-check Problems "same ID and arm in more than one cage" and "ID changes arm"; one rule (first cage) with a warning in the analyses. |
+| R25.13 | The growth plot is all grey with legend "NA" when the treatment column is named `Group` and a dose is mapped (§1.7, `R/plot_tumor_growth.R:85`). | Internal column names that cannot collide (`.me_group`); check the other plot helpers. |
+| R25.14 | Tibbles give all-NA days in `study_days()` and `calculate_dates()` (§1.8), which then triggers R25.1. | `df[[col]]`, as R20.30 did for `calculate_volume()`. |
+| R25.15 | `aft_survival()` fails with "contrasts can be applied only to factors with 2 or more levels" when the only treated arm has no events (§1.9). | Return the table with the existing "no events" note. |
+| R25.16 | The data check misses arm names that differ only by case or a trailing space ("vehicle", "Vehicle "), which become separate arms; also ÷10 slips, cm³/kg units, event values other than 0/1, a cage shared by two arms, negative days (§5). | A Problem for near-duplicate arm names first; the rest as Notes. |
+
+**Statistics.**
+
+| Item | Finding (report §) | Proposed fix |
+|---|---|---|
+| R25.17 | **Cage-level differences in growth rate are not modelled** (§2.2). Under a strong cage effect on slopes (SD 0.02/day, 2 cages × 4 mice per arm), Treatment × Day rejects a true null 22 % of the time, AUC 23 %, growth delay 21 %; under a cage intercept SD of 0.3, AUC 19 %. The endpoint model behind AUC, TGI, synergy and dose response has no cage term (`R/utils_endpoint.R:232-236`). The follow-up adds: the randomisation test with unit = "mouse" rejects 12-19 % of the time under cage-level rate effects, while unit = "cage" holds 2.5-4.6 % (but has 16-29 % power for a 25 % rate difference with 4-5 cages per arm); the lme4 Treatment × Day test stays at 9.5-14.7 % even with 4-5 cages per arm; and the Bayesian and lme4 intervals for the rate difference cover only 79 % and 78 % at 8 per arm (90 % and 86 % at 5). The SDs are assumptions. | Question 1. |
+| R25.18 | **AFT p-values reject a true null about twice too often at 5-12 per arm** (§2.3): 0.149 at n = 5, 0.100 at n = 8 (Cox 0.03-0.05). | A t reference with df = events − arms and the SE inflated by √(events / (events − arms)) gave 0.056 and 0.053; use it for p and interval. Question 4. |
+| R25.19 | **The lme4 path's pairwise table answers a weaker question than its headline test** (§2.4): it compares log volume at the mean day, so with a true slope difference the F test rejects in 78 % of studies and the pairwise row in 41 % (an `emtrends` slope contrast: 78 %). One dataset: F p = 0.002, no pairwise p below 0.13. | Question 2. |
+| R25.20 | The body-weight model's fallback drops the animal slope (§2.5, `R/analyze_body_weight.R:232-233, 254-272`): with a cage column, 11.7 % false positives across arms (5.8 % without). | Drop the cage term first and keep `(1 + Day \| Animal)`; never test Treatment × Day without an animal slope silently. |
+| R25.21 | Synergy over time: one uncorrected verdict per day, 10-14 % of exactly additive studies flag a day; the summary headlines a "peak synergy" whose interval is [−67, 312]; the plot shades "Antagonism" on "Additive" days (§2.6, `R/mod_synergy.R:720`). | Headline only days whose interval excludes 0; caveat the per-day column; shading from the verdict. |
+| R25.22 | Tolerability flag: the percentile bootstrap covers 80-88 %; with a true mean loss at the threshold, "Tolerated" in 11-14 % of studies; the master demo's combination reads "Tolerated" with 2 of 8 animals over 20 % (§2.6). | A t or BCa interval; "Unclear" when any animal is over the threshold. |
+| R25.23 | The "cannot reach p < 0.05" warnings ignore the multiplicity correction. Cage-randomised survival: 3 arms × 4 cages, minimum 0.029, reported 0.057 after Bonferroni, no warning (§2.6). The randomisation test's per-arm Holm tests with 4 cages per arm can never reject (0 of 300 studies; smallest adjusted p 0.057), and `R/permutation_trajectory.R:583` warns only on the unadjusted floor (follow-up, check 1). | Compare the adjusted minimum with 0.05, in both. Help: per-arm comparisons by cage need 5 or more cages per arm. |
+| R25.24 | AUC and TGI intervals use normal draws: coverage 0.90 at n = 5 (§2.6). | t reference with animals − arms df (0.94-0.96). |
+| R25.25 | Power: "Recommended N per group (smallest scenario): 9" is the N for the largest effect offered (§2.6, `R/mod_power.R:913`). | Drop "Recommended"; name the effect size. |
+| R25.26 | Bayesian survival: arms with no events get prior-driven time ratios and medians (32 to 144 days in a 26-day study) and no note (§2.7.2). | A note on those rows, blank median and HR; stop when no arm has events. |
+| R25.27 | Bayesian defaults: the All Features demo gives 2-28 divergences; the README's example gives 56 and `Converged = FALSE`; no argument reaches brms's `control`, though `docs/BAYESIAN.md:70` says to pass it (§2.7.3). In the follow-up's simulations, 77-80 % of default fits at 5 animals per arm had divergent transitions (14 % at 8), and every fit with a cage term did (median 13-18); a few reached Rhat 1.2-1.6. | `adapt_delta = 0.95` by default, or one automatic refit at a higher value when divergences appear; expose `control`; centred time (R25.6); a README example that converges. |
+| R25.28 | **The randomisation test's table shows a chi-square p (`Model_P`, `lrt_p_asymptotic`) that rejects a true null 41-48 % of the time** when animals differ in growth rate, and 58-64 % for "any arm" after Holm with three arms (follow-up, check 1). The randomisation p beside it holds 5 %; last night's "exact p 0.26 against chi-square 0.0017" was the chi-square p being wrong. R24.1's warning explains the difference, but the column invites the reader to use it. | Drop `Model_P` from the table and `$by_arm`, or replace it with the p of a random-slope model. |
+| R25.29 | **Dose response returns no EC50 in 10-17 % of studies with the EC50 mid-range and 36-42 % near the top dose, and an interval spanning more than four orders of magnitude in 22-42 % near the top** (follow-up, check 2; e.g. 54.5 [0.0013, 2,270,000]), still flagged `ec50_in_range = TRUE` in 84-91 % of those. The cause of the failures is the bound `lowerl = c(-Inf, 0, -Inf, -Inf)` (`R/dose_response_statistics.R:598, 678`), which switches drc to L-BFGS-B; drc's unbounded `LL2.4` converged in all 825 failed runs checked. Where an interval is reported, it covers 95-99 % mid-range. The EC50 comes from the 4PL while the AIC table selects Linear in 84-96 % of runs near the edge (§2.6). | Retry without the bound (or with `LL2.4`) when the bounded fit fails, keeping it if the lower limit is ≥ 0; flag an interval whose upper/lower ratio exceeds about 1,000, or that reaches far outside the doses, as "the data do not determine the EC50", and set `ec50_in_range` from the interval; say that the EC50 comes from the 4PL whichever model is selected, or report it from the selected one. |
+
+**The hosted app.**
+
+| Item | Finding (report §) | Proposed fix |
+|---|---|---|
+| R25.30 | Limits on bootstrap, permutation, MCMC and simulation counts exist only in the browser (§10.2); a job can hold the single worker for up to 4 hours; the one-job limit is per browser, with no global queue cap. | One server-side clamp for every count, validation in the package functions, a global queue cap, a wall-clock limit per job. |
+| R25.31 | Cancelling a Bayesian fit leaves its chain processes running (1.6 GB); a worker killed mid-fit leaves its job "running" and the queue stalled (§10.3, `R/job_registry.R:181-187, 263-268`). | Kill the worker's process group; detect a dead worker by PID and fail its job with a message. |
+| R25.32 | The LME4 fit runs in the Shiny process with per-animal influence refits (`include_diagnostics = TRUE`): 46 s at 300 animals, 11 min at 1,200; a second user's page took 12 s during a demo fit (§4.1). | Influence on opening the Diagnostics tab, or skipped above about 60 animals with a note; the fit on the worker, as body weight is. |
+| R25.33 | Each page request costs 0.5 s of CPU (every tab's UI rendered); a large upload plus one AUC run grew the heap by 325 MB and the run history wrote a 53 MB `.rds` for 20 s; no row, animal or arm cap; the preview sends every row; growth delay's bootstrap is 97 % `survfit()` (§4.2). | Health checks on a static asset; UI rendered once; caps at upload; a paged preview; history without plot environments (and R20.80, R25-0); a closed-form KM median in the bootstrap. |
+
+**The dashboard.**
+
+| Item | Finding (report §) | Proposed fix |
+|---|---|---|
+| R25.34 | With more than six arms, points and legend keys are silently dropped (the shape palette), labels overprint, the KM plot collapses (§6.3). | A full manual shape scale; wrapped labels; the KM legend below. |
+| R25.35 | After a settings change, the old run stays on screen under "Analysis completed successfully!" while the sidebar names the new reference (§6.4). | A banner "Settings changed since this run", or clear the result. |
+| R25.36 | Plots are a fixed 800 px and overflow their card; below about 1,000 px the sidebar shrinks to 135 px and clips "Run Analysis" (§6.5). | `max-width: 100%` on plot images; the sidebar stacked below about 992 px. |
+| R25.37 | Accessibility (§7): the default `hue_pal()` is not colour-blind safe and arms change colour between tabs; contrast below 4.5:1 for valid labels, help text, badges and links; dark mode at 1.3:1 and out of keyboard reach; `lang` empty, `alt="Plot object"`, no landmarks or skip link. | Okabe-Ito by default up to 8 arms, linetypes on line plots, one arm-to-colour mapping; the contrast fixes; dark mode fixed or hidden (question 5); `lang`, alt text, landmarks. |
+| R25.38 | SVG export where R has no Cairo produces no plots while the README lists them, and leaves `Rplots.pdf` (§3.1, `R/download_results.R:253-255`). | Check the file exists; offer SVG only with Cairo or `svglite`. |
+| R25.39 | The README and HTML report record little of the run: no thresholds, bootstrap counts, chains or priors, no file name or checksum, exclusions or seed (§3.2). | Build the block from the recorded call; add the file's name, size and MD5, the exclusions, the seed and the run time. |
+
+**Documentation and tests.**
+
+| Item | Finding (report §) | Proposed fix |
+|---|---|---|
+| R25.40 | `docs/METHODS.md`'s result tables name fields the functions do not return; `DATA_FORMAT.md` describes validation that does not exist; `BAYESIAN.md` field names are wrong; the README says Firth is the default; METHODS/BAYESIAN claim Bayesian intervals are "more honest" at small N (§9, §2.7.4). | Correct each against the code; the suggested wording for small N in §2.7.4. |
+| R25.41 | 12 of 44 one-line mutations survive the suite: a halved Cox or randomisation p, narrower synergy, EC50, therapeutic-window and growth-delay intervals, four ignored arguments, `>=` → `>` at the volume limit (§12.1). | Reference-value tests (Firth HR against `coxphf`, Cox p against `summary(coxph)`, a tiny enumerated permutation design, interval quantiles); "changing X changes the output" for the four arguments; a volume exactly at the limit; and tests for each blocker above. |
+
+### Blockers for CRAN
+
+| Item | Finding (report §) | Proposed fix |
+|---|---|---|
+| R25.42 | The suite takes 10-13 min under `R CMD check` (§8.1); CRAN expects about 10 for the whole check. | `skip_on_cran()` on the module, script-replay, simulation and review-round files, keeping a fast core of reference-value tests; a CI job with `NOT_CRAN=false` and a time budget. |
+| R25.43 | `trajectory_permutation_test`'s example takes 9 s; `--run-donttest` takes 134 s, mostly Stan (§8.2). | A smaller example; Stan examples in `if (interactive())`, or `plot_posterior` on a small fit. |
+| R25.44 | Before submission (§8.3): a `NEWS.md`; `@noRd` for the 247 internal pages (no `\value`); `Author:`/`Maintainer:` removed from DESCRIPTION, software names quoted, a method reference; README links to build-ignored files as full URLs; review IDs out of the help pages; one cmdstanr repository URL; `loadedNamespaces()` instead of `installed.packages()`; `shiny.maxRequestSize` restored on stop; a CI matrix (Windows, macOS, R-devel, old-release, R 4.1); `geom_errorbarh()` replaced; one spelling and a WORDLIST. | As listed; question 6 for the parts that are choices. |
+
+### Minor
+
+R25.45 groups the minor items, for one cleanup release: report §1.10 (doubling time counting NA volumes; one animal per arm; a single arm; the AUC path fitting the lme4 model first; `calculate_dates()` with Excel serials and date-times; two-digit years; encoding validated on the first 256 kB only, and Windows-1252 read as Latin-1; `.xlsx` renamed `.csv`; leading zeros in IDs; the L/W swap; duplicate rows; negative volumes; Yes/No event columns; `threshold = 15`), §2.6 (the dose-response fallback and its absurd EC50 interval; multiplicity defaults that differ by tab; optimistic power-simulation defaults; "PH assumption OK"; "exact p-value" in Help), §2.7.4 (PPC coverage and R² for censored fits; "Converged" covering fixed effects only; `tg_priors(sd =)` ignored; the HR without an interval; mixed HPD and quantile intervals), §3.3-3.4 (`.Random.seed` left behind by three seeded paths; seed defaults; the script's messages and missing tables; run-history labels), §5 (internal error messages), §6.6 (wording, review IDs in the UI, code identifiers, arm labels with the dose, the risk table's alignment, extrapolated curves by default), §10.5 (hardening: manual-prior fields, the file name in the script's comment, the CSP in the docs, CSV formula cells, `rel="noopener"`, the image pinned by digest), §12.2 (coverage gaps, `coverage.R`, tests that cannot fail); and from the follow-up: the lme4 path prints no interval for the growth-rate difference (a t interval with the Satterthwaite df covered 93-97 %); `me_brm()` fixes `cores = chains` (`R/utils_bayes.R:923, 937`); the randomisation test's statistic weights animals by follow-up, so removed fast growers count less (an equal-weight statistic gains about 5 points of power with dropout and is faster); the dose-response fit on the raw volume rather than its log.
+
+### Before the beta starts
+
+R25.46 (report §13): a feedback route that needs no GitHub account, in About and the start-up modal, with a request for made-up or demo data in reports; recommend the local app for confidential studies until R25.7 is released; health checks on a static asset; a bound on study size; and release to production first, since production runs 0.59.1.
+
+### Proposals (report §11, ranked by the reviewer)
+
+| Item | Proposal |
+|---|---|
+| F25.1 | Read `.xlsx` directly (one sheet), or recognise one and say how to save it as CSV |
+| F25.2 | Wide input: one row per animal, a column per day |
+| F25.3 | Per-arm growth-rate comparisons as the primary pairwise table (with R25.19) |
+| F25.4 | Spider plots per arm (the waterfall was removed in R23.1) |
+| F25.5 | Tumour-free and complete-regression counts per arm |
+| F25.6 | A methods paragraph for the paper, generated from the run |
+| F25.7 | A seed input, and the seed in the report |
+| F25.8 | Restricted mean survival time |
+| F25.9 | Randomisation of animals to arms at enrolment, balanced on starting volume and cage |
+| F25.10 | Highest-single-agent as a second reference model for combinations; a dose-matrix layout |
+| F25.11 | Several tumours per animal (bilateral flank) |
+
+### Follow-up checks (2026-12-03)
+
+The overnight review's usage limit stopped three calibration checks. A second Fable 5.2 run finished them the same day (`docs/reviews/2026-12-03-followup-calibration.md`, with every table; Monte-Carlo SE about 0.01 at 5 %).
+
+- **The trajectory randomisation test is calibrated** when the permuted unit is the randomised one: 3.3-6.8 % at 5, 8 and 12 animals per arm, with and without differences in growth rate between animals; the per-arm Holm family-wise rate 4.5-6.0 %; unit = "cage" under cage effects 2.5-4.6 %. **Power** is 3-7 points below the lme4 test and a permutation of per-animal slopes (0.53 against 0.59 and 0.58 at 8 per arm), and equal without dropout. The cause is the statistic (`R/permutation_trajectory.R:386-396`): a random-intercept LRT weights animals by their follow-up, so fast growers removed early count less (R25.45). The chi-square p shown beside it is badly wrong (R25.28). Unit = "mouse" under cage-level rate effects: 12-19 % (R25.17). Per-arm tests with 4 cages per arm cannot reject, without a warning (R25.23).
+- **The EC50 interval** covers 95-99 % mid-range where it is reported, 93 % at the low edge and 67 % when the true EC50 is above the top dose; it beats drc's direct interval in every in-range scenario, so the `qt()` at line 758 is not the problem. The fit fails or gives a useless interval far too often (R25.29), and a dose series written in scientific notation stops the function (R25.8).
+- **Small samples alone do not break the growth-rate intervals.** At 5 and 8 animals per arm without cage effects, the default Bayesian 95 % interval covers 95.0-97.4 % and the lme4 t interval 93.4-97.2 %, with widths within 4 % of each other; the skeptical prior barely shrinks. With cage-level rate effects both fall to 79 % and 78 % at 8 per arm (R25.17). The Bayesian sampler at 5 per arm usually reports divergences (R25.27).
+- **Not run:** `bayesian_survival()` against Cox at small N; one cage layout and two arms in the Bayesian check; one dose-response curve shape.
+
+### Status
+
+| Item | Severity | Status |
+|---|---|---|
+| R25.1–R25.8 | Blocker for beta | Open |
+| R25.9–R25.41 | Important | Open; questions 1, 2, 4 and 5 answered (2026-12-03) |
+| R25.42–R25.44 | Blocker for CRAN | Open |
+| R25.45 | Minor | Open |
+| R25.46 | Before the beta | Open |
+| F25.1, F25.2, F25.4, F25.7 | Proposals | Accepted, before the beta (2026-12-03) |
+| F25.6, F25.8–F25.11 | Proposals | Accepted, after CRAN (2026-12-03) |
+| F25.5 | Proposal | To confirm against R23.1 |
+
+### Open questions for the maintainer
+
+1. **Cage-level growth rates (R25.17).** Add a cage term where the design supports it: `(1 | cage)` in the endpoint model behind AUC, TGI, synergy and dose response when cages are nested and replicated, and try `(0 + Day | cage)` in the lme4 path, keeping it only if simulation shows it restores 5 % without a large loss of power. Where the design cannot support it (one cage per arm, or two), state in each result that the test assumes no cage-level differences in growth rate, and point to the cage-level randomisation test. The same statement belongs in the randomisation test's result when unit = "mouse" and cages are nested in arms, and in the Bayesian result, which shares the cause (follow-up). My recommendation is both: the term where it fits, the caveat where it does not.
+   - **Answer (2026-12-03):** as recommended.
+2. **The lme4 pairwise table (R25.19).** Make each arm's growth-rate difference from the reference (`emtrends`, as body weight has since R20.44) the primary table, with the log-volume comparison at the mean day kept beside it as "ratio of geometric means at day X"? This refines R20.31, which made the growth-rate row lead the ANOVA. My recommendation is yes.
+   - **Answer (2026-12-03):** yes, as recommended; F25.3 is done with it.
+3. **Real data on the hosted beta (R25.7).** Fix R25.7 before the beta; until it is released, the start-up modal asks testers to use the demos or made-up data. My recommendation is both.
+   - **Answer (2026-12-03):** both, as recommended.
+4. **AFT at small N (R25.18).** Switch to the t reference with the df correction (calibrated at 0.053-0.056 in the review's simulation), or keep Wald z with a small-sample caveat? My recommendation is the t reference.
+   - **Answer (2026-12-03):** the t reference, as recommended.
+5. **Dark mode (R25.37).** Fix it, or hide it for the beta? My recommendation is to hide it for the beta.
+   - **Answer (2026-12-03):** fix it: contrast of 4.5:1 or more in dark mode too, and the toggle reachable by keyboard.
+6. **CRAN choices (R25.44).** The version to submit (0.9.0 or 1.0.0); en-US or en-GB spelling; whether `anytime`, `car`, `clinfun`, `coin` and `mvtnorm`, each used for one thing, move to Suggests.
+   - **Answer (2026-12-03):** version 1.0.0; American spelling in everything a user reads (`Language: en-US`, an `inst/WORDLIST`). Dependencies, after the detail below: remove `anytime`; keep `car`, `mvtnorm`, `clinfun`, `coin`, and the Stan stack in Imports (R3-L/R4).
+   - **The detail (2026-12-03).** Imports names 18 non-base packages (CRAN notes more than 20); installing brings 131 non-base packages in all. Removing each of the five would save: `anytime` 1 (compiled; used only by `calculate_dates()`, whose parsing has the bugs in R25.45 while `study_days()` parses without it); `car` 0 (`drc` imports it; used only for a Type III fallback); `mvtnorm` 0 (emmeans, brms, coin and clinfun import it); `clinfun` 1 (the Jonckheere-Terpstra test, checked against it); `coin` 3 (the exact pairwise log-rank). The Stan stack (brms, rstan, bayesplot, posterior) is 31 of the 131, and the only change that would make installing noticeably lighter; it stays in Imports for the reason R3-L and R4 record.
+7. **Proposals.** Which of F25.1–F25.11, and when? My suggestion is F25.1 and F25.2 before the beta grows beyond friends (they remove the commonest reason a first upload fails), F25.3 with R25.19, the rest after CRAN.
+   - **Answer (2026-12-03), after the detail:** as suggested. F25.1 and F25.2 as one pull request after R25-A; F25.4 and F25.7 in the dashboard pull request; after CRAN, F25.9 first, then F25.6, F25.8, F25.11 and F25.10. F25.5 waits for the maintainer to confirm that it does not reopen R23.1 (response categories were removed there).
+
+**The plan** (2026-12-03, with the answers above). One pull request each, stacked as in Round 24:
+- **R25-A, data in:** R25.1, R25.3, R25.4, R25.5, R25.9–R25.16; `anytime` removed, `calculate_dates()` on `study_days()`'s parser.
+- **R25-B, Excel and wide files:** F25.1, F25.2.
+- **R25-C, statistics:** R25.2, R25.6, R25.8, R25.18–R25.29.
+- **R25-D, the hosted app:** R25.7, R25.30–R25.33.
+- **R25-E, the dashboard:** R25.34–R25.39 (dark mode fixed), R25.46, F25.4, F25.7.
+- **R25-F, documentation and tests:** R25.40, R25.41, R25.45.
+- **Release to production, and start the beta.**
+- **R25-G, cage-level rates:** R25.17, with its own simulations.
+- **R25-H, CRAN:** R25.42–R25.44 (1.0.0, American spelling), once the beta has run for a while.
+- **After CRAN:** F25.9, F25.6, F25.8, F25.11, F25.10.
