@@ -18,7 +18,7 @@ sim_aft <- function(n = 40, ratios = c(Vehicle = 1, Slow = 2, Same = 1), shape =
   }))
 }
 
-test_that("R23.11: the time ratios are survreg's, with Wald intervals and corrected p-values", {
+test_that("R23.11, R25.18: the time ratios are survreg's, with t intervals and corrected p-values", {
   d <- sim_aft()
   a <- aft_survival(d, reference_group = "Vehicle", distribution = "weibull")
   expect_s3_class(a, c("me_aft", "me_result"))
@@ -29,8 +29,12 @@ test_that("R23.11: the time ratios are survreg's, with Wald intervals and correc
   expect_identical(tr$Treatment, c("Vehicle", "Same", "Slow"))
   expect_identical(tr$Time_Ratio[1], 1)
   expect_equal(tr$Time_Ratio[2:3], unname(exp(co[2:3, "Value"])))
-  expect_equal(tr$Lower_CL[3], unname(exp(co[3, "Value"] - stats::qnorm(0.975) * co[3, "Std. Error"])))
-  expect_equal(tr$P_Value[2:3], unname(co[2:3, "p"]))
+  # R25.18: a t reference with events - arms df, the SE inflated to match.
+  n_ev <- sum(d$Event == 1)
+  se <- co[2:3, "Std. Error"] * sqrt(n_ev / (n_ev - 3))
+  expect_identical(a$df, n_ev - 3L)
+  expect_equal(tr$Lower_CL[3], unname(exp(co[3, "Value"] - stats::qt(0.975, n_ev - 3) * se[2])))
+  expect_equal(tr$P_Value[2:3], unname(2 * stats::pt(-abs(co[2:3, "Value"] / se), n_ev - 3)))
   expect_equal(tr$P_Adjusted[2:3], stats::p.adjust(tr$P_Value[2:3], "holm"))
   # The truth is recovered: Slow takes about twice as long; Same is not different.
   expect_true(tr$Lower_CL[3] < 2 && 2 < tr$Upper_CL[3])

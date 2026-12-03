@@ -18,7 +18,8 @@ survivalUI <- function(id) {
           selectInput(ns("surv_model_type"),
             tagList("Statistical Model", help_tip(paste(
               "Cox Proportional Hazards compares each arm's hazard with the control's",
-              "(Firth's penalised version when an arm has no events). Accelerated",
+              "(Firth's penalized version when an arm has no events, or when one",
+              "arm's events all come before another's). Accelerated",
               "failure time (AFT) reports time ratios, how many times longer an arm",
               "takes to reach the endpoint, and does not assume proportional hazards.",
               "Bayesian Weibull is an AFT model with credible intervals; it runs in",
@@ -175,7 +176,7 @@ survivalUI <- function(id) {
                       tags$dd("Animals that never reach the endpoint contribute their last observation day as a censored time. This correctly uses partial information rather than excluding them.")
                     ),
                     p(tags$small(class = "text-muted",
-                      "When an arm has no events, its hazard ratio is estimated with Firth's correction, which stays finite. ",
+                      "When an arm has no events, or one arm's events all come before another's, the hazard ratio is estimated with Firth's correction, which stays finite. ",
                       "If that fit fails, the comparisons come from pairwise log-rank tests."
                     ))
                   )
@@ -196,7 +197,7 @@ survivalUI <- function(id) {
                       tags$dt("HR > 1"),
                       tags$dd("Higher hazard than reference \u2014 animals reach the endpoint faster (worse outcome).")
                     ),
-                    p(strong("Firth's bias-reduced estimation"), " is applied automatically when any group has zero events. Standard Cox partial likelihood produces infinite coefficient estimates in this case; Firth's penalisation regularises them."),
+                    p(strong("Firth's bias-reduced estimation"), " is applied automatically when any group has zero events, or when one group's events all come before another's (a monotone likelihood). Standard Cox partial likelihood produces infinite coefficient estimates in these cases; Firth's penalization keeps them finite."),
                     p(tags$small(class = "text-muted",
                       "The proportional hazards assumption requires that the HR is constant over time. ",
                       "Crossing KM curves indicate a time-varying HR, which violates this assumption \u2014 interpret Cox results with caution in that case."
@@ -246,7 +247,8 @@ survivalUI <- function(id) {
                 "a distribution for the times (Diagnostics compares them).",
                 tags$ul(
                   tags$li(strong("Time_Ratio"), " \u2014 with its 95 % confidence interval (Lower / Upper 95% CI)."),
-                  tags$li(strong("P_Value / P_Adjusted"), " \u2014 Wald test that the time ratio is 1, ",
+                  tags$li(strong("P_Value / P_Adjusted"), " \u2014 test that the time ratio is 1, ",
+                          "with a small-sample t reference (events \u2212 arms degrees of freedom), ",
                           "then corrected over the arms compared with the reference."),
                   tags$li(strong("Median_Predicted"), " \u2014 the arm's median time to the endpoint from the model."),
                   tags$li(strong("Note"), " \u2014 an arm in which no animal reached the endpoint has no ",
@@ -257,7 +259,7 @@ survivalUI <- function(id) {
             conditionalPanel(ns = ns, "input.surv_model_type != 'aft'",
             tab_info(
               strong("Cox proportional hazards model. "),
-              "Hazard Ratios (HR) are computed relative to the reference group. Firth\u2019s bias-reduced method is applied automatically when a group has zero events.",
+              "Hazard Ratios (HR) are computed relative to the reference group. Firth\u2019s bias-reduced method is applied automatically when a group has zero events, or when one group\u2019s events all come before another\u2019s.",
               tags$ul(
                 tags$li(strong("Group"), " \u2014 treatment group name."),
                 tags$li(strong("HR"), " \u2014 Hazard Ratio: the instantaneous risk of the event in this group relative to the reference. HR\u202f<\u202f1 means lower hazard (better survival); HR\u202f>\u202f1 means higher hazard."),
@@ -1330,15 +1332,24 @@ survival_server <- function(id, rv) {
           shiny::tags$thead(shiny::tags$tr(
             shiny::tags$th("Arm"), shiny::tags$th("Cages (arm / reference)"),
             shiny::tags$th("Cage assignments"), shiny::tags$th("p (unadjusted)"),
-            shiny::tags$th("Smallest attainable p"))),
+            shiny::tags$th("Smallest attainable p"),
+            shiny::tags$th("Smallest after correction"))),
           shiny::tags$tbody(lapply(seq_len(nrow(cp)), function(i) shiny::tags$tr(
             shiny::tags$td(cp$Group[i]),
             shiny::tags$td(sprintf("%d / %d", cp$Cages_Treated[i], cp$Cages_Reference[i])),
             shiny::tags$td(paste0(format(cp$Assignments[i], big.mark = ","),
                                   if (isTRUE(cp$Exact[i])) " (all enumerated)" else " (sampled)")),
             shiny::tags$td(format_pval(cp$P_Value[i])),
-            shiny::tags$td(signif(cp$Min_Attainable_P[i], 3))))))
+            shiny::tags$td(signif(cp$Min_Attainable_P[i], 3)),
+            # R25.23: the floor after the multiplicity correction.
+            shiny::tags$td(if (is.null(cp$Min_Attainable_P_Adjusted)) ""
+                           else signif(cp$Min_Attainable_P_Adjusted[i], 3))))))
       )
+    }
+    # R25.2: why Firth's correction was used.
+    if (!is.null(rv$surv_results$firth_reason)) {
+      parts$firth_reason <- shiny::div(class = "alert alert-info",
+        shiny::icon("circle-info"), " ", rv$surv_results$firth_reason)
     }
     if (!is.null(rv$surv_results$cage_caveat)) {
       parts$cage_caveat <- shiny::div(class = "alert alert-warning",

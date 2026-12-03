@@ -890,7 +890,7 @@ power_server <- function(id, rv) {
       if (nrow(ok) > 0L) {
         min_n <- min(ok$N_Per_Group, na.rm = TRUE)
         tags$p(
-          tags$strong("Recommended N per group:"), " ",
+          tags$strong("N per group needed:"), " ",
           tags$span(class = "badge", min_n),
           tags$br(),
           tags$small(class = "text-muted",
@@ -898,7 +898,7 @@ power_server <- function(id, rv) {
         )
       } else {
         tags$p(
-          tags$strong("Recommended N per group:"), " not reached",
+          tags$strong("N per group needed:"), " not reached",
           tags$br(),
           tags$small(class = "text-muted",
             sprintf("None of the simulated N values reached power \u2265 %.0f%%; extend the range.", 100 * target))
@@ -908,17 +908,32 @@ power_server <- function(id, rv) {
       st <- res$scenario_table
       n_col <- intersect(c("Required_N", "N_Required"), colnames(st))[1]
       if (!is.na(n_col) && any(is.finite(st[[n_col]]))) {
-        min_n <- min(st[[n_col]][is.finite(st[[n_col]])], na.rm = TRUE)
+        # R25.25: the range across the scenarios, each end with its effect
+        # size. "Recommended N (smallest scenario)" headlined the N for the
+        # largest effect offered (9 at d = 1.5, where d = 0.8 needs 26).
+        ok  <- is.finite(st[[n_col]])
+        rng <- range(st[[n_col]][ok])
+        eff_col <- intersect(c("Effect_Size", "Hazard_Ratio"), colnames(st))[1]
+        at <- function(n) {
+          i <- which(ok & st[[n_col]] == n)[1L]
+          if (is.na(eff_col)) return(NULL)
+          sprintf(" (%s %s)", if (eff_col == "Effect_Size") "effect size" else "hazard ratio",
+                  format(signif(st[[eff_col]][i], 3)))
+        }
         tags$p(
-          tags$strong("Recommended N per group (smallest scenario):"), " ",
-          tags$span(class = "badge", min_n),
+          tags$strong("N per group needed:"), " ",
+          if (rng[1] == rng[2]) tags$span(class = "badge", rng[1])
+          else tagList(tags$span(class = "badge", rng[1]), at(rng[1]), " to ",
+                       tags$span(class = "badge", rng[2]), at(rng[2])),
           tags$br(),
           tags$small(class = "text-muted",
-            sprintf("From the scenario with the most favourable (effect, alpha) combination at target power = %.0f%%.", 100 * target))
+            sprintf(paste0("Across the scenarios, for power \u2265 %.0f%%. The N depends ",
+                           "mostly on the effect size assumed: see the Scenario Table."),
+                    100 * target))
         )
       } else {
         tags$p(
-          tags$strong("Recommended N per group:"), " see Scenario Table"
+          tags$strong("N per group needed:"), " see Scenario Table"
         )
       }
     }

@@ -147,7 +147,7 @@ test_that("R24.13: each Weight demo tumour grows at its own rate", {
     id_column = "Ear.Tag", reference_group = "DMSO", spec = perm_spec(n_perm = 99, seed = 1))))
   a <- pt$by_arm[pt$by_arm$Treatment == "Drug A", ]
   expect_gt(a$P_Value, 0.3)
-  expect_gt(a$Model_P, 0.3)
+  expect_null(a$Model_P)   # R25.28: the chi-square p is no longer in the table
   expect_lt(pt$by_arm$P_Value[pt$by_arm$Treatment == "Drug A + B"], 0.05)
 })
 

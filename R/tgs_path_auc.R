@@ -98,6 +98,7 @@ tgs_path_auc <- function(auc_analysis,
                                        M[, -ncol(M), drop = FALSE] %*% (h / 2))
   seed  <- if (is.null(seed)) 20260930L else seed
   draws <- me_beta_draws(em, 4000L, seed)
+  t_df  <- em$df %||% Inf   # R25.24
   X_by  <- lapply(stats::setNames(arms, arms), function(a) me_endpoint_X(em, a, grid))
   auc_hat <- vapply(X_by, function(X) {
     trapz_rows(matrix(exp(as.numeric(X %*% em$beta)), nrow = 1L))
@@ -142,11 +143,13 @@ tgs_path_auc <- function(auc_analysis,
   pairwise_df <- do.call(rbind, lapply(pairs, function(pr) {
     lr_draw <- log(auc_draw[, pr[1]]) - log(auc_draw[, pr[2]])
     lr_hat  <- log(auc_hat[[pr[1]]]) - log(auc_hat[[pr[2]]])
-    se      <- stats::sd(lr_draw)
+    # R25.24: the draws are multivariate t with df = animals - arms; their SD
+    # is the standard error times sqrt(df / (df - 2)), and the test is a t test.
+    se      <- stats::sd(lr_draw) * if (is.finite(t_df) && t_df > 2) sqrt((t_df - 2) / t_df) else 1
     z       <- lr_hat / se
     diff_draw <- auc_draw[, pr[1]] - auc_draw[, pr[2]]
     a2 <- (1 - ci_adj$level) / 2
-    zq <- stats::qnorm(1 - a2)
+    zq <- stats::qt(1 - a2, t_df)
     data.frame(
       comparison  = paste(pr[1], "-", pr[2]),
       estimate    = auc_hat[[pr[1]]] - auc_hat[[pr[2]]],
@@ -156,7 +159,7 @@ tgs_path_auc <- function(auc_analysis,
       ratio_lower = exp(stats::quantile(lr_draw, 0.025, names = FALSE)),
       ratio_upper = exp(stats::quantile(lr_draw, 0.975, names = FALSE)),
       z_value     = z,
-      p_value     = 2 * stats::pnorm(-abs(z)),
+      p_value     = 2 * stats::pt(-abs(z), t_df),
       CI_Adjusted_Lower = stats::quantile(diff_draw, a2, names = FALSE),
       CI_Adjusted_Upper = stats::quantile(diff_draw, 1 - a2, names = FALSE),
       # On the scale of the test, so they agree exactly with p_adjusted
@@ -171,19 +174,23 @@ tgs_path_auc <- function(auc_analysis,
   pairwise_df$p_adjust_method   <- comparison_spec$p_adjust_method
   pairwise_df$Comparison_Family <- comparison_spec$family
 
-  # Omnibus: Wald test that every arm has the same log AUC.
+  # Omnibus: Wald test that every arm has the same log AUC, referred to F
+  # with animals - arms denominator df (R25.24).
   ref_arm <- if (!is.null(reference_group)) reference_group else arms[1L]
   others  <- setdiff(arms, ref_arm)
   L_hat   <- log(auc_hat[others]) - log(auc_hat[[ref_arm]])
   L_draw  <- log(auc_draw[, others, drop = FALSE]) - log(auc_draw[, ref_arm])
-  S       <- stats::cov(L_draw)
+  S       <- stats::cov(L_draw) * if (is.finite(t_df) && t_df > 2) (t_df - 2) / t_df else 1
   wald    <- tryCatch(as.numeric(t(L_hat) %*% solve(S, L_hat)), error = function(e) NA_real_)
   anova_table <- data.frame(
     Term    = "Treatment",
     Chisq   = wald,
     Df      = length(others),
-    p_value = stats::pchisq(wald, df = length(others), lower.tail = FALSE),
-    Method  = "Wald test that every arm has the same model-based AUC (log scale)",
+    Den_Df  = t_df,
+    p_value = if (is.finite(t_df)) {
+      stats::pf(wald / length(others), length(others), t_df, lower.tail = FALSE)
+    } else stats::pchisq(wald, df = length(others), lower.tail = FALSE),
+    Method  = "Wald test that every arm has the same model-based AUC (log scale), as an F test",
     stringsAsFactors = FALSE)
 
   window_note <- sprintf(paste0(
@@ -207,8 +214,8 @@ tgs_path_auc <- function(auc_analysis,
       model                  = me_endpoint_model_info(em)$formula,
       statistical_test       = anova_table$Method,
       posthoc_method         = paste0(
-        "ratio of AUCs (", comparison_spec$family, "), Wald tests from draws of ",
-        "the model, with ", comparison_spec$p_adjust_method, " adjustment"),
+        "ratio of AUCs (", comparison_spec$family, "), t tests (animals - arms df) from ",
+        "draws of the model, with ", comparison_spec$p_adjust_method, " adjustment"),
       individual_calculation = paste(
         "Per-animal trapezoidal AUCs are reported for description only: each",
         "covers the animal's own follow-up, so they are not comparable across",

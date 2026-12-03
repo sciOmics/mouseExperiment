@@ -88,6 +88,11 @@
 #'   reactively from the stored model object (e.g. in Shiny).
 #' @param verbose Logical. Show Stan compilation and sampling messages? Default
 #'   \code{FALSE}.
+#' @param control Passed to Stan's sampler through brms (CODE_REVIEW.md
+#'   R25.27). The default raises \code{adapt_delta} from 0.8 to 0.95, which
+#'   removes most divergent transitions in these small hierarchical models at
+#'   the cost of slower sampling; \code{list(adapt_delta = 0.99,
+#'   max_treedepth = 12)} goes further.
 #' @param backend brms backend: \code{"rstan"} (default) or \code{"cmdstanr"}.
 #'   \code{"cmdstanr"} is 3-10x faster to compile and produces better
 #'   diagnostic reporting but requires the \pkg{cmdstanr} package plus a
@@ -110,7 +115,12 @@
 #' @return A named list:
 #' \describe{
 #'   \item{\code{model}}{\code{brmsfit} object, or \code{NULL} when
-#'     \code{return_model = FALSE}.}
+#'     \code{return_model = FALSE}. It is fitted on days from the first study
+#'     day (CODE_REVIEW.md R25.6): subtract \code{day_offset} from a study
+#'     day before predicting from it.}
+#'   \item{\code{day_offset}}{The first study day, subtracted from the days
+#'     before fitting, so the treatment main effects (and their prior) refer to
+#'     the first study day, when the arms were randomised alike.}
 #'   \item{\code{model_type_used}}{Character \code{"bayes_tg"}.}
 #'   \item{\code{transform_used}}{Transformation applied.}
 #'   \item{\code{summary}}{Named list of analysis metadata (analysis_type,
@@ -262,6 +272,7 @@ bayesian_tumor_growth <- function(
   necrotic_column              = NULL,
   necrotic_handling            = c("exclude", "covariate", "none"),
   backend                      = c("rstan", "cmdstanr"),
+  control                      = list(adapt_delta = 0.95),
   priors                       = NULL,
   mcmc                         = NULL,
   volume_units                 = c("mm3", "cm3"),
@@ -394,6 +405,17 @@ bayesian_tumor_growth <- function(
     analysis_df[[volume_column]] <- sqrt(analysis_df[[volume_column]])
   }
 
+  # R25.6: time from the first study day. The treatment main effects are the
+  # arms' differences at time 0, under a normal(0, sd) prior; on raw days that
+  # was Day 0, before the first measurement when days count from
+  # implantation, and the prior pulled the arms together there: the effect
+  # moved from -2.41 to -3.68 (first day 7) and -5.16 (day 14), where lmer
+  # gives -2.40 throughout. At the first study day the arms are alike (they
+  # were randomised), so the prior holds there. Results are reported on study
+  # days; `day_offset` in the result is the shift.
+  day_offset <- min(analysis_df[[time_column]], na.rm = TRUE)
+  analysis_df[[time_column]] <- analysis_df[[time_column]] - day_offset
+
   # ── Formula ────────────────────────────────────────────────────────────────
   use_cage_re <- isTRUE(include_cage_effect) && !no_cage_mode
 
@@ -473,7 +495,8 @@ bayesian_tumor_growth <- function(
     seed     = as.integer(seed),
     backend  = backend,
     silent   = if (isTRUE(verbose)) 0L else 2L,
-    refresh  = if (isTRUE(verbose)) 100L else 0L
+    refresh  = if (isTRUE(verbose)) 100L else 0L,
+    control  = control   # R25.27
   )
   model_reused <- isTRUE(attr(model, "me_model_reused"))
 
@@ -492,7 +515,7 @@ bayesian_tumor_growth <- function(
     key <- strsplit(as.character(md$Animal), "|||", fixed = TRUE)
     y   <- md[[volume_column]]
     obs <- data.frame(Treatment = vapply(key, `[`, "", 1L), ID = vapply(key, `[`, "", 2L),
-                      Cage = vapply(key, `[`, "", 3L), Day = md[[time_column]],
+                      Cage = vapply(key, `[`, "", 3L), Day = md[[time_column]] + day_offset,
                       Volume = switch(transform, log = exp(y), sqrt = y^2, y),
                       stringsAsFactors = FALSE)
     if (isTRUE(no_cage_mode)) obs$Cage <- NULL
@@ -652,7 +675,7 @@ bayesian_tumor_growth <- function(
     residuals_plot <- tryCatch({
       md <- model$data
       tg_bayes_residuals_plot(
-        data.frame(study_day = md[[time_column]],
+        data.frame(study_day = md[[time_column]] + day_offset,
                    Residual  = stats::residuals(model, type = "ordinary")[, "Estimate"],
                    Treatment = md[[treatment_column]]),
         transform, time_column)
@@ -698,7 +721,8 @@ bayesian_tumor_growth <- function(
       compiled_model  = if (model_reused) "reused from an earlier fit" else "compiled for this fit",
       treatment_effects_note = paste0(
         "Estimated marginal means and 95 % HPD credible intervals ",
-        "at mean study day (day ", round(me_model_mean_day(model, analysis_df, time_column), 1),
+        "at mean study day (day ",
+        round(me_model_mean_day(model, analysis_df, time_column) + day_offset, 1),
         ") via emmeans."
       )
     )
@@ -707,6 +731,7 @@ bayesian_tumor_growth <- function(
   # ── Return ─────────────────────────────────────────────────────────────────
   me_result(list(
     model                   = if (isTRUE(return_model)) model else NULL,
+    day_offset              = day_offset,   # R25.6
     model_type_used         = "bayes_tg",
     transform_used          = transform,
     meta = me_result_meta(

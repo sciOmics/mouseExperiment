@@ -254,7 +254,18 @@ add_tg_download_handlers <- function(input, output, session, rv,
       if (has(res$pairwise_comparisons))
         dl_item("comparisons", "tables", "Comparisons", "comparisons", "table",
                 get(res$pairwise_comparisons),
-                "Comparisons between arms, with the correction selected"),
+                if (has(res$growth_rate_estimates))
+                  "Growth-rate differences between arms, with the correction selected"
+                else "Comparisons between arms, with the correction selected"),
+      # R25.19: each arm's growth rate, and volume at the mean day.
+      if (has(res$growth_rate_estimates))
+        dl_item("growth_rate_estimates", "tables", "Growth rate by arm", "growth_rate_by_arm",
+                "table", get(res$growth_rate_estimates),
+                "Each arm's growth rate (per day, analysis scale) with its 95% interval"),
+      if (has(res$level_comparisons))
+        dl_item("level_comparisons", "tables", "Volume at the mean day", "volume_at_mean_day",
+                "table", get(res$level_comparisons),
+                "Each arm's volume at the mean study day against the reference (ratio of geometric means)"),
       if (has(res$treatment_effects))
         dl_item("effects", "tables", if (auc) "AUC by arm" else "Treatment effects",
                 "treatment_effects", "table", get(res$treatment_effects),

@@ -68,16 +68,18 @@ interpreting a null result as evidence of no effect.}
 \item{n_distinct_assignments}{Multinomial count of distinct labellings.}
 \item{n_distinct_statistics}{Distinct statistic values, i.e.
 \code{n_distinct_assignments} divided by the label symmetry.}
-\item{lrt_p_asymptotic}{The chi-square LRT p-value, for comparison. A large
-discrepancy against \code{p_value} is a signal that the asymptotic approximation
-is not to be trusted on this dataset.}
+\item{lrt_p_asymptotic}{The test statistic's chi-square p-value. It is
+not a valid p-value when animals grow at different rates (a random-
+intercept model; it rejected a true null 41-48 \% of the time in the
+review's simulations, CODE_REVIEW.md R25.28), so it is kept for
+diagnostics only and not shown beside \code{p_value}.}
 \item{by_arm}{With \code{reference_group} and more than two arms, one row per
 other arm (R24.2): \code{Treatment}, \code{Reference}, \code{N_Arm} and \code{N_Reference}
 (the units permuted), \code{Statistic}, \code{P_Value} (that arm against the
-reference), \code{P_Adjusted} (Holm, over the arms), \code{Model_P} (the
-chi-square LRT p-value for the same question), \code{Min_Attainable_P},
-\code{Exact} and \code{Note} (why a row has no p-value, or that p < 0.05 cannot
-be reached). Otherwise NULL.}
+reference), \code{P_Adjusted} (Holm, over the arms), \code{Min_Attainable_P},
+\code{Min_Attainable_P_Adjusted} (the smallest p-value after Holm's
+correction, R25.23), \code{Exact} and \code{Note} (why a row has no p-value, or
+that p < 0.05 cannot be reached). Otherwise NULL.}
 \item{reference_group, p_adjust_method}{The reference (NULL without one)
 and \code{"holm"}.}
 }

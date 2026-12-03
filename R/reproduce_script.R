@@ -384,6 +384,8 @@ tg_script_bundle <- function(res, include_upload = FALSE, extra = list()) {
                                            delay = "growth delay", res$model_type_used), ")")
   shown <- c(anova = "The model's ANOVA table",
              pairwise_comparisons = "Comparisons between arms, with the correction selected",
+             growth_rate_estimates = "Each arm's growth rate",
+             level_comparisons = "Volume at the mean study day against the reference",
              treatment_effects = "Estimated effects by arm",
              posterior_summary = "Posterior summaries of the parameters",
              # R24.5: a growth-delay run.

@@ -210,7 +210,7 @@ test_that("R20.D60: the Power summary uses the run's target power", {
                               ap_results = res)
   shiny::testServer(g("power_server"), args = list(rv = rv), {
     txt <- html_of(output$pw_ap_summary_ui)
-    expect_match(txt, "target power = 95%")         # always said 80 %
+    expect_match(txt, "for power \u2265 95%", fixed = TRUE)   # always said 80 %
     expect_match(txt, "find N for target power")
   })
 })

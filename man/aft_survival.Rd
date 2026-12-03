@@ -58,6 +58,7 @@ log-likelihood of each distribution fitted);
 \item \code{scale} (the survreg scale; for the Weibull, the shape is \code{1 / scale});
 \item \code{fitted_curves}: \code{Treatment}, \code{Time}, \code{Survival};
 \item \code{survival_data}: the data as fitted (\code{Time}, \code{Event}, \code{Treatment});
+\item \code{df}, the t reference's degrees of freedom (events - arms);
 \item \code{reference_group}, \code{p_adjust_method}, \code{conf_level}, \code{model}, \code{meta}.
 }
 }
@@ -76,9 +77,12 @@ assumes a shape for the distribution of times instead.
 \item \strong{The distributions:} Weibull, log-normal and log-logistic. With
 \code{distribution = "auto"} all three are fitted and the one with the lowest
 AIC is used; \code{distribution_comparison} reports each one's AIC.
-\item \strong{The time ratio} is \code{exp(coefficient)}, with a Wald interval and
-p-value on the log scale, the p-values corrected over the arms compared
-with the reference (\code{p_adjust_method}).
+\item \strong{The time ratio} is \code{exp(coefficient)}, with an interval and p-value on
+the log scale from a t reference with events - arms degrees of freedom
+and the standard error inflated by \code{sqrt(events / (events - arms))}
+(CODE_REVIEW.md R25.18: the Wald z test rejected a true null 10-15 \% of
+the time at 5-8 animals per arm; this gave 5.3-5.6 \%). The p-values are
+corrected over the arms compared with the reference (\code{p_adjust_method}).
 \item \strong{An arm with no events} has no finite time ratio (its times are all
 censored): it is left out of the fit and reported with a note.
 \item \strong{Each arm's median,} from the fitted model, is in \code{Median_Predicted};

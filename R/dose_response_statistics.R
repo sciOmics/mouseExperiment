@@ -56,9 +56,13 @@
 #'   \item{statistics}{Among others, the EC50 of the fitted log-logistic curve:
 #'     \code{ec50} is the dose giving half of the fitted response range
 #'     (\code{drc::ED(model, 50)}), with \code{ec50_ci}, a 95 % interval
-#'     computed on log dose so it stays positive. \code{ec50_in_range} is
-#'     FALSE when the EC50 lies outside the tested doses, and \code{ec50_note}
-#'     gives any reason to read it as descriptive. The lower asymptote is
+#'     computed on log dose so it stays positive. \code{ec50_determined} is
+#'     FALSE when that interval spans more than a 1,000-fold range of doses or
+#'     reaches more than 10-fold beyond the tested doses (CODE_REVIEW.md
+#'     R25.29); \code{ec50_in_range} is FALSE when the EC50 or its interval
+#'     lies outside the tested doses; and \code{ec50_note} gives any reason to
+#'     read it as descriptive, including that the EC50 is the log-logistic
+#'     curve's when the model comparison selected another model. The lower asymptote is
 #'     constrained to be at least 0, and the 5-parameter curve is considered
 #'     only with at least 6 dose levels (CODE_REVIEW.md R20.18).}
 #'
@@ -136,8 +140,7 @@ dose_response_statistics <- function(df,
   day_num  <- suppressWarnings(as.numeric(df[[time_column]]))
   keep <- is.finite(dose_num) & is.finite(vol_num) & is.finite(day_num)
   d_std <- data.frame(MouseKey  = df$.mouse_key[keep],
-                      Treatment = format(dose_num[keep], trim = TRUE,
-                                         drop0trailing = TRUE),
+                      Treatment = me_dose_label(dose_num[keep]),   # R25.8
                       Day       = day_num[keep],
                       Volume    = vol_num[keep],
                       stringsAsFactors = FALSE)
@@ -152,7 +155,7 @@ dose_response_statistics <- function(df,
   # TGI per dose group at the same day, from the endpoint model shared with
   # synergy and the therapeutic window (R20-K). The control is dose 0, by
   # construction of the series (R20.16).
-  ctrl_dose <- "0"
+  ctrl_dose <- me_dose_label(0)
   endpoint_model <- me_endpoint_model(d_std, me_zero_floor(volume_units, zero_floor),
                                       volume_units, "dose_response_statistics")
   tgi_table <- if (!is.na(ctrl_dose) && !is.null(endpoint_model)) {
@@ -598,7 +601,7 @@ dr_model_selection <- function(drc_data, dose_column, volume_column, n_dose_leve
     Linear = tryCatch(stats::lm(fml, data = drc_data), error = function(e) NULL),
     Emax = ll(drc::LL.4(fixed = c(1, NA, NA, NA)), lowerl = c(0, -Inf, -Inf)),
     `3PL` = ll(drc::LL.3()),
-    `4PL` = if (n_dose_levels >= 5L) ll(drc::LL.4(), lowerl = c(-Inf, 0, -Inf, -Inf)),
+    `4PL` = if (n_dose_levels >= 5L) dr_fit_ll4(fml, drc_data, drc::LL.4()),   # R25.29
     `5PL` = fit_5p)
   fits <- Filter(Negate(is.null), fits)
   if (!length(fits)) return(NULL)
@@ -674,12 +677,14 @@ try_nonlinear_models <- function(analysis_data, dose_column = "Dose",
       n_dose_levels <- length(unique(analysis_data[[dose_column]][
         is.finite(analysis_data[[dose_column]])]))
       fml <- as.formula(paste(me_bt(volume_column), "~", me_bt(dose_column)))
-      dr_model_4p <- me_muffle_lbfgsb_tol(drc::drm(
-        fml, data = drc_data,
-        fct  = drc::LL.4(names = c("Slope", "Lower Limit", "Upper Limit",
-                                   "EC50")),
-        lowerl = c(-Inf, 0, -Inf, -Inf)
-      ))
+      # R25.29: the bound switches drc to L-BFGS-B, which failed in 10-17 % of
+      # studies with the EC50 mid-range (36-42 % near the top dose), where the
+      # unbounded fit converged every time. The unbounded fit is used when
+      # the bounded one fails, and kept only if its lower asymptote is >= 0.
+      dr_model_4p <- dr_fit_ll4(fml, drc_data,
+                                drc::LL.4(names = c("Slope", "Lower Limit", "Upper Limit",
+                                                    "EC50")))
+      if (is.null(dr_model_4p)) stop("The 4-parameter log-logistic curve could not be fitted.")
       dr_model_5p <- if (n_dose_levels >= 6L) tryCatch({
         m5 <- drc::drm(
           fml, data = drc_data,
@@ -771,11 +776,35 @@ try_nonlinear_models <- function(analysis_data, dose_column = "Dose",
       n_par  <- length(stats::coef(dr_model))
       statistics$n_dose_levels <- n_dose_levels
       statistics$n_curve_parameters <- n_par
+      # R25.29: an interval spanning more than a 1,000-fold range of doses
+      # (54.5 [0.0013, 2,270,000] in the review), or reaching far outside the
+      # doses, means the data do not determine the EC50; and the EC50 is in
+      # range only when its interval is, not just its estimate (TRUE in 84-91
+      # % of those studies before).
+      ci <- statistics$ec50_ci
+      statistics$ec50_determined <- is.finite(statistics$ec50) && !is.null(ci) &&
+        all(is.finite(ci[c("lower", "upper")])) && ci[["lower"]] > 0 &&
+        ci[["upper"]] / ci[["lower"]] <= 1000 &&
+        ci[["lower"]] >= tested[1] / 10 && ci[["upper"]] <= tested[2] * 10
       statistics$ec50_in_range <- is.finite(statistics$ec50) &&
-        statistics$ec50 >= tested[1] && statistics$ec50 <= tested[2]
+        statistics$ec50 >= tested[1] && statistics$ec50 <= tested[2] &&
+        (is.null(ci) || (is.finite(ci[["lower"]]) && is.finite(ci[["upper"]]) &&
+                           ci[["lower"]] >= tested[1] && ci[["upper"]] <= tested[2]))
+      est_out <- is.finite(statistics$ec50) &&
+        (statistics$ec50 < tested[1] || statistics$ec50 > tested[2])
       notes <- c(
-        if (!statistics$ec50_in_range)
+        if (is.finite(statistics$ec50) && !isTRUE(statistics$ec50_determined))
+          sprintf(paste0("The data do not determine the EC50: %s. Treat it as unknown, ",
+                         "or test doses around it."),
+                  if (is.null(ci) || !all(is.finite(ci[c("lower", "upper")])))
+                    "it has no interval"
+                  else sprintf("its 95%% interval runs from %s to %s",
+                               format(signif(ci[["lower"]], 3)), format(signif(ci[["upper"]], 3)))),
+        if (est_out)
           sprintf("The EC50 lies outside the tested doses (%s to %s).",
+                  format(tested[1]), format(tested[2]))
+        else if (!statistics$ec50_in_range && isTRUE(statistics$ec50_determined))
+          sprintf("The EC50's interval reaches outside the tested doses (%s to %s).",
                   format(tested[1]), format(tested[2])),
         if (n_par >= n_dose_levels)
           sprintf(paste("The curve has %d parameters for %d dose levels, so",
@@ -809,6 +838,22 @@ try_nonlinear_models <- function(analysis_data, dose_column = "Dose",
         statistics$model_selection <- sel$table
         statistics$selected_model  <- sel$selected
         statistics$selected_curve  <- sel$curve
+        # R25.29: the EC50 is the log-logistic curve's, whatever was selected.
+        # Said when the selected model has no EC50 (Linear) or one more than
+        # 2-fold away from it.
+        sel_ed50 <- sel$table$ED50[sel$table$Model == sel$selected]
+        far <- length(sel_ed50) && is.finite(sel_ed50) && is.finite(statistics$ec50) &&
+          statistics$ec50 > 0 && sel_ed50 > 0 && abs(log(sel_ed50 / statistics$ec50)) > log(2)
+        if (!sel$selected %in% c("4PL", "5PL") && (identical(sel$selected, "Linear") || far)) {
+          statistics$ec50_note <- paste(c(
+            if (nzchar(statistics$ec50_note %||% "")) statistics$ec50_note,
+            sprintf(paste0("The EC50 is from the %s log-logistic curve; the model ",
+                           "comparison prefers the %s model%s."),
+                    if (identical(model_type, "asymmetric")) "5-parameter" else "4-parameter",
+                    sel$selected,
+                    if (far) sprintf(", whose EC50 is %s", format(signif(sel_ed50, 3)))
+                    else ", which has no EC50")), collapse = " ")
+        }
       }
 
       # CODE_REVIEW.md DIAGNOSTICS gap (5) — frequentist dose-response had no
@@ -1222,3 +1267,37 @@ me_muffle_lbfgsb_tol <- function(expr) {
   })
 }
 
+#' Dose labels, one per value, never in scientific notation
+#'
+#' CODE_REVIEW.md R25.8: `format()` of a whole dose series (0, 0.5, 1, 10,
+#' 100, 1000) wrote every dose in scientific notation ("0e+00", "5e-01"), so
+#' the control, looked up as "0", was not found and the analysis stopped with
+#' "subscript out of bounds".
+#' @param x Numeric doses.
+#' @return Character labels: "0", "0.5", "1000", "1e-04" only below 1e-15.
+#' @noRd
+me_dose_label <- function(x) {
+  vapply(x, function(v) {
+    if (is.na(v)) return(NA_character_)
+    format(v, scientific = FALSE, drop0trailing = TRUE, trim = TRUE, digits = 15)
+  }, character(1), USE.NAMES = FALSE)
+}
+
+#' The 4-parameter log-logistic fit, its lower asymptote at least 0
+#'
+#' CODE_REVIEW.md R25.29: the bounded fit (L-BFGS-B) first; when it fails,
+#' the unbounded one, kept when its lower asymptote is at least 0.
+#' @param fml Formula, response ~ dose.
+#' @param data The data.
+#' @param fct A `drc::LL.4()` function.
+#' @return A drc fit, or NULL.
+#' @noRd
+dr_fit_ll4 <- function(fml, data, fct) {
+  fit <- tryCatch(me_muffle_lbfgsb_tol(
+    drc::drm(fml, data = data, fct = fct, lowerl = c(-Inf, 0, -Inf, -Inf))),
+    error = function(e) NULL)
+  if (!is.null(fit)) return(fit)
+  fit <- tryCatch(suppressWarnings(drc::drm(fml, data = data, fct = fct)),
+                  error = function(e) NULL)
+  if (!is.null(fit) && isTRUE(stats::coef(fit)[[2L]] >= 0)) fit else NULL
+}

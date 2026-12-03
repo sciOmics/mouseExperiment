@@ -121,6 +121,9 @@ test_that("R3.14: longitudinal input to survival_statistics is rejected", {
 
 test_that("R3.27: an all-events group does not trigger the Firth path", {
   df <- make_surv_df(zero_event_group = FALSE)   # every animal has an event
+  # R25.2: DrugB's events all at day 35, after every other event, is a monotone
+  # likelihood, which goes to Firth now; here they overlap the others.
+  df$Day[df$Treatment == "DrugB"] <- c(14, 16, 18, 20, 13, 17, 19, 15)
   res <- suppressWarnings(suppressMessages(
     survival_statistics(df, reference_group = "Control", verbose = FALSE)
   ))

@@ -188,7 +188,18 @@ the same model-based AUC.}
 \item{random_effects}{The random-effects structure requested and used,
 and why any fallback happened.}
 \item{summary}{Detailed model summary with parameter estimates}
-\item{pairwise_comparisons}{Results of pairwise comparisons between treatment groups, showing treatment differences, p-values, and confidence intervals}
+\item{pairwise_comparisons}{Comparisons between treatment groups with the
+requested family and correction. For \code{model_type = "lme4"}, the
+differences in growth rate (each arm's Treatment x Day slope, from
+\code{emmeans::emtrends}, per day on the analysis scale), with
+\code{Growth_Inhibition_Pct} against the reference (CODE_REVIEW.md
+R25.19); for \code{"auc"}, ratios of AUCs.}
+\item{growth_rate_estimates}{(lme4) Each arm's growth rate with its 95 \%
+interval.}
+\item{level_comparisons}{(lme4) Each arm's volume at the mean study day
+against the reference, the table \code{pairwise_comparisons} held
+before 0.68.0, with the ratio of geometric means under the log
+transform.}
 \item{treatment_effects}{Estimated treatment effects on tumor growth, showing adjusted means for each treatment group}
 \item{growth_rates}{Data frame containing growth rates for each subject, calculated as the slope of log-volume over time. Higher values indicate faster tumor growth.}
 \item{cage_analysis}{Analysis of cage effects, including:

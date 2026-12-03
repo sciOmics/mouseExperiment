@@ -678,7 +678,18 @@ tgs_compute_auc <- function(auc_df, id_column, treatment_column, cage_column,
 #'   \item{random_effects}{The random-effects structure requested and used,
 #'     and why any fallback happened.}
 #'   \item{summary}{Detailed model summary with parameter estimates}
-#'   \item{pairwise_comparisons}{Results of pairwise comparisons between treatment groups, showing treatment differences, p-values, and confidence intervals}
+#'   \item{pairwise_comparisons}{Comparisons between treatment groups with the
+#'     requested family and correction. For \code{model_type = "lme4"}, the
+#'     differences in growth rate (each arm's Treatment x Day slope, from
+#'     \code{emmeans::emtrends}, per day on the analysis scale), with
+#'     \code{Growth_Inhibition_Pct} against the reference (CODE_REVIEW.md
+#'     R25.19); for \code{"auc"}, ratios of AUCs.}
+#'   \item{growth_rate_estimates}{(lme4) Each arm's growth rate with its 95 %
+#'     interval.}
+#'   \item{level_comparisons}{(lme4) Each arm's volume at the mean study day
+#'     against the reference, the table \code{pairwise_comparisons} held
+#'     before 0.68.0, with the ratio of geometric means under the log
+#'     transform.}
 #'   \item{treatment_effects}{Estimated treatment effects on tumor growth, showing adjusted means for each treatment group}
 #'   \item{growth_rates}{Data frame containing growth rates for each subject, calculated as the slope of log-volume over time. Higher values indicate faster tumor growth.}
 #'   \item{cage_analysis}{Analysis of cage effects, including:
@@ -1143,24 +1154,48 @@ tumor_growth_statistics <- function(df,
       # the default model path reported completely unadjusted p-values while
       # `p_adjust_method` documented "bonferroni" as the default. The argument
       # was never referenced anywhere in this path.
+      #
+      # R25.19 (decided 2026-12-03): the primary comparison is each arm's
+      # growth rate (the Treatment x Day slope, emtrends) against the
+      # reference's, the question the headline test answers. The comparison
+      # of log volume at the mean day answered a weaker one: with a true
+      # slope difference the F test rejected in 78 % of studies and that
+      # table in 41 % (df about cages - arms once (1 | cage) is in), so a
+      # biologist saw "growth rates differ, p = 0.002" above a table in which
+      # no arm differed. It is kept as level_comparisons, with the ratio of
+      # geometric means at that day.
+      trend_obj <- emmeans::emtrends(model, specs = treatment_column, var = time_column)
       pairwise_comp <- build_requested_contrasts(
+        trend_obj, comparison_spec,
+        reference_group  = reference_group,
+        custom_contrasts = custom_contrasts
+      )
+      level_comp <- build_requested_contrasts(
         lsmeans_obj, comparison_spec,
         reference_group  = reference_group,
         custom_contrasts = custom_contrasts
       )
+      growth_rate_estimates <- tgs_trend_table(trend_obj, treatment_column, reference_group)
 
+      family_txt <- switch(comparison_spec$family,
+        vs_reference = paste0("each group vs ", reference_group),
+        all_pairs    = "all pairwise comparisons",
+        custom       = "user-supplied contrasts")
       posthoc_method <- paste0(
-        "Estimated marginal means at the mean study day; ",
-        switch(comparison_spec$family,
-          vs_reference = paste0("each group vs ", reference_group),
-          all_pairs    = "all pairwise comparisons",
-          custom       = "user-supplied contrasts"
-        ),
-        " with ", comparison_spec$p_adjust_method, " adjustment"
+        "Growth-rate differences (each arm's Treatment x Day slope, emtrends); ",
+        family_txt, " with ", comparison_spec$p_adjust_method, " adjustment"
+      )
+      level_method <- paste0(
+        "Estimated marginal means at the mean study day (day ", format(round(mean_day, 1)),
+        "); ", family_txt, " with ", comparison_spec$p_adjust_method, " adjustment"
       )
 
     } else {
       pairwise_comp <- NULL
+      level_comp    <- NULL
+      growth_rate_estimates <- NULL
+      level_method  <- NA
+      trend_obj     <- NULL
       treatment_effects    <- NULL
       emm_time_df          <- NULL
       posthoc_method <- NA
@@ -1334,12 +1369,20 @@ tumor_growth_statistics <- function(df,
       # R14.4: was the raw emmGrid. Consumers guarding with is.data.frame()
       # silently skipped it, which is how the adjustment scope went missing
       # from the table header on the default path.
-      pairwise_comparisons = me_pairwise_frame(
+      pairwise_comparisons = tgs_rate_inhibition(me_pairwise_frame(
         pairwise_comp, comparison_spec,
         adjusted_col = "p.value",
-        adjust_scope = posthoc_method),
+        adjust_scope = posthoc_method), trend_obj, treatment_column, reference_group),
+      # R25.19: each arm's growth rate, and the comparison of volume at the
+      # mean day as the ratio of geometric means there.
+      growth_rate_estimates = growth_rate_estimates,
+      level_comparisons = tgs_level_ratio(me_pairwise_frame(
+        level_comp, comparison_spec,
+        adjusted_col = "p.value",
+        adjust_scope = level_method), transform, mean_day),
       posthoc = list(
         method = posthoc_method,
+        level_method = level_method,
         # R20.59: the same seeded summary as pairwise_comparisons, so the
         # two tables agree.
         pairwise = if (!is.null(pairwise_comp)) as.data.frame(me_contrast_summary(pairwise_comp)) else NULL
@@ -1364,4 +1407,82 @@ tumor_growth_statistics <- function(df,
 
     return(me_result(results, "me_tumor_growth"))
   }
+}
+
+#' Each arm's growth rate from emtrends -- CODE_REVIEW.md R25.19
+#' @param trend_obj An emtrends grid over the treatment.
+#' @return Treatment, Growth_Rate (per day, on the analysis scale), SE, df,
+#'   Lower_CL, Upper_CL; NULL without a grid.
+#' @noRd
+tgs_trend_table <- function(trend_obj, treatment_column, reference_group = NULL) {
+  if (is.null(trend_obj)) return(NULL)
+  s <- as.data.frame(summary(trend_obj))
+  rate_col <- grep("\\.trend$", names(s), value = TRUE)[1]
+  lim <- me_emm_limits(s)
+  out <- data.frame(Treatment = as.character(s[[treatment_column]]),
+                    Growth_Rate = s[[rate_col]], SE = s$SE, df = s$df,
+                    Lower_CL = lim$lower, Upper_CL = lim$upper,
+                    stringsAsFactors = FALSE)
+  if (!is.null(reference_group) && reference_group %in% out$Treatment) {
+    out <- out[order(out$Treatment != reference_group), , drop = FALSE]
+  }
+  rownames(out) <- NULL
+  out
+}
+
+#' Growth-rate inhibition against the reference -- CODE_REVIEW.md R25.19
+#'
+#' For each "arm - reference" row of the growth-rate comparisons,
+#' `Growth_Inhibition_Pct` = 100 x (1 - arm rate / reference rate), with a
+#' delta-method 95 % interval (unadjusted): how much slower the arm grows, on
+#' the scale of a TGI. Rows that are not against the reference, or a
+#' reference that does not grow, have NA.
+#' @noRd
+tgs_rate_inhibition <- function(pw, trend_obj, treatment_column, reference_group) {
+  if (!is.data.frame(pw) || !nrow(pw) || is.null(trend_obj) || is.null(reference_group)) return(pw)
+  s <- as.data.frame(summary(trend_obj))
+  rate_col <- grep("\\.trend$", names(s), value = TRUE)[1]
+  arms <- as.character(s[[treatment_column]])
+  b <- stats::setNames(s[[rate_col]], arms)
+  V <- tryCatch(stats::vcov(trend_obj), error = function(e) NULL)
+  if (is.null(V)) return(pw)
+  dimnames(V) <- list(arms, arms)
+  lab <- as.character(pw[[intersect(c("contrast", "Contrast"), names(pw))[1]]])
+  pw$Growth_Inhibition_Pct <- NA_real_
+  pw$Growth_Inhibition_Lower <- NA_real_
+  pw$Growth_Inhibition_Upper <- NA_real_
+  ref <- reference_group
+  for (i in seq_along(lab)) {
+    parts <- trimws(strsplit(lab[i], " - ", fixed = TRUE)[[1]])
+    parts <- gsub("^\\(|\\)$", "", parts)
+    if (length(parts) != 2L || parts[2] != ref || !parts[1] %in% arms) next
+    a <- parts[1]
+    if (!is.finite(b[[ref]]) || b[[ref]] <= 0) next
+    r <- b[[a]] / b[[ref]]
+    g <- c(1 / b[[ref]], -b[[a]] / b[[ref]]^2)
+    se <- sqrt(as.numeric(t(g) %*% V[c(a, ref), c(a, ref)] %*% g))
+    pw$Growth_Inhibition_Pct[i]   <- 100 * (1 - r)
+    pw$Growth_Inhibition_Lower[i] <- 100 * (1 - (r + 1.959964 * se))
+    pw$Growth_Inhibition_Upper[i] <- 100 * (1 - (r - 1.959964 * se))
+  }
+  pw$Estimand <- "growth-rate difference (per day, on the analysis scale)"
+  pw
+}
+
+#' The comparison at the mean day, with the ratio of geometric means
+#' @noRd
+tgs_level_ratio <- function(pw, transform, mean_day) {
+  if (!is.data.frame(pw) || !nrow(pw)) return(pw)
+  pw$Day <- mean_day
+  if (identical(transform, "log")) {
+    lo <- intersect(c("lower.CL", "asymp.LCL"), names(pw))[1]
+    hi <- intersect(c("upper.CL", "asymp.UCL"), names(pw))[1]
+    pw$Ratio <- exp(pw$estimate)
+    if (!is.na(lo)) pw$Ratio_Lower <- exp(pw[[lo]])
+    if (!is.na(hi)) pw$Ratio_Upper <- exp(pw[[hi]])
+  }
+  pw$Estimand <- if (identical(transform, "log")) {
+    "ratio of geometric means at the mean study day"
+  } else "difference of means at the mean study day (analysis scale)"
+  pw
 }

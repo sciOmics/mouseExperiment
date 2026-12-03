@@ -82,6 +82,7 @@
 #'   \code{FALSE}.
 #' @param backend brms backend: \code{"rstan"} (default) or \code{"cmdstanr"}.
 #'   See \code{\link{bayesian_tumor_growth}} for details.
+#' @param control Passed to Stan's sampler; see [bayesian_tumor_growth()].
 #'
 #' @param priors Optional \code{\link{tg_priors}()} object; its fields
 #'   override \code{prior_strength} and the \code{prior_*} arguments
@@ -199,7 +200,8 @@ bayesian_survival <- function(
   verbose          = FALSE,
   backend          = c("rstan", "cmdstanr"),
   priors           = NULL,
-  mcmc             = NULL
+  mcmc             = NULL,
+  control          = list(adapt_delta = 0.95)
 ) {
 
   # ── Dependency check ───────────────────────────────────────────────────────
@@ -270,6 +272,11 @@ bayesian_survival <- function(
   validate_one_row_per_subject(work, "ID", "Treatment",
                                if ("Cage" %in% names(work)) "Cage",
                                caller = "bayesian_survival()")
+  # R25.26: with no event at all, every number would come from the prior.
+  if (!any(work$Event %in% 1L)) {
+    stop("bayesian_survival(): no animal has an event, so the times say nothing ",
+         "beyond the prior. Check the event column, or the volume limit.", call. = FALSE)
+  }
   df               <- work
   time_column      <- "Time"
   event_column     <- "Event"
@@ -411,7 +418,8 @@ bayesian_survival <- function(
     seed     = as.integer(seed),
     backend  = backend,
     silent   = if (isTRUE(verbose)) 0L else 2L,
-    refresh  = if (isTRUE(verbose)) 100L else 0L
+    refresh  = if (isTRUE(verbose)) 100L else 0L,
+    control  = control   # R25.27
   )
   model_reused <- isTRUE(attr(model, "me_model_reused"))
 
@@ -676,6 +684,28 @@ bs_build_treatment_table <- function(
     results$Total[idx]      <- total
     results$Event_Rate[idx] <- if (total > 0)
       round(events / total, 3) else NA_real_
+  }
+
+  # R25.26: an arm with no events has no time ratio, hazard ratio or median
+  # the data support: its numbers came from the prior (a median of 32 to 144
+  # days in a 26-day study, depending on the prior). They are blanked, with a
+  # note, as aft_survival() does.
+  none <- results$Events %in% 0L
+  if (any(none)) {
+    # The reference keeps its ratio of 1 by definition; its median goes.
+    results$Median_Survival[none] <- NA_real_
+    arm <- none & results$Group != reference_group
+    results$Time_Ratio[arm] <- NA_real_
+    results$Lower_CrI[arm]  <- NA_real_
+    results$Upper_CrI[arm]  <- NA_real_
+    results$HR[arm]         <- NA_real_
+    results$Note[arm] <- ifelse(nzchar(results$Note[arm]), paste0(results$Note[arm], "; "), "")
+    results$Note[arm] <- paste0(results$Note[arm],
+      "no events: every time is censored, so the estimates would come from the prior")
+    if (none[results$Group == reference_group][1]) {
+      warning("bayesian_survival(): the reference arm (", reference_group, ") has no ",
+              "events, so every time ratio against it leans on the prior.", call. = FALSE)
+    }
   }
 
   # Reference group row first

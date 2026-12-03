@@ -102,23 +102,23 @@ m <- master_synthetic_data
 tg <- tumor_growth_statistics(m, reference_group = "Vehicle",
                               p_adjust_method = "holm")
 tg$anova                   # Type III F-tests (Satterthwaite)
-tg$pairwise_comparisons    # each arm vs Vehicle, Holm-adjusted
+tg$pairwise_comparisons    # each arm's growth rate vs Vehicle's, Holm-adjusted
+tg$level_comparisons       # volume at the mean study day vs Vehicle
 tg$random_effects          # structure requested and used
 plot_tumor_growth(m)
 plot_growth_rate(tg$growth_rates)
 ```
 
 ```r
-# Bayesian LMM (compiles a Stan model on first use, about 30 s)
+# Bayesian LMM (compiles a Stan model on first use; about a minute in all)
 library(mouseExperiment)
 m <- master_synthetic_data
 fit <- bayesian_tumor_growth(
-  subset(m, Treatment %in% c("Vehicle", "Drug_A High")),
-  cage_column = "Cage",
-  priors = tg_priors(strength = "weakly_informative"),
-  mcmc   = tg_mcmc(chains = 4, warmup = 1000, iter = 500, seed = 42))
+  m, cage_column = "Cage", reference_group = "Vehicle",
+  mcmc = tg_mcmc(chains = 4, warmup = 1000, iter = 500, seed = 42))
 fit$treatment_effects      # group means with 95 % credible intervals
 fit$mcmc_diagnostics       # Rhat, ESS, convergence flag
+fit$nuts_diagnostics       # divergent transitions (none here), treedepth, E-BFMI
 fit$loo_diagnostics        # elpd_loo, Pareto-k
 ```
 

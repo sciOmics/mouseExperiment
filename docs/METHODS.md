@@ -63,7 +63,9 @@ Optional: `cage_column` (random intercept), `dose_column` (when crossed with tre
 | `model_type_used` | `"lme4"` |
 | `transform_used` | The transform that was applied |
 | `treatment_effects` | One row per treatment group: `Adjusted_Mean`, `SE`, `Lower_CL`, `Upper_CL` (95% CI). Marginal means from `emmeans` at the mean study day |
-| `pairwise_comparisons` | Treatment-pair contrasts. Columns: `contrast`, `estimate`, `SE`, `df`, `p.value`, `lower.CL`, `upper.CL` |
+| `pairwise_comparisons` | Growth-rate differences between arms (each arm's Treatment × Day slope from `emmeans::emtrends`, per day on the analysis scale), the question the Treatment × Day test asks (R25.19). Columns: `contrast`, `estimate`, `SE`, `df`, `p.value`, `lower.CL`, `upper.CL`, and against the reference `Growth_Inhibition_Pct` = 100 × (1 − arm rate / reference rate) with an unadjusted 95 % delta-method interval |
+| `growth_rate_estimates` | Each arm's growth rate with its 95 % interval |
+| `level_comparisons` | Each arm's volume at the mean study day against the reference (the table `pairwise_comparisons` held before 0.68.0), with `Ratio` = exp(estimate), the ratio of geometric means, under the log transform. With a true slope difference it rejected in 41 % of simulated studies where the growth-rate test rejected in 78 % |
 | `all_pairwise_comparisons` | All pairs, not Dunnett-filtered (used by the dashboard's forest plot) |
 | `reference_comparisons_dunnett` | Only present when `reference_group` is specified; Dunnett-style multiplicity-adjusted contrasts vs reference |
 | `anova`, `anova_method` | Type III F-tests with Satterthwaite degrees of freedom (`lmerTest`); `car`'s Wald χ² only if that fails |
@@ -118,7 +120,7 @@ Function family: `survival_statistics()`, `aft_survival()`, `bayesian_survival()
 
 A parametric model of the time to the endpoint, `survival::survreg()`, reported as **time ratios**: an arm's time to the endpoint relative to the reference's (1.8 = 80 % longer). It does not assume proportional hazards, so it is the alternative when `cox.zph()` rejects them; it assumes a distribution of times instead.
 - **The distribution:** Weibull, log-normal or log-logistic. `distribution = "auto"` fits all three and uses the lowest AIC; `distribution_comparison` reports each.
-- **The time ratio** is `exp(coefficient)`, with a Wald interval and p-value on the log scale, corrected over the arms (`p_adjust_method`, Holm by default).
+- **The time ratio** is `exp(coefficient)`, with an interval and p-value on the log scale from a t reference with events − arms degrees of freedom and the standard error inflated by √(events / (events − arms)), corrected over the arms (`p_adjust_method`, Holm by default). The Wald z test rejected a true null 10-15 % of the time at 5-8 animals per arm; this gives about 5 % (R25.18).
 - **An arm with no events** has no finite time ratio and is reported with a note; it is left out of the fit.
 - **The fit** can be checked against Kaplan-Meier: `fitted_curves` holds each arm's model curve (the dashboard draws both).
 - **Animals are treated as independent;** with whole cages randomised the function warns that its p-values overstate the evidence.
@@ -206,17 +208,17 @@ With competing removals, `cuminc` gives the Aalen-Johansen cumulative incidence 
 `therapeutic_window_metric()` reports two quantities per arm, each with a 95 % interval:
 
 - **Efficacy:** the endpoint TGI described under "Endpoint TGI and evaluable days", at the last day on which every arm is evaluable. Its interval comes from draws of the endpoint model, or from a bootstrap of animals under the per-animal estimands.
-- **Tolerability:** the worst weight loss, in percent of each animal's own first weighing, averaged over the arm's animals (`Worst_Loss`), with an interval from a bootstrap of animals. It is taken over each animal's whole record, not only up to the efficacy day. `N_Over_Threshold` counts the animals that reached the threshold on their own.
+- **Tolerability:** the worst weight loss, in percent of each animal's own first weighing, averaged over the arm's animals (`Worst_Loss`), with a t interval (a percentile bootstrap covered 80-88 % for these skewed losses, R25.22). It is taken over each animal's whole record, not only up to the efficacy day. `N_Over_Threshold` counts the animals that reached the threshold on their own.
 
 The tolerability flag compares the weight-loss interval with a declared threshold (`tolerability_threshold`, in percent, default 20):
 
 | Flag | Rule |
 |---|---|
-| Tolerated | the upper bound is below the threshold |
+| Tolerated | the upper bound is below the threshold, and no animal reached it |
 | Not tolerated | the lower bound is at or above it |
-| Unclear | the interval contains it |
+| Unclear | the interval contains it, or some animals reached the threshold although the mean is below it |
 
-The flag is `NA` without an interval. It describes the arm's average animal, so a "Tolerated" arm can still have an animal over the threshold.
+The flag is `NA` without an interval.
 
 Before v0.27.0 the function reported a ratio, TWM = TGI / weight loss, and ranked arms by it. It was replaced (`CODE_REVIEW.md` R20-K) because it needed an arbitrary floor for arms that lose no weight, set below the scales' own noise (R20.70), and because its two parts came from different estimators, so it had no matching interval (R20.2).
 

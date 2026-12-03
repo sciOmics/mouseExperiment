@@ -78,8 +78,13 @@ arms have at least 50 \% of their enrolled animals, and at least 3, on
 study are analysed; the others are listed in \code{excluded} with the
 arms that failed (CODE_REVIEW.md R20.1, R20-K).}
 \item{peak_bliss_synergy}{The row of \code{synergy_summary} with the largest
-Bliss difference among evaluable days; a 0-row data frame when no day is
-evaluable (a single agent never inhibited growth).}
+Bliss difference among the days whose 95 \% interval for it lies above
+zero (CODE_REVIEW.md R25.21); a 0-row data frame when there is no such
+day. Without intervals, the largest Bliss difference among evaluable
+days, as before.}
+\item{per_day_note}{Each day's verdict is its own test, not corrected over
+the days: on exactly additive data some day showed synergy or
+antagonism in 10-14 \% of simulated studies.}
 \item{drug_a_name, drug_b_name, combo_name}{Names of treatment groups for plotting}
 }
 }

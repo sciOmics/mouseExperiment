@@ -213,16 +213,18 @@ enumerate_label_perms <- function(labels) {
 #'   \item{n_distinct_assignments}{Multinomial count of distinct labellings.}
 #'   \item{n_distinct_statistics}{Distinct statistic values, i.e.
 #'     `n_distinct_assignments` divided by the label symmetry.}
-#'   \item{lrt_p_asymptotic}{The chi-square LRT p-value, for comparison. A large
-#'     discrepancy against `p_value` is a signal that the asymptotic approximation
-#'     is not to be trusted on this dataset.}
+#'   \item{lrt_p_asymptotic}{The test statistic's chi-square p-value. It is
+#'     not a valid p-value when animals grow at different rates (a random-
+#'     intercept model; it rejected a true null 41-48 % of the time in the
+#'     review's simulations, CODE_REVIEW.md R25.28), so it is kept for
+#'     diagnostics only and not shown beside `p_value`.}
 #'   \item{by_arm}{With `reference_group` and more than two arms, one row per
 #'     other arm (R24.2): `Treatment`, `Reference`, `N_Arm` and `N_Reference`
 #'     (the units permuted), `Statistic`, `P_Value` (that arm against the
-#'     reference), `P_Adjusted` (Holm, over the arms), `Model_P` (the
-#'     chi-square LRT p-value for the same question), `Min_Attainable_P`,
-#'     `Exact` and `Note` (why a row has no p-value, or that p < 0.05 cannot
-#'     be reached). Otherwise NULL.}
+#'     reference), `P_Adjusted` (Holm, over the arms), `Min_Attainable_P`,
+#'     `Min_Attainable_P_Adjusted` (the smallest p-value after Holm's
+#'     correction, R25.23), `Exact` and `Note` (why a row has no p-value, or
+#'     that p < 0.05 cannot be reached). Otherwise NULL.}
 #'   \item{reference_group, p_adjust_method}{The reference (NULL without one)
 #'     and `"holm"`.}
 #' @seealso [perm_spec()], [tumor_growth_statistics()]
@@ -559,7 +561,7 @@ me_perm_by_arm <- function(df, treatment_column, reference_group, others, unit, 
       return(data.frame(Treatment = a, Reference = reference_group,
                         N_Arm = NA_integer_, N_Reference = NA_integer_,
                         Statistic = NA_real_, P_Value = NA_real_, P_Adjusted = NA_real_,
-                        Model_P = NA_real_, Min_Attainable_P = NA_real_, Exact = NA,
+                        Min_Attainable_P = NA_real_, Exact = NA,
                         Note = paste("Not run:", conditionMessage(r)),
                         stringsAsFactors = FALSE))
     }
@@ -570,13 +572,21 @@ me_perm_by_arm <- function(df, treatment_column, reference_group, others, unit, 
     data.frame(Treatment = a, Reference = reference_group,
                N_Arm = as.integer(sizes[[a]]), N_Reference = as.integer(sizes[[reference_group]]),
                Statistic = r$observed_statistic, P_Value = r$p_value, P_Adjusted = NA_real_,
-               Model_P = r$lrt_p_asymptotic, Min_Attainable_P = r$min_attainable_p,
+               Min_Attainable_P = r$min_attainable_p,
                Exact = isTRUE(r$exhaustive), Note = paste(note, collapse = "; "),
                stringsAsFactors = FALSE)
   })
   out <- do.call(rbind, rows)
   ok <- !is.na(out$P_Value)
   if (any(ok)) out$P_Adjusted[ok] <- stats::p.adjust(out$P_Value[ok], method = "holm")
+  # R25.23: the smallest p-value each arm can reach after Holm's correction,
+  # every arm at its floor. With 4 cages per arm the per-arm tests could never
+  # reject (0 of 300 studies), and only the unadjusted floor was checked.
+  out$Min_Attainable_P_Adjusted <- NA_real_
+  if (any(ok)) {
+    out$Min_Attainable_P_Adjusted[ok] <- stats::p.adjust(out$Min_Attainable_P[ok], method = "holm")
+  }
+  out <- out[c(setdiff(names(out), c("Exact", "Note")), "Exact", "Note")]
   rownames(out) <- NULL
 
   if (length(failed)) {
@@ -589,6 +599,19 @@ me_perm_by_arm <- function(df, treatment_column, reference_group, others, unit, 
       "Against %s, %s cannot reach p < 0.05 at the %s level: two arms of these sizes ",
       "allow too few distinct relabellings. See Min_Attainable_P in $by_arm."),
       reference_group, paste(floor_arms, collapse = ", "), unit), call. = FALSE)
+  }
+  adj_floor <- ok & out$Min_Attainable_P <= 0.05 & out$Min_Attainable_P_Adjusted > 0.05
+  if (any(adj_floor)) {
+    out$Note[adj_floor] <- ifelse(nzchar(out$Note[adj_floor]),
+      paste0(out$Note[adj_floor], "; "), "")
+    out$Note[adj_floor] <- paste0(out$Note[adj_floor],
+      "p < 0.05 cannot be reached after Holm's correction")
+    warning(sprintf(paste0(
+      "Against %s, %s cannot reach p < 0.05 after Holm's correction over the %d arms ",
+      "(smallest adjusted p %s): each arm against the reference needs more %ss. At the ",
+      "cage level, 5 or more cages per arm. See Min_Attainable_P_Adjusted in $by_arm."),
+      reference_group, paste(out$Treatment[adj_floor], collapse = ", "), sum(ok),
+      format(signif(min(out$Min_Attainable_P_Adjusted[adj_floor]), 2)), unit), call. = FALSE)
   }
   out
 }
@@ -608,16 +631,19 @@ me_perm_table <- function(pt) {
     Comparison = "All arms: does any arm grow differently?",
     Unit = pt$unit %||% NA_character_, N_Units = as.integer(pt$n_units %||% NA),
     Statistic = pt$observed_statistic %||% NA_real_, P_Value = pt$p_value,
-    P_Adjusted = NA_real_, Model_P = pt$lrt_p_asymptotic %||% NA_real_,
-    Min_Attainable_P = pt$min_attainable_p %||% NA_real_, Exact = isTRUE(pt$exhaustive),
+    P_Adjusted = NA_real_,
+    Min_Attainable_P = pt$min_attainable_p %||% NA_real_,
+    Min_Attainable_P_Adjusted = NA_real_, Exact = isTRUE(pt$exhaustive),
     Note = "", stringsAsFactors = FALSE)
   ba <- pt$by_arm
   if (is.data.frame(ba) && nrow(ba)) {
     out <- rbind(out, data.frame(
       Comparison = paste(ba$Treatment, "vs", ba$Reference),
       Unit = out$Unit, N_Units = ba$N_Arm + ba$N_Reference, Statistic = ba$Statistic,
-      P_Value = ba$P_Value, P_Adjusted = ba$P_Adjusted, Model_P = ba$Model_P,
-      Min_Attainable_P = ba$Min_Attainable_P, Exact = ba$Exact, Note = ba$Note,
+      P_Value = ba$P_Value, P_Adjusted = ba$P_Adjusted,
+      Min_Attainable_P = ba$Min_Attainable_P,
+      Min_Attainable_P_Adjusted = ba$Min_Attainable_P_Adjusted %||% NA_real_,
+      Exact = ba$Exact, Note = ba$Note,
       stringsAsFactors = FALSE))
   }
   out

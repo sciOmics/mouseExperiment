@@ -716,12 +716,21 @@ synergy_server <- function(id, rv) {
         if (n_eval < n_days)
           cat("Days where Bliss applies:", n_eval, "of", n_days,
               "(it does not where a single agent did not inhibit growth)\n")
+        # R25.21: a peak only on a day whose interval lies above zero.
         if (!is.null(pb) && NROW(pb) > 0L) {
-          cat("Peak Bliss synergy at timepoint:", pb$Time_Point,
-              " (Bliss Difference =", round(pb$Bliss_Difference, 1), "%)\n")
-        } else if (!is.null(pb)) {
+          cat("Largest Bliss synergy at Day", pb$Time_Point,
+              " (Bliss Difference =", round(pb$Bliss_Difference, 1), "%",
+              if (is.finite(pb$Bliss_Difference_Lower %||% NA))
+                sprintf(", 95%% interval %.1f to %.1f", pb$Bliss_Difference_Lower,
+                        pb$Bliss_Difference_Upper),
+              ")\n")
+        } else if (!is.null(pb) && n_eval == 0L) {
           cat("No Bliss peak: no timepoint was evaluable.\n")
+        } else if (!is.null(pb)) {
+          cat("No day's interval for the Bliss difference lies above zero: no day\n",
+              "shows synergy beyond what chance allows.\n", sep = "")
         }
+        if (!is.null(res$per_day_note)) cat("\n", res$per_day_note, "\n", sep = "")
       } else {
         cat("Analysis type: Single day\n")
         if (!is.null(res$evaluation_time_point)) {
@@ -1025,13 +1034,22 @@ synergy_server <- function(id, rv) {
                       "Combination" = grps$combo,
                       "Bliss Value" = paste0(grps$control, " (Bliss)"))
 
-    p <- ggplot2::ggplot(syn_df, ggplot2::aes(x = Time_Point))
-
     # Synergy / antagonism shading between Combo TGI and Bliss expected TGI.
     # R23.17: the fills are mapped, so the legend says which is which; they
-    # were constants, and the legend listed only the lines.
+    # were constants, and the legend listed only the lines. R25.21: shaded
+    # only on days whose verdict says so (the interval for the Bliss
+    # difference above or below zero); it shaded "Antagonism" on Additive days.
+    syn_day <- if (!is.null(syn_df$Bliss_Difference_Lower)) {
+      is.finite(syn_df$Bliss_Difference_Lower) & syn_df$Bliss_Difference_Lower > 0
+    } else syn_df$TGI_Combo >= syn_df$Bliss_Expected_TGI
+    ant_day <- if (!is.null(syn_df$Bliss_Difference_Upper)) {
+      is.finite(syn_df$Bliss_Difference_Upper) & syn_df$Bliss_Difference_Upper < 0
+    } else syn_df$TGI_Combo < syn_df$Bliss_Expected_TGI
+    syn_df$.syn_hi <- ifelse(syn_day, syn_df$TGI_Combo, syn_df$Bliss_Expected_TGI)
+    syn_df$.ant_lo <- ifelse(ant_day, syn_df$TGI_Combo, syn_df$Bliss_Expected_TGI)
     shade_labels <- c(synergy    = "Synergy (combination above Bliss)",
                       antagonism = "Antagonism (combination below Bliss)")
+    p <- ggplot2::ggplot(syn_df, ggplot2::aes(x = Time_Point))
     if (show_shade &&
         all(c("TGI_Combo", "Bliss_Expected_TGI") %in% colnames(syn_df))) {
       p <- p +
@@ -1039,8 +1057,7 @@ synergy_server <- function(id, rv) {
         ggplot2::geom_ribbon(
           ggplot2::aes(
             ymin = Bliss_Expected_TGI,
-            ymax = ifelse(TGI_Combo >= Bliss_Expected_TGI,
-                          TGI_Combo, Bliss_Expected_TGI),
+            ymax = .syn_hi,
             fill = shade_labels[["synergy"]]
           ),
           alpha = 0.18
@@ -1048,8 +1065,7 @@ synergy_server <- function(id, rv) {
         # antagonism region: combo < bliss (red)
         ggplot2::geom_ribbon(
           ggplot2::aes(
-            ymin = ifelse(TGI_Combo < Bliss_Expected_TGI,
-                          TGI_Combo, Bliss_Expected_TGI),
+            ymin = .ant_lo,
             ymax = Bliss_Expected_TGI,
             fill = shade_labels[["antagonism"]]
           ),

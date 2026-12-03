@@ -294,6 +294,7 @@ survival_statistics <- function(df,
     permutation_logrank = permutation_logrank
   )
   
+  separation_info$monotone <- isTRUE(model_results$monotone)   # R25.2
   # Extract model results
   model <- model_results$model
   results <- model_results$results
@@ -345,6 +346,26 @@ survival_statistics <- function(df,
     }
     results$P_Adjust_Method <- p_adjust_method
     results$Comparison_Family <- "vs_reference"
+  }
+  # R25.23: the floor after the correction. With 3 arms of 4 cages the smallest
+  # p is 0.029, which Bonferroni makes 0.057, and no warning said so.
+  if (!is.null(cage_permutation) && nrow(cage_permutation)) {
+    fl <- cage_permutation$Min_Attainable_P
+    cage_permutation$Min_Attainable_P_Adjusted <- NA_real_
+    okf <- is.finite(fl)
+    if (any(okf)) {
+      cage_permutation$Min_Attainable_P_Adjusted[okf] <- stats::p.adjust(fl[okf], method = p_adjust_method)
+    }
+    adj_hit <- okf & fl <= 0.05 & cage_permutation$Min_Attainable_P_Adjusted > 0.05
+    if (any(adj_hit)) {
+      warning(sprintf(paste0(
+        "After the %s correction over %d comparisons, %s cannot reach p < 0.05 at any ",
+        "effect size (smallest adjusted p %s): cage-randomised comparisons need more cages ",
+        "per arm, 5 or more."),
+        p_adjust_method, sum(okf),
+        paste(sprintf("%s vs %s", cage_permutation$Group[adj_hit], reference_group), collapse = ", "),
+        format(signif(min(cage_permutation$Min_Attainable_P_Adjusted[adj_hit]), 2))), call. = FALSE)
+    }
   }
   
   # Create a separate survival fit for median survival calculation
@@ -486,6 +507,17 @@ survival_statistics <- function(df,
   result_list$randomisation_unit <- randomisation_unit
   result_list$cage_permutation   <- cage_permutation
   result_list$cage_cluster_used  <- FALSE
+  # R25.2: why Firth's correction was used.
+  result_list$firth_reason <- if (identical(method_used, "coxphf")) {
+    if (isTRUE(separation_info$monotone)) {
+      paste0("One arm's events all come before (or after) another's, so the Cox ",
+             "estimate runs to infinity (a monotone likelihood); Firth's correction ",
+             "keeps it finite.")
+    } else if (length(separation_info$groups_no_events)) {
+      paste0("No events in ", paste(separation_info$groups_no_events, collapse = ", "),
+             ", so the Cox estimate runs to infinity; Firth's correction keeps it finite.")
+    }
+  }
   # Animals randomised individually but housed by arm: the Cox standard errors
   # treat cage-mates as independent. In simulation (2-4 cages per arm, cage
   # frailty SD 0.8, HR = 1) that gave 16-19 % false positives at alpha 0.05, and
@@ -651,6 +683,24 @@ check_cage_distribution <- function(df, treatment_column, cage_column, verbose =
   }
 }
 
+#' Does a Cox fit show a monotone likelihood?
+#'
+#' CODE_REVIEW.md R25.2: coxph's "Loglik converged before variable" (or "Ran
+#' out of iterations") warning, a coefficient beyond +-10 on the log scale, or
+#' an interval reaching 0 or infinity.
+#' @param fit A coxph fit, or NULL.
+#' @param warnings Its warnings.
+#' @return TRUE or FALSE.
+#' @noRd
+cox_monotone <- function(fit, warnings = character(0)) {
+  if (is.null(fit)) return(FALSE)
+  b <- stats::coef(fit)
+  ci <- suppressWarnings(tryCatch(exp(stats::confint(fit)), error = function(e) NULL))
+  any(grepl("converged before variable|Ran out of iterations", warnings)) ||
+    any(!is.finite(b)) || any(abs(b) > 10) ||
+    (!is.null(ci) && (any(!is.finite(ci)) || any(ci <= 0)))
+}
+
 #' Check for Separation Issues in Survival Data
 #' @noRd
 check_separation <- function(df, treatment_column, censor_column, verbose = TRUE) {
@@ -699,6 +749,7 @@ fit_survival_model <- function(df, surv_obj, cox_formula, treatment_column, trea
   # Try the standard Cox model first, unless an arm has no events: then its
   # estimate for that arm diverges (coxph warns "Ran out of iterations") and
   # Firth or log-rank is used anyway.
+  cox_warnings <- character(0)
   cox_model <- if (isTRUE(separation_info$has_separation)) NULL else tryCatch({
     # Create a factor version of the treatment column with the reference level set explicitly
     df$treatment_factor <- factor(df[[treatment_column]], levels = c(reference_group, setdiff(treatment_groups, reference_group)))
@@ -714,13 +765,31 @@ fit_survival_model <- function(df, surv_obj, cox_formula, treatment_column, trea
     }
     new_formula <- stats::as.formula(paste("surv_obj ~", rhs))
 
-    # Fit model with explicit reference level
-    survival::coxph(new_formula, data = df)
+    # Fit model with explicit reference level. Its warnings are kept: one of
+    # them is the only sign of a monotone likelihood (R25.2).
+    withCallingHandlers(survival::coxph(new_formula, data = df),
+      warning = function(w) {
+        cox_warnings <<- c(cox_warnings, conditionMessage(w))
+        invokeRestart("muffleWarning")
+      })
   }, error = function(e) {
     if (isTRUE(verbose)) message("Standard Cox model failed: ", e$message)
     NULL
   })
-  
+  # R25.2: every event in one arm before every event in another gives a
+  # monotone likelihood: the coefficient runs off to infinity (HR 4.9e-10,
+  # interval [0, Inf], p = 0.998, against a log-rank p of 4e-05), and coxph
+  # says only "Loglik converged before variable 1". Firth's estimate stays
+  # finite, as for an arm with no events.
+  separation_info$monotone <- cox_monotone(cox_model, cox_warnings)
+  if (separation_info$monotone) {
+    separation_info$has_separation <- TRUE
+    if (isTRUE(verbose)) message("The Cox estimates run to infinity (monotone likelihood); ",
+                                 "using Firth's correction.")
+  } else {
+    for (w in cox_warnings) warning(w, call. = FALSE)
+  }
+
   # Check for potential issues
   has_issues <- is.null(cox_model) || separation_info$has_separation
 
@@ -931,7 +1000,8 @@ fit_survival_model <- function(df, surv_obj, cox_formula, treatment_column, trea
         return(list(
           model = model,
           results = results,
-          method_used = "coxphf"
+          method_used = "coxphf",
+          monotone = isTRUE(separation_info$monotone)   # R25.2
         ))
     } else {
         stop("Package 'coxphf' is required but not available")
@@ -1037,7 +1107,8 @@ fit_survival_model <- function(df, surv_obj, cox_formula, treatment_column, trea
     results = results,
     method_used = method_used,
     ph_test = if (exists("ph_test", inherits = FALSE)) ph_test else NULL,
-    c_index = if (exists("c_index", inherits = FALSE)) c_index else NULL
+    c_index = if (exists("c_index", inherits = FALSE)) c_index else NULL,
+    monotone = isTRUE(separation_info$monotone)
   ))
 }
 
