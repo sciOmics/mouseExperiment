@@ -76,7 +76,7 @@ RUN R -q -e " \
     'posterior', 'rlang', 'rstan', 'survival', \
     'shiny', 'shinycssloaders', 'shinyFeedback', 'shinyjs', 'DT', 'tidyr', \
     'scales', 'survminer', 'colourpicker', 'sortable', 'htmlwidgets', \
-    'logger', 'jsonlite', 'wesanderson', 'future', 'promises' \
+    'logger', 'jsonlite', 'wesanderson', 'future', 'promises', 'readxl' \
   ); \
   install.packages(pkgs); \
   missing <- setdiff(pkgs, rownames(installed.packages())); \

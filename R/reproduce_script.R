@@ -70,12 +70,17 @@ record_code <- function(code) list(code = code)
 #' The uploaded file, kept for the R script (R20-AC)
 #' @param path Where it is now.
 #' @param name Its name as uploaded.
-#' @return list(name, ext, bytes).
+#' @param sheet For a workbook, the sheet read (F25.1); NULL for a CSV file.
+#' @param wide For a sheet with a column per day that was reshaped (F25.2),
+#'   `list(day_columns, value_name)`; NULL otherwise.
+#' @return list(name, ext, bytes, sheet, wide).
 #' @keywords internal
-source_file_record <- function(path, name = basename(path)) {
+source_file_record <- function(path, name = basename(path), sheet = NULL, wide = NULL) {
   ext <- tolower(tools::file_ext(name))
+  if (!is.null(sheet) && !ext %in% c("xlsx", "xls", "xlsm")) ext <- "xlsx"
   list(name = name, ext = if (nzchar(ext)) ext else "csv",
-       bytes = readBin(path, "raw", n = file.size(path)))
+       bytes = readBin(path, "raw", n = file.size(path)),
+       sheet = sheet, wide = wide[c("day_columns", "value_name")])
 }
 
 #' The script's "From your original file" section
@@ -95,7 +100,15 @@ script_prep_lines <- function(prep, var) {
   c("# ---- From your original file ----------------------------------------------",
     "# The dashboard's preparation, replayed with the package from the file you",
     sprintf("# uploaded (%s), which is %s here.", prep$source$name, path),
-    sprintf('prepared <- read_study_csv("%s")', path),
+    if (!is.null(prep$source$sheet)) {
+      sprintf('prepared <- read_study_excel("%s", sheet = %s)', path,
+              script_value(prep$source$sheet))
+    } else sprintf('prepared <- read_study_csv("%s")', path),
+    if (!is.null(prep$source$wide$day_columns)) {
+      sprintf("prepared <- wide_to_long(prepared, day_columns = %s, value_name = %s)",
+              script_value(prep$source$wide$day_columns),
+              script_value(prep$source$wide$value_name))
+    },
     steps,
     "# It must be the data the dashboard analysed; the analysis then starts from it.",
     sprintf("if (!isTRUE(all.equal(prepared, %s, check.attributes = FALSE)))", var),

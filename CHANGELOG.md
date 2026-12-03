@@ -5,6 +5,33 @@ All notable changes to the mouseExperiment package will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.67.0] - 2026-12-03
+
+Excel workbooks and sheets with a column per day (`CODE_REVIEW.md` Round 25, R25-B: F25.1, F25.2).
+
+### Added
+- **Excel workbooks on Data Upload** (`.xlsx`, `.xls`), and **`read_study_excel()`** and
+  **`excel_sheet_names()`** in the package. One sheet is read, chosen on Data Upload when the
+  workbook has several. Cells are read as Excel stores them: numbers as numbers, date cells as
+  YYYY-MM-DD, so there is no decimal mark or date format to guess. Rows above the header (a
+  title) are skipped, and empty rows dropped. A workbook saved with a `.csv` name is read as a
+  workbook. Needs the readxl package (in Suggests; installed in the hosted app).
+- **Sheets with one row per animal and a column per day**, and **`wide_to_long()`**. Data
+  Upload turns such a sheet into one row per measurement, says so, and can keep the sheet as it
+  is. A day column's name gives its day ("Day 0", "D7", "21", "D-1") or date ("2025-03-24",
+  "24-Mar", an Excel date cell); what else it says is the measure ("Day 0 L" and "Day 0 W" are a
+  length and a width). Columns that say nothing else hold tumor volume, or what "The day columns
+  hold" is set to (body weight, length, width). Empty cells give no row.
+- **The R script** reads the workbook's sheet with `read_study_excel()` and reshapes with
+  `wide_to_long()`, as the dashboard did.
+
+### Changed
+- **The data check names each row's line in the file**: blank lines in a CSV file, rows above
+  a workbook's header and dropped empty rows no longer shift the numbers, and a reshaped row
+  names its animal's row. `read_study_csv()` keeps the lines (attribute `file_lines`) and the
+  column names as written (`header`) when they differ from the defaults.
+- **`.tsv` and `.txt` files** are accepted on Data Upload, read as `read_study_csv()` reads them.
+
 ## [0.66.0] - 2026-12-03
 
 Data in: reading files, columns, dates and animals (`CODE_REVIEW.md` Round 25, R25-A: R25.1,

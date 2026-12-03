@@ -15,7 +15,7 @@ An R package for statistical analysis of mouse tumor growth experiments. Covers 
 - **Bayesian diagnostics** — Rhat, ESS, NUTS divergences / max_treedepth / E-BFMI, Bayes R², PPC coverage, PSIS-LOO with Pareto-k, posterior P(effect ≠ 0)
 - **Comprehensive plots** — KM curves, growth trajectories, synergy bar charts, dose-response curves, forest plots, MCMC diagnostics
 - **Config helpers** — `tg_priors()` and `tg_mcmc()` bundle prior + MCMC arguments so Bayesian entry-point signatures stay readable
-- **Dashboard** — `run_dashboard()` opens an interactive Shiny app: upload a CSV, map its columns and run each analysis from the browser, with downloadable tables and plots, an HTML report for each analysis and for the whole study, and an R script that reproduces each run. The hosted version is at [mouseexperiment.com](https://mouseexperiment.com)
+- **Dashboard** — `run_dashboard()` opens an interactive Shiny app: upload a CSV file or an Excel workbook, map its columns and run each analysis from the browser, with downloadable tables and plots, an HTML report for each analysis and for the whole study, and an R script that reproduces each run. The hosted version is at [mouseexperiment.com](https://mouseexperiment.com)
 - **Code-coverage** — `covr::package_coverage()` baseline; one-line `Rscript coverage.R` for HTML / stdout reports
 
 ## Current status
@@ -281,7 +281,9 @@ The dashboard prepares an upload with these, in this order; its R script can rep
 
 | Function | Description |
 |----------|-------------|
-| `read_study_csv()` | Read a CSV with any of comma, semicolon or tab, a decimal comma, and UTF-8, Latin-1 or UTF-16 |
+| `read_study_csv()` | Read a CSV with any of comma, semicolon or tab, a decimal comma, and UTF-8, Windows-1252 or UTF-16 |
+| `read_study_excel()` | Read one sheet of an Excel workbook (needs readxl); `excel_sheet_names()` lists the sheets |
+| `wide_to_long()` | One row per measurement from a sheet with one row per animal and a column per day |
 | `apply_exclusions()` | Remove excluded animals (by arm, ID and cage), arms and cages (a whole cage, or one arm's) |
 | `label_cages()` | Cage labels made unique when cages are numbered within each arm: "C1" becomes "Vehicle C1" |
 | `study_days()` | Study Day from a date column; the whole column decides day/month order |

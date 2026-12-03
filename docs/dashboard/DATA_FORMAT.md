@@ -13,26 +13,36 @@ If you're adding a new analysis module: read sections 4-5.
 
 | Extension | Notes |
 |---|---|
-| `.csv` | UTF-8 encoded. Comma separator. First row is the header. Quoted strings handled per `utils::read.csv` defaults |
+| `.csv`, `.tsv`, `.txt` | Comma-, semicolon- or tab-separated, read by `read_study_csv()`. First row is the header |
+| `.xlsx`, `.xls` | One sheet, read by `read_study_excel()` (the readxl package). A workbook with several sheets offers a choice of sheet |
 | `.rda`, `.RData` | Not supported (removed in v26.09.001). Export the data frame with `write.csv()` first |
-| `.xlsx`, `.xls` | Not supported. Convert to CSV first |
-| `.tsv` | Not supported. Convert to CSV first |
 
-Files up to 30 MB are accepted (`run_dashboard()` sets `shiny.maxRequestSize`). Comma-, semicolon- and tab-separated files are read, with a decimal comma when the delimiter is a semicolon or tab, in UTF-8, UTF-16 or Latin-1. A row whose number of fields differs from the header is reported with its line number; quote any value that contains the delimiter.
+Files up to 30 MB are accepted (`run_dashboard()` sets `shiny.maxRequestSize`).
+
+**CSV files.** Each column's decimal mark is decided from its own values (§5), in UTF-8, Windows-1252 or UTF-16. A row whose number of fields differs from the header is reported with its line number; quote any value that contains the delimiter.
+
+**Workbooks.** Cells are read as Excel stores them: numbers as numbers, date cells as dates (YYYY-MM-DD), so there is no decimal mark or date format to guess. Rows above the header (a title, a blank line) are skipped: the header is the first row at least half as full as the fullest. An Excel workbook saved with a `.csv` name is read as a workbook.
 
 ### Wide format
 
-The dashboard does **not** accept wide format (one column per timepoint). If your spreadsheet has columns `Day_0`, `Day_7`, `Day_14`, …, pivot to long format before uploading:
+A sheet with one row per animal and a column per day is turned into one row per measurement (`wide_to_long()`), and Data Upload says so. Untick "One row per animal with a column per day" to use the sheet as it is.
+
+- **The day columns** are three or more columns whose names give a day or a date, and whose values are numbers:
+  - **Day numbers**, with or without "Day" or "D": `Day 0`, `D7`, `day_14`, `21`. `D-1` is day -1.
+  - **Dates**: `2025-03-24`, `24/03/2025`, `24-Mar`, or a date cell in Excel.
+- **The measure.** Whatever else a name says is what the column holds: `Day 0 L` and `Day 0 W` are a length and a width (then calculate the volume as usual), and `Vol D7` is a volume. Units in the name are ignored. Columns that say nothing else hold what "The day columns hold" is set to: tumor volume by default, or body weight, length or width.
+- **The other columns** (ID, treatment, cage, dose, ...) are repeated on each of the animal's rows.
+- **Empty cells**, after an animal leaves the study, give no row. Text in a day cell ("dead") is left out, with a note.
+
+In R:
 
 ```r
-library(tidyr)
-long_df <- wide_df %>%
-  pivot_longer(starts_with("Day_"),
-               names_to = "Day",
-               names_prefix = "Day_",
-               values_to = "Volume") %>%
-  mutate(Day = as.numeric(Day))
+wide <- read_study_csv("calipers.csv")     # or read_study_excel("calipers.xlsx")
+long <- wide_to_long(wide)                  # finds the day columns
+long <- wide_to_long(wide, value_name = "Weight")   # columns of body weights
 ```
+
+The R script of an analysis replays the same steps from the uploaded file.
 
 ---
 
@@ -192,12 +202,12 @@ The result can always be changed in the Data Upload tab's column-mapping boxes; 
 
 ### Reading the file
 
-`read_study_csv()` in `R/prepare_study.R` reads the file. What it decides is listed under the upload message.
+`read_study_csv()` in `R/prepare_study.R` reads a CSV file, and `read_study_excel()` a workbook (§1). What they decide is listed under the upload message.
 
 | Case | Behavior |
 |---|---|
 | File extension | Must be `.csv`. Other extensions are rejected with a message asking for a CSV file |
-| An Excel workbook named `.csv` | Rejected: "This file is an Excel workbook, not a CSV file" |
+| An Excel workbook named `.csv` | Read as a workbook (`read_study_csv()` itself stops and points to `read_study_excel()`) |
 | Separator | Comma, semicolon or tab, from the file |
 | Encoding | UTF-8 when the whole file is valid UTF-8, otherwise Windows-1252 (Excel's) |
 | Missing values | Empty cells, `NA`, `N/A`, `n/a`, `#N/A`, `na`, `NaN`, `-`, `NULL` |

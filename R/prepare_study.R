@@ -31,7 +31,12 @@
 #'   column of only "F" as `FALSE`. A column of whole numbers with leading
 #'   zeros ("007") is text. The attribute `notes` describes what was decided
 #'   or dropped, and columns that look numeric but contain text; it is
-#'   absent when there is nothing to say.
+#'   absent when there is nothing to say. When names were changed, the
+#'   attribute `header` gives them as written; when rows are not simply the
+#'   lines after the header (blank lines, dropped rows), `file_lines` gives
+#'   each row's line in the file.
+#' @seealso [read_study_excel()] for a workbook; [wide_to_long()] for a sheet
+#'   with a column per day.
 #' @export
 #' @examples
 #' f <- system.file("sample_data", "combo_treatment_synthetic_data.csv",
@@ -43,8 +48,9 @@ read_study_csv <- function(path) {
   # UTF-8 is Windows-1252, a superset of Latin-1 that Excel writes.
   raw <- readBin(path, "raw", n = file.size(path))
   if (length(raw) >= 4L && all(raw[1:4] == as.raw(c(0x50, 0x4B, 0x03, 0x04)))) {
-    stop("This file is an Excel workbook, not a CSV file. In Excel, use File > ",
-         "Save As and choose \"CSV UTF-8\".", call. = FALSE)
+    stop("This file is an Excel workbook, not a CSV file. Read it with ",
+         "read_study_excel(), or in Excel use File > Save As and choose \"CSV UTF-8\".",
+         call. = FALSE)
   }
   enc <- if (length(raw) >= 2L && raw[1] == as.raw(0xFF) && raw[2] == as.raw(0xFE)) {
     "UTF-16LE"
@@ -88,6 +94,12 @@ read_study_csv <- function(path) {
                           check.names = FALSE, strip.white = TRUE, fileEncoding = enc,
                           na.strings = .me_na_strings, colClasses = "character")
   notes <- character(0)
+  # Each row's line in the file (F25.1): blank lines are not rows. With a
+  # value over several lines (a quoted line break) the lines are not known.
+  con <- file(path, encoding = enc)
+  all_lines <- tryCatch(readLines(con, warn = FALSE), finally = close(con))
+  lines <- which(nzchar(trimws(all_lines)))[-1L]
+  if (length(lines) != nrow(df)) lines <- NULL
   # Spreadsheets leave empty rows and unnamed empty columns after the data
   # (R25.1: an empty row gave every arm p = 1).
   empty_col <- !nzchar(trimws(names(df))) & vapply(df, function(x) all(is.na(x)), logical(1))
@@ -95,9 +107,11 @@ read_study_csv <- function(path) {
   empty_row <- if (ncol(df)) rowSums(!is.na(df)) == 0L else logical(0)
   if (any(empty_row)) {
     df <- df[!empty_row, , drop = FALSE]
+    if (!is.null(lines)) lines <- lines[!empty_row]
     notes <- c(notes, sprintf("%d empty row(s) were dropped.", sum(empty_row)))
   }
   rownames(df) <- NULL
+  header <- names(df)
   names(df) <- make.names(names(df), unique = TRUE)
   # R24.11: a sex column of only "F" (all females, the usual xenograft study)
   # was read as FALSE, a logical, like any column of only "F" or "T". Sex is
@@ -106,8 +120,14 @@ read_study_csv <- function(path) {
   df <- me_convert_columns(df, sep, keep_text = sex %||% character(0))
   notes <- c(notes, attr(df, "notes"))
   # Only when there is something to say, so an ordinary file reads as
-  # read.csv() would read it.
+  # read.csv() would read it: the notes; the names as written, when they were
+  # changed (wide_to_long() reads days from them, F25.2); and the lines, when
+  # they are not simply the row numbers after the header.
   attr(df, "notes") <- if (length(notes)) notes
+  if (!identical(header, names(df))) attr(df, "header") <- header
+  if (!is.null(lines) && !identical(as.integer(lines), seq_len(nrow(df)) + 1L)) {
+    attr(df, "file_lines") <- as.integer(lines)
+  }
   df
 }
 

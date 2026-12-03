@@ -7839,7 +7839,8 @@ The overnight review's usage limit stopped three calibration checks. A second Fa
 | R25.42–R25.44 | Blocker for CRAN | Open |
 | R25.45 | Minor | Open |
 | R25.46 | Before the beta | Open |
-| F25.1, F25.2, F25.4, F25.7 | Proposals | Accepted, before the beta (2026-12-03) |
+| F25.1, F25.2 | Proposals | ✅ Done v0.67.0 (R25-B) |
+| F25.4, F25.7 | Proposals | Accepted, before the beta (2026-12-03) |
 | F25.6, F25.8–F25.11 | Proposals | Accepted, after CRAN (2026-12-03) |
 | F25.5 | Proposal | To confirm against R23.1 |
 
@@ -7971,3 +7972,81 @@ Those two files, `test-r25-data-in.R` and the reading, detection and demo tests 
 - an upload's Reference Date box shows its earliest date;
 - choosing another date column moves the default, and a typed date is kept;
 - the Weight and Combo demos keep their own dates.
+
+## R25-B Implementation log — v0.67.0: Excel workbooks and sheets with a column per day (F25.1, F25.2, 2026-12-03)
+
+**F25.1, Excel workbooks.** `read_study_excel(path, sheet = 1)` and `excel_sheet_names(path)` (`R/read_study_excel.R`), with readxl in Suggests. readxl adds no package beyond what the Imports already install: cellranger and tibble come with them. It is installed in the image.
+- **Cell by cell.** Every cell is read as Excel stores it (`col_types = "list"`), from the sheet's first row (`cellranger::cell_limits()`, so row numbers are the sheet's; readxl otherwise skips leading empty rows without saying how many).
+- **The columns.**
+  - A column of number cells is numeric, and integer when every value is whole, as `read.csv()` reads it.
+  - A column of date cells becomes YYYY-MM-DD text, with the time when one is not midnight, which `study_days()` reads.
+  - Logical cells stay logical.
+  - Anything mixed becomes text and goes through `me_convert_columns()` (R25.9). So numbers typed as text are numbers, and a column with a "<50" in it is listed.
+  - Date columns and the sex column stay text.
+- **The header** is the first row, among the first 30, at least half as full as the fullest (and with two cells or more). Rows above it (a title, a blank line) are skipped and counted. A date cell as a header becomes YYYY-MM-DD.
+- **Dropped:** empty rows (interior ones counted), and unnamed columns with nothing in them.
+- **Names** are made syntactic, as `read_study_csv()` makes them. The names as written are kept in the attribute `header`, and the sheet's row numbers in `file_lines`.
+- **Notes.** A workbook with several sheets names the one read.
+- **Upload.** `validate_uploaded_file()` reads `.xlsx`, `.xls` and `.xlsm`, and any file that starts like a workbook (a ZIP or OLE2 header), whatever its name. `.tsv` and `.txt` go to `read_study_csv()`.
+
+**F25.2, a column per day.** `wide_to_long(df, day_columns = NULL, value_name = "Volume")` (`R/wide_to_long.R`).
+- **Day columns.** A name gives a day:
+  - a number, alone or after "Day" or "D", with a "-" just before the number read as a minus sign (`D-1`);
+  - or a date: ISO, d/m/y or m/d/y, `24-Mar`, `Mar 24`, or a bare integer between 20,000 and 80,000, which is Excel's serial number for a date cell saved to CSV.
+
+  The rest of the name is the measure (`L`/`Length`, `W`/`Width`, `H`, `Vol`/`TV`, `BW`/`Weight`); units are ignored. A name with nothing else holds `value_name`.
+- **The names as written.** read.csv's mangling (`X0`, `Day.0`, `X24.Mar`) would lose the separators. The `header` attribute of either reader gives the names as written, and `wide_header()` uses it when it still matches the data's names.
+- **Detection** (`wide_day_columns()`): three or more columns of one kind (days or dates), with at least two distinct days, whose values are numbers (at least half of the filled cells). No demo, `data_template()` or `master_synthetic_data` column qualifies.
+- **The result.** The other columns are repeated on each animal's rows, then `Day` (numeric) or `Date` (text, for `study_days()`), then one column per measure. Empty cells give no row.
+- **Stops on:**
+  - two columns for the same day and measure;
+  - a name the result would also have (a `Volume` column beside day columns of volumes);
+  - mixing day numbers and dates.
+- **Text in a day cell** ("dead") is left out, with a warning and a note.
+- **`file_lines`** gives each row its animal's line in the file.
+
+**Data Upload.**
+- **The file** is kept for the session, so the options below reload it without a new upload (`load_upload()`).
+- **The options** (`upload_options_ui`):
+  - a sheet selector when the workbook has more than one sheet;
+  - for a sheet with a column per day, "One row per animal with a column per day: make each day a row" (ticked), and "The day columns hold" (tumor volume, body weight, length, width).
+
+  Changing the sheet starts that sheet reshaped with tumor volume. A demo clears the options.
+- **The message** gives the rows before and after the reshape and the sheet read. The notes list what reading and reshaping decided.
+- **The data check** numbers rows by `file_lines` when reading recorded them. R25-A's dropped empty rows had shifted the numbers after them, as blank lines always did (§1.10).
+
+**`read_study_csv()`** keeps the attributes `header` (when `make.names()` changed a name) and `file_lines` (when rows are not simply the lines after the header: blank lines, dropped rows, and not when a quoted value runs over lines). Neither is set for an ordinary file, which still reads exactly as `read.csv()` reads it (R20.D23's test).
+
+**The R script.**
+- **`source_file_record()`** records the sheet and the reshape (day columns and `value_name`).
+- **`script_prep_lines()`** writes `read_study_excel("data/original_upload.xlsx", sheet = "...")` and `wide_to_long(prepared, day_columns = c(...), value_name = "...")` before the recorded steps.
+- **The package lock** lists readxl when it was loaded.
+
+**Documentation.**
+- **`DATA_FORMAT.md`:** §1 rewritten (formats, workbooks, wide format: it said wide files and Excel were not accepted); the §5 reading table.
+- **Help:** Data Format, the layout advice, keeping records, troubleshooting.
+- **README:** the function table.
+- **The Data tab's** upload label and hint.
+
+**Tests** (`test-r25-excel-wide.R`, with the workbook `tests/testthat/fixtures/study_workbook.xlsx`, made by `data-raw/excel_fixtures.R` with openxlsx):
+- **The workbook:**
+  - a title above the header;
+  - date cells as headers and as values;
+  - `007` IDs and an all-"F" sex column;
+  - a "<50" among the volumes and an empty row;
+  - sheet errors, and a workbook named `.csv`.
+- **Names:** the parsing of eighteen names (days, dates, measures, units, Excel serials, non-day names).
+- **Wide CSV files:** by day number, by bare number, by year-less date with decimal commas, and length and width pairs to a volume.
+- **Left alone, and stops:** the demos, the template and the master data are not wide; the three stops and the text-cell warning.
+- **The upload:**
+  - reshaped and kept;
+  - another sheet, with body weights;
+  - line numbers in the workbook, in a CSV file with blank lines, and none for an ordinary file.
+- **Data Upload in `testServer()`:** the options, keeping the sheet, another sheet, body weights, the reference date from the reshaped dates, the demo clearing the options.
+- **Tumor Growth's R script** on the reshaped workbook: it reads the sheet, reshapes, matches the analysed data and runs.
+- **In the browser** (`test-shiny_app.R`):
+  - the workbook uploads and reshapes to 29 rows, and unticking gives 8;
+  - the Weights sheet starts reshaped, with the box ticked again by the redrawn options, and "Body weight" names the column;
+  - the Long sheet shows no layout option.
+
+**Suite** (`NOT_CRAN=true devtools::test()`, ggplot2 3.5.2, readxl 1.6.0 on the library path): no failures. `test-r25-excel-wide.R` and `test-reproduce-upload.R` also pass under ggplot2 4.0.4. Without readxl, the workbook tests skip.

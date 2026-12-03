@@ -35,14 +35,17 @@ dataUploadUI <- function(id) {
               )
             ),
             column(8,
-              tags$label("Choose file (csv)"),
+              tags$label("Choose file (CSV or Excel)"),
               tags$p(tags$small(
-                icon("info-circle"), " Data must be in ",
-                tags$strong("long format"), " \u2014 one row per observation/measurement."
+                icon("info-circle"), " One row per measurement, or one row per animal ",
+                "with a column per day (\"Day 0\", \"Day 3\", ...), which is turned into ",
+                "one row per measurement."
               )),
               fileInput(ns("data_file"), NULL,
-                       accept = ".csv"),
+                       accept = c(".csv", ".tsv", ".txt", ".xlsx", ".xls")),
               uiOutput(ns("file_validation_msg")),
+              # F25.1, F25.2: the sheet, and the layout.
+              uiOutput(ns("upload_options_ui")),
               # R24.7 (issue #51): a template to start from, and how to keep
               # records the dashboard can read.
               tags$p(style = "font-size:12px; margin:0;",
