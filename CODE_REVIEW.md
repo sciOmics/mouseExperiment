@@ -7832,8 +7832,10 @@ The overnight review's usage limit stopped three calibration checks. A second Fa
 
 | Item | Severity | Status |
 |---|---|---|
-| R25.1–R25.8 | Blocker for beta | Open |
-| R25.9–R25.41 | Important | Open; questions 1, 2, 4 and 5 answered (2026-12-03) |
+| R25.1, R25.3, R25.4, R25.5 | Blocker for beta | ✅ Fixed v0.66.0 (R25-A) |
+| R25.2, R25.6–R25.8 | Blocker for beta | Open |
+| R25.9–R25.16 | Important | ✅ Fixed v0.66.0 (R25-A) |
+| R25.17–R25.41 | Important | Open; questions 1, 2, 4 and 5 answered (2026-12-03) |
 | R25.42–R25.44 | Blocker for CRAN | Open |
 | R25.45 | Minor | Open |
 | R25.46 | Before the beta | Open |
@@ -7870,3 +7872,102 @@ The overnight review's usage limit stopped three calibration checks. A second Fa
 - **R25-G, cage-level rates:** R25.17, with its own simulations.
 - **R25-H, CRAN:** R25.42–R25.44 (1.0.0, American spelling), once the beta has run for a while.
 - **After CRAN:** F25.9, F25.6, F25.8, F25.11, F25.10.
+
+## R25-A Implementation log — v0.66.0: data in (R25.1, R25.3–R25.5, R25.9–R25.16, 2026-12-03)
+
+**Reading a file (R25.9, R25.10; the encoding and workbook items of §1.10).** `read_study_csv()` reads every cell as text, then converts each column itself (`R/utils_numeric.R`):
+- **The decimal mark is decided per column**, from values that can be read only one way ("101,5" or "1.234,5" for a comma; "0.25" or "1,234.5" for a point). A column whose values are all ambiguous ("1,234": a thousand, or 1.234) follows the rest of the file, and, in a file with no evidence either way, a comma in a semicolon file and a point otherwise. What was decided for an ambiguous column is listed ("Column 'Volume': '1,234' was read as 1234, taking ',' as a thousands separator."). The old rule set a decimal comma for the whole file when any value in the first 50 lines looked like "digit,digit"; a decimal comma after line 50 was missed.
+- **Missing values** are empty cells and `NA`, `N/A`, `n/a`, `#N/A`, `na`, `NaN`, `-`, `NULL`, `null`.
+- **A column that is mostly numbers with some text** (at least 3 values, at least half numbers) stays text and is listed with examples.
+- **Kept as text:** whole numbers with leading zeros (`007`, labels), and the sex column (R24.11).
+- **Dropped:** rows with nothing in them (counted), and unnamed columns with nothing in them (Excel's trailing separators).
+- **Encoding:** the whole file is checked for UTF-8 (only the first 256 kB was); otherwise it is read as `CP1252`, so Excel's en dash stays an en dash.
+- **An `.xlsx` named `.csv`** (it starts `PK`) stops with "This file is an Excel workbook, not a CSV file. In Excel, use File > Save As and choose "CSV UTF-8"."
+- **Data Upload** shows the list under the upload message (`validate_uploaded_file()$notes`).
+
+**The analyses' numbers (R25.9).** `me_numeric_columns()` at the start of `tumor_growth_statistics()`, `bayesian_tumor_growth()`, `growth_delay()`, `survival_events()`, `survival_statistics()`, `aft_survival()`, `dose_response_statistics()`, `analyze_body_weight()`, `weight_loss_threshold()`, `therapeutic_window_metric()`, `analyze_drug_synergy()`, `analyze_drug_synergy_over_time()`, `trajectory_permutation_test()` and `tumor_doubling_time()`. A value that is not a number warns ("growth_delay(): 1 of 160 values in 'Volume' are not numbers (for example '<50'); they are treated as missing."); when most are not, it stops and points to `read_study_csv()` (usually a decimal comma).
+
+**R25.1, a row with no day.** `me_drop_dayless()` leaves out rows without a finite day before the model, with a count when they carried a measurement (empty rows go quietly), in `tumor_growth_statistics()` and `bayesian_tumor_growth()`. The mean day used for the comparisons (`centre_day`, `mean_day`, the cage ICC's `at =`, the treatment-effects note) is now that of the rows the model used (`me_model_mean_day()`: the model frame, then a brms fit's `$data`). On `master_synthetic_data` with one day set to NA: every adjusted p-value was 1 on 0.65.0; now they are within 0.2 of the clean data's, with the warning.
+
+**R25.3, the reference arm.** `control_labels()` (`R/helpers_ui.R`) gives the control's labels: its exact name; else the "Treatment Dose" labels of the control's own rows, built with `arm_labels()` as the analysis builds them; else, without the data, a label that is the control's name followed by a dose. `study_reference()` and `reference_note()` use it. With "Vehicle" and "Vehicle + RT" and a dose column, the reference is "Vehicle 0" (it was "Vehicle + RT 0").
+
+**R25.4, the reference date.**
+- **The box starts at the earliest date** in the mapped date column (`earliest_study_date()`), or a demo's own date where it has one; it was the fixed "2025-03-24". It is empty for dates without a year, or with a day/month order not yet decided.
+- **Choosing another date column** moves it, unless the user typed a date.
+- **A help tip** says it is the study's Day 0, to change to the day of implantation or randomization.
+- **`study_days_info()` adds a note** when the first measurement is more than 100 days after the reference date ("The first measurement is 343 days after the reference date 2025-03-24. Check that the reference date is the study's Day 0."). Data Upload shows it under the box; `study_days()` warns with it.
+- **Not done here:** centring Day inside the models, so an offset cannot make a fit singular. That is R25.6 (R25-C).
+
+**R25.5, column auto-detection.**
+- **Names are read as words** (`name_words()`): lower case, split at punctuation and at camelCase. A trailing unit is ignored for an exact match (`mm`, `cm`, `mm3`, `cm3`, `mm^3`, `g`, `kg`, `mg`, `ml`).
+- **Exact names first**, for every role. Then a role still open takes a column containing one of its names as whole words, in sequence. "id" in "Width" was a substring match.
+- **A column takes one role.**
+- **Added names:** mouse, animal, subject id; days, study day; tumour volume; arm, treatment group, treatment arm.
+- **Roles found from a word** are returned in the attribute `fuzzy`. Data Upload lists them ("Please check these suggestions, made from a word in the column name: …"), and their boxes show "Suggested from the column name: please check" in place of the tick until another column is chosen.
+- **Unchanged:** `data_template()`'s names and the demos' columns are detected as before, none as fuzzy.
+- `DATA_FORMAT.md` §4 rewritten.
+
+**R25.11, survival with a row for every animal on every day.** `survival_observed_rows()` keeps an animal's observed rows before its time is taken:
+- **With a volume column**, a row is observed when it has a volume or a flagged event; without one, when it has an event value.
+- **A row with a removal reason** is also observed.
+- **An animal with no observed row** keeps all its rows.
+
+The Survival tab passes the volume column always. A first version dropped every row when a volume column came without an event column (`NULL %in% 1` is `logical(0)`); the test of the full-grid case found it.
+
+**R25.12, an animal in two cages.** `me_resolve_cages()` (`R/utils_cage.R`), in the twelve analyses that take longitudinal data with a cage:
+- **Two cages one after the other.** The same arm and ID in two cages, every day in the first cage before every day in the next, is one animal moved. It keeps its first cage, with a warning.
+- **Two cages on the same days, or on alternating days**, is two animals sharing an ear tag (the Combo demo has these), and is left alone.
+- **A blank cage cell** takes the cage of the animal's other rows when they have one, with a warning.
+- **In `check_study_data()`:**
+  - Problem "Animal changes cage" on the rows after the move.
+  - Check "No cage", saying which cage the analyses use.
+  - Problem "Animal changes arm": an ID, in one cage when cages are given, in one arm and then another while the later arm was already on study. A later cohort with reused IDs is not flagged.
+- `DATA_FORMAT.md` §5 rewritten: it described upload checks that do not exist (an arm change rejected, the most frequent cage, duplicates averaged).
+
+**R25.13, a treatment column named `Group`.** `plot_tumor_growth()` builds its own columns as `.me_group`, `.me_mouse` and `.me_extrapolated`. It wrote `Group` and `Mouse_ID`, overwriting a user's `Group` treatment column (every point NA) or `Mouse_ID` ID column. The other plot helpers read package result tables, not the user's data.
+
+**R25.14, dates without `anytime`.** `calculate_dates()` without `date_format` reads as `study_days()` does (`detect_date_format()`, month-first where the column cannot say, the year appended to a year-less reference). With `date_format` it uses `strptime()` and calendar days. Both take `df[[col]]`, so a tibble works.
+- **Excel serial numbers** stop with a message (they were all Day 0).
+- **Date-times** give calendar days (17:00 on day 3 and 23:00 on day 4 gave 4 and 5).
+- `anytime` is removed from Imports and from the Docker image.
+
+**R25.15, AFT with events in the reference arm only.** The model is fitted to the reference arm alone (`Surv ~ 1`), with a warning. Every other arm is in the table with "no events", the fitted curve and the KM plot still work. Before, the fit stopped with "contrasts can be applied only to factors with 2 or more levels"; `data_template()`'s own example did.
+
+**R25.16, the data check.** Added to `check_study_data()`:
+- **Problems:**
+  - "Arm names differing only in case or spaces";
+  - "Not a number": its `num()` dropped text in silence; the event column is checked separately.
+- **To check:**
+  - "Event value not 0 or 1";
+  - one volume below a quarter of the one before with the next back above half: a slipped decimal point. It is added to "Large jump"; the 10th-percentile floor hid it.
+- **Notes:**
+  - "Day before 0";
+  - "Units": the 90th percentile of volumes below 20 (`detect_volume_units()`), or a median body weight below 1;
+  - "Cage holding several arms", other than the reused-label pattern, which keeps its own note.
+- **Empty rows** are no longer "Missing ID, arm or day".
+- **`master_synthetic_data`** still gives no finding.
+
+**Tests** (`test-r25-data-in.R`, 104 expectations):
+- **R25.1:** dropping and counting; the p-values with one NA day; the mean day from the model frame.
+- **R25.3:** "Vehicle" / "Vehicle + RT" with and without the data.
+- **R25.4:** the earliest date for ISO, day-first, the Combo demo, year-less, undecided and missing columns; the box's value; the 343-day note.
+- **R25.5:** Width not the ID; Mouse/Animal/Arm/Study Day/camelCase/units; one role per column; the fuzzy list and its notice.
+- **R25.9, R25.10:**
+  - reading: thousands in a tab file, decimal commas with a thousands point, a decimal comma after line 50, text in a numeric column, `001`, empty rows, a workbook, Windows-1252;
+  - the template and the demos unchanged;
+  - `me_as_number()` and `growth_delay()`'s warning.
+- **R25.11:** the full-grid case.
+- **R25.12:** a moved animal and a blank cell; tags reused across cages (same days, alternating days, the Combo demo) untouched; the data check's three findings.
+- **R25.13:** `Group` with a dose: no NA colour.
+- **R25.14:** tibbles, date-times, serial numbers, the Combo demo's range, an explicit format; no `anytime` in DESCRIPTION.
+- **R25.15:** the template's events.
+- **R25.16:** each new finding, and the empty row.
+
+**Suite** (`NOT_CRAN=true devtools::test()`, ggplot2 3.5.2). Two failures, both from this change, both fixed:
+- **`test-code_review_round20_minors.R` (R20.61)** read the growth plot's mean-line layer by its `Group` column, now `.me_group` (R25.13). The test now reads `.me_group`.
+- **`test-round21-minors.R` (R20.D23)** compares a demo read by `read_study_csv()` with `read.csv()`. The `notes` attribute was there, empty. It is now set only when there is something to say, so an ordinary file reads exactly as `read.csv()` reads it.
+
+Those two files, `test-r25-data-in.R` and the reading, detection and demo tests rerun clean. `test-r25-data-in.R` also passes under ggplot2 4.0.4. A `testServer()` smoke of Data Upload:
+- an upload's Reference Date box shows its earliest date;
+- choosing another date column moves the default, and a typed date is kept;
+- the Weight and Combo demos keep their own dates.

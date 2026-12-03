@@ -797,7 +797,8 @@ survival_server <- function(id, rv) {
       df = data, time_column = time_col, treatment_column = tx_col_surv,
       id_column = id_col_surv, cage_column = cage_col_surv,
       event_column = if (event_src == "column") rv$settings$col_survival_event,
-      volume_column = if (event_src == "volume") pp$vol_col,
+      # R25.11: with an event column too, so empty rows are not observations.
+      volume_column = pp$vol_col,
       volume_limit = if (event_src == "volume") as.numeric(input$surv_vol_threshold %||% 2000),
       removal_reason_column = if (use_deaths) death_spec$column,
       death_reasons = if (use_deaths) reasons_in(death_spec, "death"))

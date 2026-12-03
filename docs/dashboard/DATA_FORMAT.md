@@ -84,7 +84,7 @@ The same mouse appears once per timepoint (long format). Treatment and Cage repe
 
 ### Date columns → study day conversion
 
-When the time comes from a Date column ("Calculate from Date column" on Data Upload), `study_days()` in `R/helpers_data.R` reads the dates. Study day is the number of days since the **reference date**, which you enter as YYYY-MM-DD. `mouseExperiment::calculate_dates()` then computes Day from unambiguous YYYY-MM-DD values.
+When the time comes from a Date column ("Calculate from Date column" on Data Upload), `study_days()` in `R/helpers_data.R` reads the dates. Study day is the number of days since the **reference date**, entered as YYYY-MM-DD. The box starts at the earliest date in the column (a demo's own date where it has one); change it to the day of implantation or randomization if that is Day 0. For dates without a year, or whose day/month order is not yet decided, it starts empty. `mouseExperiment::calculate_dates()` then computes Day from unambiguous YYYY-MM-DD values.
 
 The whole column is read, not just the first row (R20.D1):
 
@@ -100,6 +100,7 @@ The whole column is read, not just the first row (R20.D1):
 Under the reference date, Data Upload says how the dates were read ("Dates read as DD/MM/YYYY ('15/03/2025' can only be DD/MM/YYYY)"), and it warns when:
 - values could not be read as dates (those rows get no Day and are left out);
 - measurements fall before the reference date (negative days);
+- the first measurement is more than 100 days after the reference date (a reference date from another year or study);
 - year-less dates were placed in a different year (the study crosses New Year);
 - the column mixes layouts.
 
@@ -132,7 +133,7 @@ NA in the Treatment column is always fatal — the mouse can't be assigned to a 
 
 ### Treatment-name normalization
 
-The dashboard does not normalize treatment names automatically. `"Control"`, `"control"`, and `"CTRL"` are three different groups. If you have mixed-case data, normalize before upload:
+The dashboard does not normalize treatment names automatically. `"Control"`, `"control"`, and `"CTRL"` are three different groups; the data check reports names that differ only in case or spaces. If you have mixed-case data, normalize before upload:
 
 ```r
 df$Treatment <- tolower(df$Treatment)
@@ -162,74 +163,92 @@ Cage should be constant per animal across all timepoints. If a single mouse appe
 
 ## 4. Column auto-detection logic
 
-`detect_columns()` in `R/helpers.R` runs at upload time. For each concept, it tries a list of candidate names against the actual headers (case-insensitive). The exact lists:
+`detect_columns()` in `R/helpers_data.R` runs at upload time. Each column name is read as words: lower case, split at spaces, underscores, dots and other punctuation, and at camelCase (`MouseID` is "mouse id"); a trailing unit is ignored (`Length_mm`, `Tumor Volume (mm3)`, `Body Weight (g)`). For each role it tries these names:
 
-| Concept | Patterns tried |
+| Role | Names tried |
 |---|---|
-| ID | `id`, `mouse_id`, `animal_id`, `subject`, `mouse tag`, `ear tag`, `tag` |
-| Day | `day`, `time`, `timepoint`, `day_number` |
-| Volume | `volume`, `tumor_volume`, `tumor volume`, `tv` |
-| Length | `length`, `tumor_length`, `tumor length` (`startsWith` fallback catches `"Tumor Length (mm)"`) |
-| Width | `width`, `tumor_width`, `tumor width` |
-| Treatment | `treatment`, `group`, `treatment_group` |
-| Cage | `cage`, `cage_id` |
-| Date | `date`, `measurement_date` |
-| Dose | `dose`, `dose_level`, `concentration`, `conc` |
-| Survival time | `survival_time`, `time_to_event`, `days_to_event` |
-| Survival event | `survival_event`, `event`, `survival_censor`, `censor` |
-| Weight | `weight`, `mass`, `body_weight`, `animal_weight`, `animal mass` |
-| Sex | `sex`, `gender` |
+| ID | `id`, `mouse id`, `animal id`, `mouse`, `animal`, `subject`, `subject id`, `mouse tag`, `ear tag`, `tag` |
+| Day | `day`, `days`, `study day`, `time`, `timepoint`, `day number` |
+| Volume | `volume`, `tumor volume`, `tumour volume`, `tv` |
+| Length | `length`, `tumor length` |
+| Width | `width`, `tumor width` |
+| Treatment | `treatment`, `group`, `treatment group`, `arm`, `treatment arm` |
+| Cage | `cage`, `cage id` |
+| Date | `date`, `measurement date` |
+| Dose | `dose`, `dose level`, `concentration`, `conc` |
+| Survival event | `survival event`, `event`, `survival censor`, `censor` |
+| Weight | `weight`, `body weight`, `mouse weight`, `mass`, `body mass`, `bw` |
+| Sex | `sex`, `gender`, `m/f` |
+| Necrotic | `necrotic`, `necrosis`, `necr`, `is necrotic`, `necrotic flag` |
+| Removal reason | `removal reason`, `reason`, `cause of death`, `fate` |
 
-Detection is deterministic: the first matching candidate (in the order listed) wins. If you have both `Day` and `Timepoint` columns, the dashboard picks `Day`.
+Names that match exactly are taken first, for every role. Then a role still open takes a column whose name contains one of its names as whole words (`Final Tumor Length` for Length; `Width` is never the ID). A column takes one role at most. A role found from a word within a longer name is listed on Data Upload as a suggestion to check, and its box is marked "please check" until you choose a column.
 
-The auto-detection result is always overridable in the Data Upload tab's column-mapping dropdowns — you don't have to rename your data to match.
+The result can always be changed in the Data Upload tab's column-mapping boxes; you don't have to rename your data.
 
 ---
 
 ## 5. Validation rules
 
-`validate_uploaded_file()` and `check_required_cols()` in `R/helpers_data.R` enforce these at upload time. Validation failures appear in the Data Upload status panel; the analysis tabs stay disabled until validation passes.
+### Reading the file
 
-### File-level
+`read_study_csv()` in `R/prepare_study.R` reads the file. What it decides is listed under the upload message.
 
-| Check | Behavior |
+| Case | Behavior |
 |---|---|
 | File extension | Must be `.csv`. Other extensions are rejected with a message asking for a CSV file |
-| File parses | `read.csv` must succeed. Parse errors surface verbatim in the error alert |
+| An Excel workbook named `.csv` | Rejected: "This file is an Excel workbook, not a CSV file" |
+| Separator | Comma, semicolon or tab, from the file |
+| Encoding | UTF-8 when the whole file is valid UTF-8, otherwise Windows-1252 (Excel's) |
+| Missing values | Empty cells, `NA`, `N/A`, `n/a`, `#N/A`, `na`, `NaN`, `-`, `NULL` |
+| Decimal mark | Decided for each column from its values (`101,5` or `0.25`); a column such as `1,234`, which could be either, follows the rest of the file and is listed |
+| A column that is mostly numbers, with some text (`<50`) | Read as text and listed; the analyses say which values are not numbers, and stop when most are not |
+| IDs such as `007` | Kept as text |
+| Empty rows and unnamed empty columns | Dropped (empty rows are counted) |
 | Non-empty | Must have ≥ 1 row of data after the header |
-| Headers present | First row must contain non-NA strings |
 
 ### Column-level (per analysis)
 
 | Analysis | Required columns mapped |
 |---|---|
-| TG, all model types | ID, Day (or Date + time_method = "computed"), Volume (or Length + Width), Treatment |
-| Survival | ID, Treatment, Time (or Date), Survival event column OR a volume threshold to derive events |
+| TG, all model types | ID, Day (or Date), Volume (or Length + Width), Treatment |
+| Survival | ID, Treatment, Day (or Date), Survival event column OR a volume threshold to derive events |
 | Toxicity | ID, Day, Treatment, Weight |
 | Dose-Response | ID, Day, Treatment, Volume, Dose |
 | Synergy | ID, Day, Treatment, Volume; treatment groups must include the named drug A, drug B, combo, and control |
 | Power Analysis | None (purely simulation-based) |
 
-### Cell-level
+### Dates
 
-| Column | Validation |
+Dates are read in the formats listed in section 3, the day/month order decided from the whole column. A column of numbers (Excel's serial dates, such as `45740`) is rejected with a message saying how to save it as dates. The Reference Date box starts at the earliest date in the column (a demo's own date where it has one); a first measurement more than 100 days after it is reported.
+
+### Cells and rows
+
+Nothing is rejected at upload beyond the file checks above. The **Data check** on Data Upload (`check_study_data()`) lists what is probably wrong, with each row's line in the file:
+
+| Severity | Finding |
 |---|---|
-| ID | Non-NA, non-empty string |
-| Day | Non-negative numeric (or convertible from Date) |
-| Volume | Numeric ≥ 0 (negatives rejected; 0 allowed for pre-treatment baseline) |
-| Weight | Numeric > 0 |
-| Treatment | Non-NA, non-empty string |
-| Survival event | Either `0`/`1` integer OR `TRUE`/`FALSE` logical; other values rejected |
-| Date | Parseable as a date in one of the four supported formats |
-| Necrotic | Coerced from `0`/`1`, `TRUE`/`FALSE`, `Yes`/`No`, or `Y`/`N` |
+| Problem | Arm names differing only in case or spaces (`Vehicle`, `vehicle`, `Vehicle `): they are read as separate arms |
+| Problem | Missing ID, arm or day (empty rows are not counted) |
+| Problem | A value in a numeric column that is not a number |
+| Problem | Duplicate measurement: one animal twice on one day |
+| Problem | Negative volume; body weight of zero or below |
+| Problem | Animal changes cage: the same arm and ID in one cage, then another |
+| Problem | Animal changes arm: the same ID (and cage) in one arm, then another, while both arms were on study |
+| Check | No volume; no cage; an event value other than 0 or 1; a large jump (including one value a tenth of its neighbors); width above length; weight drop; measured after its event; a single measurement; a missed measurement |
+| Note | Day before 0; volumes that look like cm3 or weights that look like kilograms; staggered start; small arm; IDs reused across arms; cage labels reused across arms; a cage holding several arms |
 
-### Cross-row consistency
+### How the analyses read animals
 
-| Check | Behavior |
+An animal is its arm, ID and cage. The analyses apply two rules, with a warning each time:
+
+| Case | Behavior |
 |---|---|
-| Same ID, same Treatment across timepoints | Required. Violation rejects the upload with the row numbers |
-| Same ID, same Cage across timepoints | Warning (most-frequent wins) |
-| Same ID, multiple identical timepoints | Warning (duplicate measurement; the dashboard averages by default) |
+| The same arm and ID in two cages, one after the other in time | One animal moved between cages: it keeps its first cage throughout. The same arm and ID in two cages on the same days is two animals sharing an ear tag |
+| A row with no cage, for an animal whose other rows have one | The row takes the animal's cage |
+| The same ID in two arms | Two animals (the data check reports an ID that moves from one arm to another) |
+| Rows with a measurement but no day | Left out, with a count |
+| Duplicate measurements | Counted as found; `tumor_growth_statistics()` warns |
 
 ---
 

@@ -62,18 +62,35 @@ gives it.
 \details{
 \strong{Problems} (probably errors):
 \itemize{
-\item \emph{Missing ID, arm or day}: a row that cannot be placed.
+\item \emph{Arm names differing only in case or spaces} ("Vehicle", "vehicle",
+"Vehicle "): they are read as separate arms.
+\item \emph{Missing ID, arm or day}: a row that cannot be placed. Rows with nothing
+in them (a spreadsheet's empty rows) are not counted.
 \item \emph{Duplicate measurement}: one animal measured twice on one day, with the
 same volume (counted twice) or different ones (which is right?).
+\item \emph{Not a number}: a value in a numeric column (day, volume, weight,
+length, width) that is not a number, such as "<50"; it is not used.
 \item \emph{Negative volume} or \emph{non-positive body weight}.
+\item \emph{Animal changes cage}: an animal (arm and ID) in one cage and then
+another. The analyses read it as one animal in its first cage. An ID in
+two cages on the same days is two animals sharing an ear tag, and is not
+flagged.
+\item \emph{Animal changes arm}: an ID (in one cage, when cages are given) in one arm
+and then another while both arms were on study. The analyses read two
+animals.
 }
 
 \strong{To check:}
 \itemize{
 \item \emph{No volume}: a row with an animal and a day but no volume.
+\item \emph{No cage}: a row without a cage. The analyses give it the cage of the
+animal's other rows when they have one.
+\item \emph{Event value not 0 or 1}: the event column holds something else ("Yes",
+2), which the analyses do not read as an event.
 \item \emph{Large jump}: between consecutive measurements the volume rose more than
 \code{jump_fold}-fold or fell below \code{1 / jump_fold} of its value, both volumes
-at least the study's 10th percentile (small tumours are noisy).
+at least the study's 10th percentile (small tumors are noisy), or one
+volume fell that far and the next recovered (a slipped decimal point).
 \item \emph{Width above length}: caliper width greater than length; the volume
 formulas swap them, so check the columns are not reversed.
 \item \emph{Missed measurement}: an animal measured before and after a day has no row
@@ -89,11 +106,16 @@ growth model.
 
 \strong{Notes} (design, not errors):
 \itemize{
+\item \emph{Day before 0}: measurements before the reference date (a baseline, or a
+reference date that is not Day 0).
+\item \emph{Units}: volumes that look like cm3 (the largest below 20), or body
+weights that look like kilograms (below 1).
 \item \emph{Staggered start}: animals whose first day differs from their arm's
 usual first day.
 \item \emph{Small arm}: fewer than 3 animals.
 \item \emph{IDs reused across arms}: the analyses keep them apart by arm.
 \item \emph{Cage labels reused across arms}: see \code{\link[=label_cages]{label_cages()}}.
+\item \emph{Cage holding several arms}: otherwise.
 }
 }
 \examples{

@@ -78,6 +78,9 @@ weight_loss_threshold <- function(df,
                                   weight_loss_reasons   = character(0),
                                   planned_end_reasons   = character(0)) {
 
+  # R25.9: a numeric column with text in it says so, instead of losing values.
+  df <- me_numeric_columns(df, list(weight_column, time_column, volume_column), "weight_loss_threshold")
+  df <- me_resolve_cages(df, treatment_column, id_column, cage_column, time_column, "weight_loss_threshold")
   # --- Validate ---
   required <- c(weight_column, time_column, treatment_column, id_column)
   missing_cols <- setdiff(required, names(df))

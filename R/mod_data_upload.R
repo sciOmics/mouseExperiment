@@ -66,6 +66,12 @@ data_upload_server <- function(id, rv) {
   # measurements; otherwise the units start undeclared. A preset fills the
   # rest (see setup_settings_preset()).
   study_defaults <- reactiveVal(list())
+
+  # R25.4: the Reference Date box starts at the earliest date in the mapped
+  # date column (a demo's own date where it has one), not a fixed 2025 date
+  # that put a 2026 study at Day 343. `column` is the column it came from, so
+  # choosing another date column moves it, unless the user has typed a date.
+  ref_default <- reactiveVal(list(value = "", column = NULL))
   
   # Demo data loader
   observeEvent(input$load_demo_data, {
@@ -136,6 +142,10 @@ data_upload_server <- function(id, rv) {
     rv$source_file    <- source_file_record(data_path)   # R20-AC: for the R script
     rv$data_valid     <- TRUE
     rv$detected_cols  <- detect_columns(colnames(result$data))
+    ref_default(list(
+      value  = if (nzchar(chosen$ref_date)) chosen$ref_date
+               else earliest_study_date(result$data, rv$detected_cols$date),
+      column = rv$detected_cols$date))
 
     log_upload(session, chosen$label, nrow(result$data), ncol(result$data))
 
@@ -177,6 +187,8 @@ data_upload_server <- function(id, rv) {
       rv$source_file   <- source_file_record(file_path, file_info$name)   # R20-AC: for the R script
       rv$data_valid <- TRUE
       rv$detected_cols <- detect_columns(colnames(result$data))
+      ref_default(list(value  = earliest_study_date(result$data, rv$detected_cols$date),
+                       column = rv$detected_cols$date))
       study_defaults(if (is.null(rv$detected_cols$volume)) list(volume_units = "mm3") else list())
 
       log_upload(session, file_info$name, nrow(result$data), ncol(result$data))
@@ -185,9 +197,12 @@ data_upload_server <- function(id, rv) {
       shinyjs::runjs(sprintf("window.trackDataUpload(%s, %d, %d);",
                              js_string(file_ext), nrow(result$data), ncol(result$data)))  # R20.D22
 
-      # Display validation message
+      # Display validation message, and what reading decided (R25.9/R25.10)
       output$file_validation_msg <- renderUI({
-        status_alert(result$message, "success")
+        if (length(result$notes)) {
+          div(class = "alert alert-warning", icon("exclamation-triangle"), result$message,
+              tags$ul(style = "margin:6px 0 0 0;", lapply(result$notes, tags$li)))
+        } else status_alert(result$message, "success")
       })
       
     } else {
@@ -216,8 +231,21 @@ data_upload_server <- function(id, rv) {
   # Column mapping UI
   output$column_mapping_ui <- renderUI({
     if (!rv$data_valid) return(NULL)
-    column_mapping_ui(colnames(rv$uploaded_data), rv$detected_cols, ns = session$ns)
+    column_mapping_ui(colnames(rv$uploaded_data), rv$detected_cols, ns = session$ns,
+                      reference_date = isolate(ref_default())$value)
   })
+
+  observeEvent(input$col_date_for_day, {
+    col <- input$col_date_for_day
+    cur <- ref_default()
+    if (!nzchar(col) || identical(col, cur$column)) return()
+    typed <- input$reference_date %||% ""
+    new <- earliest_study_date(rv$uploaded_data, col, input$date_order %||% "auto")
+    ref_default(list(value = new, column = col))
+    if (nzchar(new) && (!nzchar(typed) || identical(typed, cur$value))) {
+      updateTextInput(session, "reference_date", value = new)
+    }
+  }, ignoreInit = TRUE)
 
   # Study Design panel (R20-D.H). Rendered once per dataset so that changing
   # a column mapping does not reset the declared units; the control-group
@@ -660,7 +688,18 @@ data_upload_server <- function(id, rv) {
     # (20 console errors per demo load). An unbound input reads NULL; once
     # bound it reports a value (possibly "") and the observer runs again.
     if (is.null(val)) return(invisible(NULL))
-    if (nzchar(val)) {
+    # R25.5: a column suggested from a word within a longer name ("Tumor
+    # Volume (mm3)" for Volume) is shown as one to check, not with a tick,
+    # until the user picks another.
+    role <- c(col_id = "id", col_treatment = "treatment", col_day = "day",
+              col_date_for_day = "date", col_volume = "volume",
+              col_length = "length", col_width = "width")[[input_id]]
+    det <- rv$detected_cols
+    fuzzy <- nzchar(val) && role %in% attr(det, "fuzzy") && identical(val, det[[role]])
+    if (fuzzy) {
+      shinyFeedback::hideFeedback(input_id)
+      shinyFeedback::showFeedbackWarning(input_id, text = "Suggested from the column name: please check")
+    } else if (nzchar(val)) {
       shinyFeedback::hideFeedback(input_id)
       shinyFeedback::showFeedbackSuccess(input_id, text = "")
     } else {

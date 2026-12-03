@@ -64,6 +64,9 @@ analyze_body_weight <- function(df,
                                                      "dunnett", "tukey", "none"),
                                 reference_group  = NULL) {
 
+  # R25.9: a numeric column with text in it says so, instead of losing values.
+  df <- me_numeric_columns(df, list(weight_column, time_column, volume_column), "analyze_body_weight")
+  df <- me_resolve_cages(df, treatment_column, id_column, cage_column, time_column, "analyze_body_weight")
   estimation <- match.arg(estimation)
   comparison_family <- match.arg(comparison_family)
   p_adjust_method   <- match.arg(p_adjust_method)

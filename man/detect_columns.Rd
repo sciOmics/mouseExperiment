@@ -10,9 +10,13 @@ detect_columns(col_names)
 \item{col_names}{Character vector of column names}
 }
 \value{
-List with detected column mappings
+List with detected column mappings, and the attribute \code{fuzzy}: the
+roles matched from a word within a longer name.
 }
 \description{
-Detect column names matching common patterns
+CODE_REVIEW.md R25.5: names are matched as whole words ("id" in "Mouse_ID",
+not in "Width"); a column takes one role at most, roles found by an exact
+name first; and roles found from a word within a longer name are listed in
+the attribute \code{fuzzy}, so Data Upload can ask the user to check them.
 }
 \keyword{internal}

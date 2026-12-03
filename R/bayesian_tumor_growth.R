@@ -302,6 +302,10 @@ bayesian_tumor_growth <- function(
   if (length(missing_cols) > 0) {
     stop("Missing required columns: ", paste(missing_cols, collapse = ", "))
   }
+  # R25.9, R25.1: numbers checked; rows without a day left out.
+  df <- me_numeric_columns(df, list(time_column, volume_column), "bayesian_tumor_growth")
+  df <- me_resolve_cages(df, treatment_column, id_column, cage_column, time_column, "bayesian_tumor_growth")
+  df <- me_drop_dayless(df, time_column, volume_column, "bayesian_tumor_growth")
 
   # R20.30: one arm per dose when a treatment has several (dose_column was
   # ignored). Done on the caller's data, before the internal copy below.
@@ -503,7 +507,7 @@ bayesian_tumor_growth <- function(
   pairwise_comparisons <- NULL
 
   if (requireNamespace("emmeans", quietly = TRUE)) {
-    mean_day <- mean(analysis_df[[time_column]])
+    mean_day <- me_model_mean_day(model, analysis_df, time_column)   # R25.1
 
     emm <- tryCatch(
       emmeans::emmeans(
@@ -694,7 +698,7 @@ bayesian_tumor_growth <- function(
       compiled_model  = if (model_reused) "reused from an earlier fit" else "compiled for this fit",
       treatment_effects_note = paste0(
         "Estimated marginal means and 95 % HPD credible intervals ",
-        "at mean study day (day ", round(mean(analysis_df[[time_column]]), 1),
+        "at mean study day (day ", round(me_model_mean_day(model, analysis_df, time_column), 1),
         ") via emmeans."
       )
     )

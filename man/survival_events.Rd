@@ -54,6 +54,12 @@ measurement.
 With \code{removal_reason_column} and \code{death_reasons}, an animal removed for one
 of those reasons (death from another cause) and not already an event
 becomes one, at its last measurement.
+
+An animal's last row is its last observed one: a row with a volume
+(when \code{volume_column} is given), a flagged event or a removal reason.
+Empty rows after it, as in a sheet with a row for every animal on every
+day, do not extend its time. Give \code{volume_column} with an event column
+too, so that rows with no volume are recognized.
 }
 \examples{
 ev <- survival_events(master_synthetic_data, volume_column = "Volume",

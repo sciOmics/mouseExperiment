@@ -89,6 +89,9 @@ dose_response_statistics <- function(df,
                                    verbose = TRUE,
                                    volume_units = c("mm3", "cm3"),
                                    zero_floor = NULL) {
+  # R25.9: a numeric column with text in it says so, instead of losing values.
+  df <- me_numeric_columns(df, list(dose_column, volume_column, time_column), "dose_response_statistics")
+  df <- me_resolve_cages(df, treatment_column, id_column, cage_column, time_column, "dose_response_statistics")
   volume_units <- match.arg(volume_units)
   
   # Validate input
