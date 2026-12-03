@@ -7837,7 +7837,9 @@ The overnight review's usage limit stopped three calibration checks. A second Fa
 | R25.42–R25.44 | Blocker for CRAN | Open |
 | R25.45 | Minor | Open |
 | R25.46 | Before the beta | Open |
-| F25.1–F25.11 | Proposals | Question 7 |
+| F25.1, F25.2, F25.4, F25.7 | Proposals | Accepted, before the beta (2026-12-03) |
+| F25.6, F25.8–F25.11 | Proposals | Accepted, after CRAN (2026-12-03) |
+| F25.5 | Proposal | To confirm against R23.1 |
 
 ### Open questions for the maintainer
 
@@ -7852,16 +7854,19 @@ The overnight review's usage limit stopped three calibration checks. A second Fa
 5. **Dark mode (R25.37).** Fix it, or hide it for the beta? My recommendation is to hide it for the beta.
    - **Answer (2026-12-03):** fix it: contrast of 4.5:1 or more in dark mode too, and the toggle reachable by keyboard.
 6. **CRAN choices (R25.44).** The version to submit (0.9.0 or 1.0.0); en-US or en-GB spelling; whether `anytime`, `car`, `clinfun`, `coin` and `mvtnorm`, each used for one thing, move to Suggests.
-   - **Answer (2026-12-03):** version 1.0.0; American spelling in everything a user reads (`Language: en-US`, an `inst/WORDLIST`). The dependencies: the maintainer asked for more detail first (open).
+   - **Answer (2026-12-03):** version 1.0.0; American spelling in everything a user reads (`Language: en-US`, an `inst/WORDLIST`). Dependencies, after the detail below: remove `anytime`; keep `car`, `mvtnorm`, `clinfun`, `coin`, and the Stan stack in Imports (R3-L/R4).
+   - **The detail (2026-12-03).** Imports names 18 non-base packages (CRAN notes more than 20); installing brings 131 non-base packages in all. Removing each of the five would save: `anytime` 1 (compiled; used only by `calculate_dates()`, whose parsing has the bugs in R25.45 while `study_days()` parses without it); `car` 0 (`drc` imports it; used only for a Type III fallback); `mvtnorm` 0 (emmeans, brms, coin and clinfun import it); `clinfun` 1 (the Jonckheere-Terpstra test, checked against it); `coin` 3 (the exact pairwise log-rank). The Stan stack (brms, rstan, bayesplot, posterior) is 31 of the 131, and the only change that would make installing noticeably lighter; it stays in Imports for the reason R3-L and R4 record.
 7. **Proposals.** Which of F25.1–F25.11, and when? My suggestion is F25.1 and F25.2 before the beta grows beyond friends (they remove the commonest reason a first upload fails), F25.3 with R25.19, the rest after CRAN.
-   - **Answer (2026-12-03):** the maintainer asked for more detail first (open).
+   - **Answer (2026-12-03), after the detail:** as suggested. F25.1 and F25.2 as one pull request after R25-A; F25.4 and F25.7 in the dashboard pull request; after CRAN, F25.9 first, then F25.6, F25.8, F25.11 and F25.10. F25.5 waits for the maintainer to confirm that it does not reopen R23.1 (response categories were removed there).
 
-**Suggested order.** One pull request each, stacked as in Round 24:
-- **R25-A, data in:** R25.1, R25.3, R25.4, R25.5, R25.9–R25.16.
-- **R25-B, statistics:** R25.2, R25.6, R25.8, R25.18, R25.20–R25.29, and R25.19 once question 2 is answered.
-- **R25-C, the hosted app:** R25.7, R25.30–R25.33.
-- **R25-D, the dashboard:** R25.34–R25.39, R25.46.
-- **R25-E, documentation and tests:** R25.40, R25.41, R25.45.
+**The plan** (2026-12-03, with the answers above). One pull request each, stacked as in Round 24:
+- **R25-A, data in:** R25.1, R25.3, R25.4, R25.5, R25.9–R25.16; `anytime` removed, `calculate_dates()` on `study_days()`'s parser.
+- **R25-B, Excel and wide files:** F25.1, F25.2.
+- **R25-C, statistics:** R25.2, R25.6, R25.8, R25.18–R25.29.
+- **R25-D, the hosted app:** R25.7, R25.30–R25.33.
+- **R25-E, the dashboard:** R25.34–R25.39 (dark mode fixed), R25.46, F25.4, F25.7.
+- **R25-F, documentation and tests:** R25.40, R25.41, R25.45.
 - **Release to production, and start the beta.**
-- **R25-F, cage-level rates:** R25.17, after question 1, with its own simulations.
-- **R25-G, CRAN:** R25.42–R25.44, once the beta has run for a while.
+- **R25-G, cage-level rates:** R25.17, with its own simulations.
+- **R25-H, CRAN:** R25.42–R25.44 (1.0.0, American spelling), once the beta has run for a while.
+- **After CRAN:** F25.9, F25.6, F25.8, F25.11, F25.10.
