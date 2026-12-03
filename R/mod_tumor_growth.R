@@ -163,6 +163,12 @@ tumor_growth_server <- function(id, rv) {
       return()
     }
     
+    # R24.5: growth delay, without a model.
+    if (isTRUE(input$tg_model_type == "delay")) {
+      tg_run_delay(input, output, session, rv, data, col_names, ref, prep_steps)
+      return(NULL)
+    }
+
     # ── Bayesian async branch ──────────────────────────────────────────────
     if (isTRUE(input$tg_model_type == "bayes")) {
       pkg_ok <- requireNamespace("future",   quietly = TRUE) &&
@@ -765,15 +771,9 @@ tumor_growth_server <- function(id, rv) {
     # Store the data and column names needed for reactive plot re-rendering
     rv$tg_plot_data   <- data
     rv$tg_col_names   <- col_names
-    rv$tg_plot_groups <- if (!is.null(rv$dose_col) && rv$dose_col %in% colnames(data) &&
-                              !is.null(rv$settings$col_treatment) && rv$settings$col_treatment %in% colnames(data)) {
-      # plot_tumor_growth builds Group as paste(treatment, dose, sep = " - Dose: ")
-      # so colour-picker names must match that format exactly
-      unique(paste(data[[rv$settings$col_treatment]], data[[rv$dose_col]], sep = " - Dose: "))
-    } else if (!is.null(data) && !is.null(col_names$treatment_column) &&
-                col_names$treatment_column %in% colnames(data)) {
-      unique(as.character(data[[col_names$treatment_column]]))
-    } else NULL
+    # plot_tumor_growth builds Group as paste(treatment, dose, sep = " - Dose: ")
+    # so colour-picker names must match that format exactly
+    rv$tg_plot_groups <- tg_plot_groups_of(data, col_names, rv$settings$col_treatment, rv$dose_col)
     
     # Update status
     if (isTRUE(result$error)) {
@@ -831,6 +831,10 @@ tumor_growth_server <- function(id, rv) {
     req(rv$tg_results)
     if (isTRUE(rv$tg_results$error)) {
       return(paste("Error:", rv$tg_results$message))
+    }
+    # R24.5: a growth-delay run has no model to describe.
+    if (tg_is_delay(rv$tg_results)) {
+      return(paste(delay_summary_text(rv$tg_results), collapse = "\n"))
     }
     
     # Build a summary text from the summary object
@@ -972,6 +976,7 @@ tumor_growth_server <- function(id, rv) {
   p_adjust_auto_holm <- reactiveVal(FALSE)
   observeEvent(input$tg_model_type, {
     mt      <- input$tg_model_type %||% "lme4"
+    if (identical(mt, "delay")) return()   # R24.5: hidden; it keeps the model's choice
     choices <- tg_p_adjust_choices(mt)
     current <- isolate(input$tg_p_adjust) %||% "dunnett"
     selected <- if (!current %in% choices) {
@@ -1044,17 +1049,27 @@ tumor_growth_server <- function(id, rv) {
   # the selected model or the fitted one being Bayesian counts, so a Bayesian
   # result is never shown beside an empty ANOVA tab. A "Posterior Check" tab
   # used to be appended after Download Results.
+  # R24.5: a growth-delay run has none of the models' tabs, and they have no
+  # Growth Delay tab. The run shown decides; with none, the selected type.
   observe({
-    bayes <- isTRUE(input$tg_model_type == "bayes") ||
-      isTRUE(rv$tg_results$model_type_used == "bayes")
-    if (bayes) {
-      hideTab(inputId = "tg_results_tabs", target = "ANOVA")
-      showTab(inputId = "tg_results_tabs", target = "Posterior Summary")
-    } else {
-      showTab(inputId = "tg_results_tabs", target = "ANOVA")
-      hideTab(inputId = "tg_results_tabs", target = "Posterior Summary")
+    res <- rv$tg_results
+    vis <- tg_tab_visibility(if (is.list(res) && !isTRUE(res$error)) res$model_type_used,
+                             input$tg_model_type %||% "lme4")
+    for (tab in names(vis)) {
+      if (vis[[tab]]) showTab(inputId = "tg_results_tabs", target = tab)
+      else hideTab(inputId = "tg_results_tabs", target = tab)
     }
   })
+
+  # R24.5: a growth-delay run's plots are the growth curves and the time to
+  # the volume; the models' plots need a model.
+  observeEvent(rv$tg_results, {
+    delay <- tg_is_delay(rv$tg_results)
+    cur <- isolate(input$tg_plot_selector) %||% "growth_curves"
+    ch <- tg_plot_choices(delay)
+    sel <- if (delay) "delay_km" else if (cur %in% ch) cur else "growth_curves"
+    updateSelectInput(session, "tg_plot_selector", choices = ch, selected = sel)
+  }, ignoreNULL = FALSE, ignoreInit = TRUE)
 
   # Dynamically insert / remove Necrosis results tab when necrosis_summary is available
   necrosis_tab_inserted <- reactiveVal(FALSE)
@@ -1110,6 +1125,7 @@ tumor_growth_server <- function(id, rv) {
       waterfall      = "download_tg_plot_waterfall",
       effect_forest  = "download_tg_plot_effect_forest",
       posterior      = "download_tg_plot_posterior",
+      delay_km       = "download_tg_plot_delay",
       "download_tg_plot_growth"
     )
     downloadButton(session$ns(btn_id), "Download")
@@ -1117,7 +1133,11 @@ tumor_growth_server <- function(id, rv) {
 
   output$tg_summary_tab_info <- renderUI({
     model_type <- input$tg_model_type %||% "lme4"
-    if (model_type == "auc") {
+    if (tg_is_delay(rv$tg_results) || (is.null(rv$tg_results) && model_type == "delay")) {
+      tab_info(
+        strong("Growth delay summary: "), "how each animal's time to the volume was found, the arms' median times, T \u2212 C with its interval, the specific growth delay and the log-rank test against the reference. The Growth Delay tab has the same table, readably, and each animal's time."
+      )
+    } else if (model_type == "auc") {
       tab_info(
         strong("AUC analysis summary: "), "Reports the analysis type (AUC), number of subjects and treatment groups, reference group, the model behind the AUC, and its window: from the first study day to the last day on which every arm is evaluable."
       )
@@ -1610,8 +1630,9 @@ tumor_growth_server <- function(id, rv) {
   tg_wf_plot     <- tg_plots$waterfall
   tg_forest_plot <- tg_plots$forest
 
-  # F2: growth delay, from the run's data (the mRECIST responses went with R23.1).
-  tg_endpoints <- add_tg_endpoints(input, output, session, rv)
+  # F2/R24.5: the Growth Delay tab, showing a growth-delay run (the mRECIST
+  # responses went with R23.1).
+  add_tg_endpoints(input, output, session, rv)
 
   # --- Bayesian-specific output renderers ---
 
@@ -1742,8 +1763,9 @@ tumor_growth_server <- function(id, rv) {
     input, output, session, rv,
     tg_growth_plot, tg_rates_plot,
     tg_auc_plot, tg_forest_plot, tg_wf_plot,
-    endpoints = tg_endpoints, growth_record = tg_plots$growth_record,
-    tg_post_plot = tg_plots$posterior, post_record = tg_plots$posterior_record
+    growth_record = tg_plots$growth_record,
+    tg_post_plot = tg_plots$posterior, post_record = tg_plots$posterior_record,
+    tg_delay_plot = tg_plots$delay, delay_record = tg_plots$delay_record
   )
 
   # F.7 — register the resume handler. The banner module dispatches to

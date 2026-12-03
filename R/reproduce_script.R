@@ -359,8 +359,7 @@ script_prep <- function(res, include_upload) {
 #' @param res The stored Tumor Growth result, with its `call_record` (and
 #'   `perm_call_record` when the randomisation test ran).
 #' @param include_upload Start from the uploaded file (see [script_prep()]).
-#' @param extra More steps on the same data: the Growth Delay tab's
-#'   ([tg_endpoint_steps()]).
+#' @param extra More steps after the run's: its plots ([tg_plot_steps()]).
 #' @return A [script_bundle()], or NULL when the run left no record.
 #' @keywords internal
 tg_script_bundle <- function(res, include_upload = FALSE, extra = list()) {
@@ -369,11 +368,15 @@ tg_script_bundle <- function(res, include_upload = FALSE, extra = list()) {
   bayes <- identical(rec$fun, "bayesian_tumor_growth")
   title <- paste0("Tumor Growth (", switch(res$model_type_used %||% "lme4",
                                            lme4 = "LME4", auc = "AUC", bayes = "Bayesian LMM",
-                                           res$model_type_used), ")")
+                                           delay = "growth delay", res$model_type_used), ")")
   shown <- c(anova = "The model's ANOVA table",
              pairwise_comparisons = "Comparisons between arms, with the correction selected",
              treatment_effects = "Estimated effects by arm",
-             posterior_summary = "Posterior summaries of the parameters")
+             posterior_summary = "Posterior summaries of the parameters",
+             # R24.5: a growth-delay run.
+             delay_table = paste("Each arm's median time to the volume, T - C with its",
+                                 "interval, the specific growth delay and the log-rank test"),
+             per_animal = "Each animal's time to the volume (Reached = 0: censored)")
   shown <- shown[vapply(names(shown), function(f) is.data.frame(res[[f]]) && nrow(res[[f]]) > 0L, TRUE)]
   prec <- res$perm_call_record
   steps <- list(
@@ -399,37 +402,24 @@ tg_script_bundle <- function(res, include_upload = FALSE, extra = list()) {
   script_bundle(title, steps, notes, prep = script_prep(res, include_upload))
 }
 
-#' The Growth Delay tab's call as a script step (F2)
-#'
-#' It shares the run's analysed data, so it follows the run's call in the
-#' script. The mRECIST step went with R23.1.
-#' @param delay The tab's reactive's value: list(result, record).
-#' @return A list of [script_step()]s, possibly empty.
-#' @keywords internal
-tg_endpoint_steps <- function(delay = NULL) {
-  ok <- function(x) !is.null(x$record) && !inherits(x$result, "error")
-  Filter(Negate(is.null), list(
-    if (ok(delay))
-      script_step(delay$record, "delay",
-                  comment = "Tumour growth delay (T - C), as on the Growth Delay tab",
-                  prints = c(delay_table = paste("Each arm's median time to the volume, T - C with its",
-                                                 "interval, the specific growth delay and the log-rank test"),
-                             per_animal = "Each animal's time to the volume (Reached = 0: censored)"))))
-}
-
 #' Tumor Growth's redrawn plots as script steps (F9)
 #' @param growth The growth curves' record: list(plot, style).
 #' @param posterior The posterior distributions' call, on the script's
 #'   `result` (R23.12).
+#' @param delay A growth-delay run's Kaplan-Meier curves: list(plot, style),
+#'   the call on the script's `result` (R24.5).
 #' @keywords internal
-tg_plot_steps <- function(growth = NULL, posterior = NULL) {
+tg_plot_steps <- function(growth = NULL, posterior = NULL, delay = NULL) {
   Filter(Negate(is.null), list(
     if (!is.null(growth$plot))
       plot_script_step(growth$plot, "p_growth", growth$style,
                        comment = "Growth curves, drawn and styled as on the dashboard"),
     if (!is.null(posterior))
       plot_script_step(posterior, "p_posterior",
-                       comment = "The posterior distributions, with the HDI, as on the Plots tab")))
+                       comment = "The posterior distributions, with the HDI, as on the Plots tab"),
+    if (!is.null(delay$plot))
+      plot_script_step(delay$plot, "p_delay", delay$style,
+                       comment = "The time to the volume (Kaplan-Meier), as on the Plots tab")))
 }
 
 #' A plot as script steps: the plotting call, then style_plot() (F9)

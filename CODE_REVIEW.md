@@ -7487,3 +7487,92 @@ The ranges reach every copy of a plot: the plot itself, its download, Download R
 **Fixed on the way.** Drug Synergy's synergy-over-time plot set `ylim(0, 100)`, a scale limit, which dropped TGIs below 0 or above 100 % and broke the lines and the shading at those days (R20.D29 had fixed the same in the over-time Bliss plot, but zoomed to an upper bound of 100). Both now zoom to 0–100 % widened to the data (`syn_tgi_view()`), and a range typed in replaces it.
 
 **Tests** (`test-r24-y-axis.R`): the zoom keeps every point and adds the usual margin; an open end follows the data; nothing set leaves the plot as it was; x and y in one coordinate system, and a range not given kept (as survminer's); a later range replaces an earlier one; the log10 bound dropped with a warning; the errors; the inputs' values (blank, open, reversed, log); every plot's inputs present in its tab, and none for the forest or posterior plots; Tumor Growth's four plots zoomed through the module, and the downloaded script's growth curves with the same `y_limits` and the dashboard's x range; the body-weight trajectory and its Kaplan-Meier curves zoomed, with every point kept; the synergy view's default range. Seen on the dashboard (shinytest2, the Weight demo): the body-weight trajectory at 15–25 g, with the two boxes side by side. Full suite: 3,237 passed, 0 failed, 2 skipped: brms is installed, so its missing-package path cannot run; and this file's synergy check, which reads a source file and skipped because the Tumor Growth test before it had changed the working directory inside `testServer()`, where its `on.exit()` did not restore it. It now uses `withr::with_dir()`, and the file runs all 68 expectations.
+
+## R24-D Implementation log — v0.63.0: growth delay as an analysis type (R24.5, 2026-12-02)
+
+**Why.** The Growth Delay tab computed the delay from the data of whichever model run was on screen, so it needed a model run first. It also recomputed at every change of its three settings, which were on the tab. The maintainer's note asked for a button to run it, or better, an analysis type.
+
+**The analysis type.** "Growth delay (time to volume)" is the fourth choice under Statistical Model.
+- **The sidebar.** It has the three settings, moved from the tab: Time to volume, Interval resamples, and the correction of the log-rank p-values.
+  - Hidden for it: the models' post-hoc comparisons, the randomisation test, the correction, and the necrotic handling. The delay uses no model and no necrotic flag.
+  - The transform, cage and random-effects settings were already shown only for their models.
+- **Run Analysis.** It prepares the data as for a model: the subset filter, study days, volume and dose labels. Then `tg_run_delay()` calls `growth_delay()` with:
+  - the run's columns and the study's control group;
+  - the resamples, capped at 10,000;
+  - seed 20260730 and the chosen correction.
+
+  The call runs through `safe_analysis()`, whose warnings reach the status line, and `with_provenance()`, which records the call, the preparation and the uploaded file. The result becomes `rv$tg_results`, with `model_type_used = "delay"`.
+- **Tabs.** The run on screen decides which tabs show; with no run, the selected type does.
+  - A delay run shows Info, Summary, Growth Delay, Plots and Download Results.
+  - It hides ANOVA, Posterior Summary, Comparisons, Treatment Effects, Growth Rates, Data Summary and Diagnostics. Model runs hide Growth Delay.
+  - Selecting the delay while a model run is on screen keeps that run's tabs until the delay is run.
+- **Summary.** The method, the counts, and the result's `print()`.
+- **Growth Delay tab.** The note, the delay table and each animal's time, as before, now from the run. The settings row is gone.
+
+**The Kaplan-Meier curves.**
+- **`plot_growth_delay()`** (exported) draws each arm's Kaplan-Meier estimate of the share of animals not yet at the volume, from `per_animal`.
+  - The arms are in the delay table's order.
+  - A dashed line at one half marks where the median is read.
+  - "+" marks a censored animal.
+  - It sets no scale limits, so `style_plot()` can restyle and zoom it.
+- **On the dashboard** it is a plot type on the Plots tab, "Time to Volume (Kaplan-Meier)". A delay run selects it.
+  - For a delay run, the Plots tab offers only it and the growth curves; the other plots need a model.
+  - The tab's options apply: colours, title and labels, legend, text size, size and export.
+  - It has two options of its own (the median line, the "+" marks) and its own y range (R24.6).
+- **Why the Plots tab.** The decision suggested a tab of its own for the curves. On the Plots tab they get those options and the plot download without a second copy of them.
+
+**Downloads, script, history, report.**
+- **Download Results:**
+  - tables: "Growth delay" and "Growth delay by animal";
+  - plots: "Time to volume (Kaplan-Meier)" and the growth curves;
+  - the analysed data and the R script.
+- **R script** ("Tumor Growth (growth delay)"):
+  - `result <- growth_delay(...)`, with both tables printed;
+  - the growth curves;
+  - `p_delay <- plot_growth_delay(result, ...)`, with the dashboard's `style_plot()` options.
+
+  `tg_endpoint_steps()` is gone: the delay is now the run's own call.
+- **Results tab:** "Growth delay to 1000".
+- **Report and README header:** the volume, the reference, the interval and the correction.
+
+**Seen on the dashboard** (shinytest2, All Features demo, 1,000 mm³, 1,000 resamples).
+- **Medians:** Vehicle 11.7 days.
+- **Delays:**
+  - Drug_A Low +5.7 days [3.8, 10.0];
+  - Drug_A Mid +12.8 [10.5, not reached];
+  - Drug_B +6.8 [2.0, 8.5];
+  - Drug_A High and the combination never reach the volume.
+- **Runtime:** 2.6 s on the Mac, 0.05 s without resamples.
+- **Tabs and plot:** the tabs listed above; the Plots tab opens on the curves.
+
+On the Weight demo at 1,000 mm³ (R24.3's volumes), with Holm-adjusted p-values:
+- DMSO's median is 12.9 days.
+- Drug A is −0.2 days (p 0.84).
+- Drug B and Drug A + B do not reach the volume (p 0.006 and 0.027).
+
+**Tests** (`test-r24-growth-delay.R`). Full suite: 3,331 passed, 0 failed, 1 skipped (brms is installed, so its missing-package path cannot run). The first run failed one check: `test-r23-ui.R` read the tab observer's source for its Bayesian rule, and the observer now calls `tg_tab_visibility()`, so the check tests the rule through it.
+- **`plot_growth_delay()`:**
+  - the steps against hand-computed Kaplan-Meier estimates, including a censored animal before an event;
+  - the arms' order and the "+" marks;
+  - the medians where the curves cross one half;
+  - the options, the error, and the zoom.
+- **The menu and sidebar:** the menu entry; the sidebar panels shown and hidden for it; the tab without its settings; the plot type and its y range.
+- **The tabs:** which show for a delay run, for the delay selected with no run, and for a model run on screen while the delay is selected (`tg_tab_visibility()`, which the observer now calls; `test-r23-ui.R` checks the Bayesian rule through it instead of the source text).
+- **A run through the module:**
+  - nothing computed until Run Analysis;
+  - the package's result;
+  - a changed setting does not recompute;
+  - the Summary, note and table;
+  - the curves styled and zoomed;
+  - the growth curves still drawn;
+  - Download Results' files;
+  - the R script's calls, and its `result` and `p_delay` equal to the dashboard's;
+  - the report's settings and the Results label;
+  - a model run afterwards.
+- **No volume:** a run without one says so and leaves the run on screen.
+- **The script:** its title and printed tables.
+
+Other test files:
+- `test-endpoints.R`'s dashboard test now runs the delay as its own type and reads the script's `result`.
+- `test-docs-current.R` counts the models apart from the delay.
+- Both tests that source the R script use `withr::with_dir()` (see R24-C).

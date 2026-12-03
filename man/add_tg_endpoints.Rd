@@ -2,7 +2,7 @@
 % Please edit documentation in R/mod_tumor_growth_endpoints.R
 \name{add_tg_endpoints}
 \alias{add_tg_endpoints}
-\title{Server side of the Growth Delay tab}
+\title{Server side of the Growth Delay tab and its sidebar volume}
 \usage{
 add_tg_endpoints(input, output, session, rv)
 }
@@ -12,10 +12,9 @@ add_tg_endpoints(input, output, session, rv)
 \item{rv}{Shared reactiveValues.}
 }
 \value{
-list(delay): a reactive returning list(result, record), the record
-for the R script.
+NULL, invisibly.
 }
 \description{
-Server side of the Growth Delay tab
+Server side of the Growth Delay tab and its sidebar volume
 }
 \keyword{internal}

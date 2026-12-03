@@ -151,6 +151,19 @@ study_report_sections <- function(registry) {
 #' @keywords internal
 tg_report_settings <- function(res) {
   rs <- res$run_settings %||% list()
+  # R24.5: a growth-delay run has no model.
+  if (identical(res$model_type_used, "delay")) {
+    return(list(
+      model_type      = "growth delay (time to volume)",
+      volume          = paste(format(res$volume), switch(rs$volume_units %||% "", mm3 = "mm3",
+                                                         cm3 = "cm3", "")),
+      reference_group = res$reference_group %||% rs$reference_group %||% "",
+      interval        = if (isTRUE(res$n_boot >= 2L)) sprintf("95%%, %d bootstrap resamples", res$n_boot)
+                        else "none",
+      log_rank        = if (identical(res$p_adjust_method, "none")) "not corrected"
+                        else paste("corrected over the arms by", pretty_adjust(res$p_adjust_method)),
+      n_rows          = rs$n_rows %||% NA))
+  }
   re <- res$random_effects
   list(
     model_type      = res$model_type_used %||% rs$model_type %||% "",

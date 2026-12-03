@@ -229,6 +229,7 @@ apriori_power_simulation(n_per_group = c(6L, 10L), n_simulations = 50L, seed = 1
 | `bayesian_tumor_growth()` | Bayesian LMM via brms |
 | `tumor_doubling_time()` | Doubling time estimation |
 | `growth_delay()` | Tumour growth delay: T − C in the median time to a volume, with an interval, a log-rank test and the specific growth delay |
+| `plot_growth_delay()` | Kaplan-Meier curves of the time to that volume |
 | `plot_tumor_growth()` | Growth trajectory plot |
 | `plot_growth_rate()` | Growth-rate forest plot |
 
