@@ -88,6 +88,9 @@ head(d)
 
 m <- master_synthetic_data  # already has Day and Volume
 evaluable_days(m, volume_column = "Volume")$last_day
+
+# Starting a new study: every column the dashboard reads, with example rows
+data_template("my_study.csv")
 ```
 
 ### Tumor growth
@@ -286,6 +289,7 @@ The dashboard prepares an upload with these, in this order; its R script can rep
 | `label_arms()` | Arms labelled by treatment and dose, e.g. "Drug_A 10" |
 | `survival_events()` | One row per animal with its time and event, from an event column or a volume limit, with deaths from removal reasons |
 | `check_study_data()` | Likely errors (duplicates, negative volumes, rows that cannot be placed), things to check (jumps, missed days, weight drops) and design notes, with each row's line |
+| `data_template()` | A template of every column the dashboard reads, filled in for eight example animals (the Data tab's "Download data template") |
 
 ### Utilities
 | Function | Description |

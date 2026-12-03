@@ -116,6 +116,75 @@ helpUI <- function() {
 
     hr(),
 
+    # R24.7 (issue #51): how to collect and record data so it can be analysed.
+    # Data Upload links here (id "help-collecting-data").
+    tags$div(id = "help-collecting-data",
+      h3(icon("clipboard-list"), " Collecting and recording data")),
+    p("Most problems in an analysis start in the spreadsheet. These habits keep a study's records ",
+      "complete and readable, by the dashboard and by anyone who checks the work later. The ",
+      strong("data template"), " on the Data tab (", strong("Download data template"), ", or ",
+      code("data_template()"), " in R) has every column the dashboard reads, filled in for eight ",
+      "example animals."),
+    h4("The layout"),
+    tags$ul(
+      tags$li(strong("One row per animal per measurement day"), ", with one header row and nothing above ",
+              "it: no titles, merged cells, blank spacer rows or totals. Keep notes in a column of their ",
+              "own or in a separate file, not in the cells of the data."),
+      tags$li(strong("One column per kind of value"), ", the same column for the whole study: ",
+              "not a column per day (\u201cDay_0\u201d, \u201cDay_7\u201d), which the dashboard cannot read."),
+      tags$li(strong("Numbers only in number columns"), ": write 152.3, not \u201c152.3 mm3\u201d or ",
+              "\u201c~150\u201d. Put the unit in the column name or the study notes, and use one unit ",
+              "for the whole study."),
+      tags$li(strong("No meaning in colour or bold"), ": a highlighted cell is lost when the file is saved ",
+              "as CSV. Record what the colour meant in a column (Necrotic, Removal_Reason).")
+    ),
+    h4("Animals, arms and cages"),
+    tags$ul(
+      tags$li(strong("Give every animal an ID it keeps for the whole study"), " and that no other animal ",
+              "in the study has. Ear-punch codes repeat from cage to cage: if you use them, add the cage to ",
+              "the ID (C2-R1), so that no two animals in an arm share one."),
+      tags$li(strong("Spell each arm the same way on every row"), ": \u201cVehicle\u201d, \u201cvehicle\u201d ",
+              "and \u201cVehicle \u201d (with a trailing space) are three arms to the dashboard."),
+      tags$li(strong("Record the cage"), " each animal lives in, and whether animals or whole cages were ",
+              "assigned to the arms. Animals that share a cage are not independent, and the analyses ",
+              "need to know.")
+    ),
+    h4("Measurements"),
+    tags$ul(
+      tags$li(strong("Write dates as YYYY-MM-DD"), " (2025-03-14). 03/04/2025 is 3 April in one country ",
+              "and 4 March in another."),
+      tags$li(strong("Record the caliper length and width"), " in mm, the longer one as the length, rather ",
+              "than only a volume you calculated: the dashboard calculates the volume, and anyone can ",
+              "check it."),
+      tags$li(strong("0 and blank are different"), ": record 0 when you looked and found no palpable ",
+              "tumour, and leave the cell empty when the animal was not measured."),
+      tags$li(strong("Weigh the animals on the measurement days"), ", in grams, so each weight sits on the ",
+              "same row as that day's tumour."),
+      tags$li(strong("Measure without knowing the arm"), " where you can (cage cards that show only a code), ",
+              "and have the same person measure throughout when possible.")
+    ),
+    h4("When an animal leaves the study"),
+    tags$ul(
+      tags$li("On its last row, record ", strong("why"), " (Removal_Reason: \u201cTumour volume limit\u201d, ",
+              "\u201cBody condition\u201d, \u201cFound dead\u201d, \u201cEnd of study\u201d) and, for survival, ",
+              strong("whether it reached the endpoint"), " (Survival_Censor: 1 if it did, 0 if not)."),
+      tags$li("Keep its rows. An animal removed early still tells the analysis how its tumour grew, and ",
+              "removing it biases the arm toward the animals that stayed.")
+    ),
+    h4("Keeping the records"),
+    tags$ul(
+      tags$li(strong("Keep the raw file unchanged"), ". Correct mistakes in a copy, and note each ",
+              "correction (what, when, why) in a log beside it."),
+      tags$li(strong("Save as CSV, UTF-8"), " for the dashboard, and keep the original spreadsheet too."),
+      tags$li(strong("Write down what each column means"), ", with its unit, in a short data dictionary ",
+              "kept with the file, and back the files up in more than one place."),
+      tags$li("Before analysing, read the ", strong("Data check"), " on the Data tab: it lists duplicate ",
+              "measurements, negative volumes, large jumps and missed measurements, with each row's line ",
+              "in the file.")
+    ),
+
+    hr(),
+
     # \u2500\u2500 Analysis modules \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
     h3(icon("book"), " Key Concepts"),
 
