@@ -59,7 +59,7 @@ add_surv_download_handlers <- function(input, output, session, rv, km_plot_r) {
     content = function(file) {
       shinyjs::runjs("window.trackDownload('survival', 'table', 'csv');")
       ef <- surv_effects(rv$surv_results)   # R22.2: Bayesian runs too
-      if (!is.null(ef)) write.csv(ef$table, file, row.names = FALSE)
+      if (!is.null(ef)) write.csv(csv_safe(ef$table), file, row.names = FALSE)
     }
   )
 
@@ -68,7 +68,7 @@ add_surv_download_handlers <- function(input, output, session, rv, km_plot_r) {
     content = function(file) {
       shinyjs::runjs("window.trackDownload('survival', 'table', 'csv');")
       req(rv$surv_results$km_fit)
-      write.csv(surv_risk_table(rv$surv_results$km_fit), file, row.names = FALSE)
+      write.csv(csv_safe(surv_risk_table(rv$surv_results$km_fit)), file, row.names = FALSE)
     }
   )
 

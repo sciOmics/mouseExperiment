@@ -152,7 +152,9 @@ test_that("R20-Z: a Bayesian run's script names the fit the worker made", {
   expect_silent(parse(text = s))
   expect_true(any(grepl("result <- bayesian_tumor_growth(", s, fixed = TRUE)))
   expect_true(any(grepl("n_chains = 2L", s, fixed = TRUE)))
-  expect_true(any(grepl("seed is the package default", s, fixed = TRUE)))
+  # 0.70.0 passes the seed to the worker (F25.7), so the script writes it.
+  expect_true(any(grepl("seed is in the call", s, fixed = TRUE)))
+  expect_true(any(grepl("seed = 42L", s, fixed = TRUE)))
   # The script's call has exactly the worker's arguments.
   call <- parse(text = s)[[grep("bayesian_tumor_growth", vapply(parse(text = s), function(e)
     paste(deparse(e), collapse = ""), ""))[1]]]

@@ -86,11 +86,11 @@ resolve_comparison_spec <- function(comparison_family,
   }
 
   if (!supports_joint && p_adjust_method %in% c("dunnett", "tukey")) {
-    stop("p_adjust_method = '", p_adjust_method, "' requires comparisons from ",
-         "a single fitted model. The AUC path uses independent Welch t-tests, ",
-         "which have no common error term or joint covariance, so Tukey and ",
-         "Dunnett are undefined there. Use 'bonferroni', 'holm', 'fdr', or ",
-         "'none'.", call. = FALSE)
+    # R25.45 (review 9): the AUC path has not used Welch t-tests since R20.4.
+    stop("p_adjust_method = '", p_adjust_method, "' is not available for the AUC ",
+         "path, which compares arms by the ratio of their areas, from draws of the ",
+         "endpoint model; Tukey and Dunnett are not implemented there. Use ",
+         "'bonferroni', 'holm', 'fdr', or 'none'.", call. = FALSE)
   }
 
   # emmeans applies tukey / mvt itself using the joint covariance; the p-value

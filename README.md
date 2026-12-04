@@ -10,9 +10,9 @@ An R package for statistical analysis of mouse tumor growth experiments. Covers 
 - **Drug synergy** — Bliss Independence with bootstrap intervals, plus an over-time variant
 - **Dose-response** — Hill / Emax curve fitting (drc) for one agent's dose series, EC50 with a log-dose interval, two-sided Jonckheere–Terpstra trend test
 - **Therapeutic window** — TGI against worst weight loss per arm, each with an interval, plus a tolerability flag at a declared threshold
-- **Power analysis** — Analytic (t-test / ANOVA) and LMM simulation; multiplicity- and attrition-aware (`n_comparisons`, `dropout_rate`)
+- **Power analysis** — Analytic for a volume endpoint (a t-test per comparison with the control, Dunnett or Bonferroni) and for a survival endpoint (log-rank, Schoenfeld), and LMM simulation; multiplicity- and attrition-aware (`n_comparisons`, `dropout_rate`)
 - **Randomisation tests** — `trajectory_permutation_test()` tests the treatment × time interaction without the denominator-df or normality approximations. You declare the unit of randomisation via `perm_spec(unit = "mouse" | "cage")`, because a permutation test is only valid if it mirrors how the study randomised; small designs are enumerated exhaustively for an exact p-value, and the design's resolution floor is reported so a null result cannot be over-read
-- **Bayesian diagnostics** — Rhat, ESS, NUTS divergences / max_treedepth / E-BFMI, Bayes R², PPC coverage, PSIS-LOO with Pareto-k, posterior P(effect ≠ 0)
+- **Bayesian diagnostics** — Rhat, ESS, NUTS divergences / max_treedepth / E-BFMI, Bayes R², PPC coverage, PSIS-LOO with Pareto-k, posterior probability of direction (`P_direction`)
 - **Comprehensive plots** — KM curves, growth trajectories, synergy bar charts, dose-response curves, forest plots, MCMC diagnostics
 - **Config helpers** — `tg_priors()` and `tg_mcmc()` bundle prior + MCMC arguments so Bayesian entry-point signatures stay readable
 - **Dashboard** — `run_dashboard()` opens an interactive Shiny app: upload a CSV file or an Excel workbook, map its columns and run each analysis from the browser, with downloadable tables and plots, an HTML report for each analysis and for the whole study, and an R script that reproduces each run. The hosted version is at [mouseexperiment.com](https://mouseexperiment.com)
@@ -140,7 +140,8 @@ surv <- survival_statistics(per_animal, time_column = "Time",
                             event_column = "Event", reference_group = "Vehicle",
                             verbose = FALSE)
 surv$results               # hazard ratios, intervals, p-values, medians
-surv$method_used           # "coxphf" (Firth) by default
+surv$method_used           # "coxphf" here: two arms have no events, so Firth's
+                           # penalized Cox is used; otherwise "cox"
 ```
 
 ```r
@@ -273,8 +274,8 @@ apriori_power_simulation(n_per_group = c(6L, 10L), n_simulations = 50L, seed = 1
 | Function | Description |
 |----------|-------------|
 | `tg_priors(strength, b, intercept, sd, sigma)` | Prior-config object — bundles the five prior arguments |
-| `tg_mcmc(chains, warmup, iter, seed, backend)` | MCMC-config object — bundles the four MCMC arguments |
-| `clear_compiled_model_cache()` | Empties the session's cache of compiled Stan models; a fit whose model has the same structure as an earlier one reuses its compiled model and skips the ~20 s compile (v0.28.0) |
+| `tg_mcmc(chains, warmup, iter, seed, backend)` | MCMC-config object — bundles the five MCMC arguments |
+| `clear_compiled_model_cache()` | Empties the session's cache of compiled Stan models; a fit whose model has the same structure as an earlier one reuses its compiled model and skips the compile, about 25 s (v0.28.0) |
 
 ### Preparing data
 The dashboard prepares an upload with these, in this order; its R script can replay them.

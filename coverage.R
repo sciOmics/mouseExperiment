@@ -5,12 +5,13 @@
 #   Rscript coverage.R --bayes   # include the Bayesian paths (slow: Stan compiles)
 #   Rscript coverage.R --html    # also write HTML report (covr_report.html)
 #
+#   Rscript coverage.R --filter=REGEX   # only the matching test files
+#
 # Output is a `covr::package_coverage()` result with line-, branch-, and
 # function-level coverage rolled up per file plus the overall total.
-# Functions with Bayesian fits are excluded by default because `brms::brm()`
-# requires Stan compilation that won't fit in a quick coverage run — they're
-# present in the test suite but the long path isn't exercised on each run.
-# Drop the `function_exclusions` argument to measure them too (slow).
+# The Bayesian test files (test-bayesian*) are left out by default because
+# `brms::brm()` requires Stan compilation that won't fit in a quick coverage
+# run. Use --bayes to run them too (slow).
 #
 # CI tip: piping the printed result through `grep "Coverage:"` gives a
 # single-line summary suitable for a build status check.
@@ -24,47 +25,37 @@
 # heaviest and most defect-prone surface -- CODE_REVIEW.md R3-L found two Critical
 # bugs in them that had survived five releases -- so a headline number computed
 # with them excluded flatters the package. Treat the figure this script prints as
-# "coverage of the non-Bayesian surface", and run without `function_exclusions`
-# (slow: every Stan model compiles) before making any claim about overall
-# coverage.
+# "coverage of the non-Bayesian surface", and run with --bayes (slow: every
+# Stan model compiles) before making any claim about overall coverage.
 
 stopifnot(requireNamespace("covr", quietly = TRUE))
-suppressMessages({
-  library(covr); library(testthat); library(mouseExperiment)
-})
 
 args <- commandArgs(trailingOnly = TRUE)
 want_html     <- "--html"  %in% args
 # Bayesian coverage requires compiling every Stan model -- slow, but the only
 # honest way to quote an overall figure. Off by default.
 include_bayes <- "--bayes" %in% args
+# --filter=REGEX limits the test files (as testthat's filter), e.g. to try
+# the script on one file.
+filter_arg <- sub("^--filter=", "", grep("^--filter=", args, value = TRUE))
 
-# `covr::package_coverage(function_exclusions = ...)` fails inside covr's own
-# exclude() machinery on this package ("operations are possible only for numeric,
-# logical or complex types", from Ops.data.frame on the exclusion list). Use
-# file_coverage(), which pairs source files to test files directly and bypasses
-# that path entirely.
-# ALL source files must be listed: file_coverage() only makes the listed files
-# available, and the tests call package internals across file boundaries
-# (make_mouse_key, synergy_bliss_expected, me_result_meta, ...). Excluding a
-# source file therefore breaks the tests rather than merely omitting it from the
-# report. Only the TEST files are filtered.
-src_files <- list.files("R", pattern = "[.]R$", full.names = TRUE)
-tst_files <- list.files("tests/testthat", pattern = "^test-.*[.]R$",
-                        full.names = TRUE)
+# R25.45 (review 12.2): covr::file_coverage() sourced the R files and the
+# tests into one environment. It stopped at the first failing test, and the
+# roughly 55 test files that reach internals through asNamespace() /
+# getNamespace("mouseExperiment") read the installed, uninstrumented package,
+# so their lines counted as not covered. package_coverage(type = "none",
+# code = ...) installs an instrumented copy and runs the tests against it,
+# through testthat, which does not stop at a failure and loads the helpers.
+test_dir <- normalizePath("tests/testthat")
+filter <- if (length(filter_arg)) filter_arg else if (include_bayes) NULL else "^(?!bayesian)"
+code <- sprintf(paste0(
+  'Sys.setenv(NOT_CRAN = "true"); ',
+  'testthat::test_dir(%s, package = "mouseExperiment", load_package = "installed", ',
+  'stop_on_failure = FALSE, reporter = "summary"%s)'),
+  deparse(test_dir),
+  if (is.null(filter)) "" else sprintf(", filter = %s, perl = TRUE", deparse(filter)))
 
-if (!include_bayes) {
-  tst_files <- tst_files[!grepl("/test-bayesian", tst_files)]
-}
-
-# file_coverage() sys.source()s each test file directly; unlike test_dir() it does
-# NOT load helper-*.R first, so every fixture (make_tg_simple, make_bw_simple, ...)
-# would be missing. Prepend them.
-helper_files <- list.files("tests/testthat", pattern = "^helper-.*[.]R$",
-                           full.names = TRUE)
-tst_files <- c(helper_files, tst_files)
-
-cov <- covr::file_coverage(source_files = src_files, test_files = tst_files)
+cov <- covr::package_coverage(".", type = "none", code = code, quiet = TRUE)
 
 cat(sprintf("\n%s LINE COVERAGE: %.1f%%\n",
             if (include_bayes) "OVERALL" else "NON-BAYESIAN TESTS ONLY",

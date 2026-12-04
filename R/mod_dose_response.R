@@ -1081,7 +1081,7 @@ dose_response_server <- function(id, rv) {
     filename = function() paste0("dose_response_summary_", format(Sys.time(), "%Y%m%d_%H%M%S"), ".csv"),
     content  = function(file) {
       req(rv$dr_results, !isTRUE(rv$dr_results$error))
-      write.csv(as.data.frame(rv$dr_results$summary_table), file, row.names = FALSE)
+      write.csv(csv_safe(as.data.frame(rv$dr_results$summary_table)), file, row.names = FALSE)
     }
   )
 
@@ -1114,7 +1114,7 @@ dose_response_server <- function(id, rv) {
     content  = function(file) {
       req(rv$dr_results, !isTRUE(rv$dr_results$error))
       out <- dr_stats_table(rv$dr_results)
-      write.csv(out, file, row.names = FALSE)
+      write.csv(csv_safe(out), file, row.names = FALSE)
     }
   )
 

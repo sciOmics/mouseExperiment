@@ -5,6 +5,119 @@ All notable changes to the mouseExperiment package will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.71.0] - 2026-12-04
+
+Documentation and tests, and the minor items of the review (R25.40, R25.41, R25.45).
+
+### Documentation and tests (R25.40, R25.41)
+- **The documentation is corrected against the code.**
+  - `docs/METHODS.md` gives the fields the functions return (tumor growth, survival, body weight, dose response). A Date time column is an error, not converted. `aft_survival()` (not a Bayesian AFT) is the alternative when hazards are not proportional. The simulation argument is `n_simulations`.
+  - `docs/BAYESIAN.md` has the field names as returned (`Bulk_ESS`, `P_direction`, the one-row `nuts_diagnostics`) and measured timings.
+  - `docs/dashboard/DATA_FORMAT.md` describes the checks that exist, the six volume formulas and the file types.
+  - The README: Firth's method only where an arm has no events; the analytic power methods as they are; the Bayesian example converges as written.
+  - Where they said Bayesian intervals are "more honest" at small samples, they now say what the review measured.
+- **Reference-value tests** (`test-r25-reference-values.R`):
+  - Firth's estimate against `coxphf`, and Cox against `summary(coxph)`;
+  - an enumerated randomization design;
+  - the interval quantiles of synergy, the therapeutic window, the EC50 and growth delay;
+  - the four arguments that were being ignored;
+  - a volume exactly at the limit.
+
+  Each of the 12 one-line mutations that survived the suite in the review now fails it.
+
+### Changed: reading and checking data
+- **`read_study_csv()`** skips Excel's `sep=;` line and title lines above the header, with a note
+  naming them. An ID or cage written like a number in exponent form ("1E2") stays a label (it
+  became 100). A line with the wrong number of fields is named by its line in the file; with
+  blank lines above it, the number was too small.
+- **`study_days()`** reads dates written 24-Mar-25, as Excel displays a typed date (the year is
+  20yy).
+- **`calculate_volume()`** says in how many rows it swapped a width larger than the length. A
+  negative length, width or height gives a missing volume with a warning; it gave a positive
+  volume. The help says that the sphere formula takes the shorter of the two as the diameter.
+- **Event columns of Yes/No or TRUE/FALSE** are read as 1 and 0 by `survival_events()`,
+  `aft_survival()` and `check_study_data()`. They became missing, and then "no animal has an
+  event" or "no arms".
+- **One arm, or one animal in an arm,** stops `tumor_growth_statistics()`,
+  `analyze_body_weight()` and `aft_survival()` with a message that says so. One arm stopped inside
+  the contrasts; an arm of one animal got a p of 1 from a test with no degrees of freedom.
+- **`tumor_growth_statistics()`:**
+  - Negative volumes are analysed as 0, with a warning. They were floored silently on the log
+    scale, gave NaN on the square-root scale, and entered the AUC as negative.
+  - With `model_type = "auc"`, the mixed model is no longer fitted first. It was not used, but
+    its warnings showed and its failure stopped the AUC.
+  - `necrotic_handling = "covariate"` warns that it applies to the mixed model only.
+- **The AUC window starts on the first day on which every arm has been measured.** It started
+  on the study's first day, so an arm that started later was integrated over days its fitted
+  curve was extrapolated to. The result's note says when this happens. This changes the AUC
+  only for studies whose arms start on different days.
+- **`analyze_body_weight()`** warns about an animal weighed twice on one day. A file pasted
+  twice made the standard errors smaller without a word.
+- **`weight_loss_threshold()`**
+  - It refuses a threshold that is not between 0 and 1. A threshold of 15 (a percent, not a
+    fraction) was accepted and found no events.
+  - It warns when an animal has no weight on its first day (or on `baseline_day`), so that its
+    baseline is a later weighing.
+
+### Changed: statistics and reproducibility
+- **The power simulation's defaults are a moderate effect, measured twice a week.**
+  - New defaults for `apriori_power_simulation()` and the Power tab:
+    - control growth 0.12/day;
+    - effect 0.04/day, so treated tumors are about 40% smaller than the control's at day 14;
+    - animal slope SD 0.03 and residual SD 0.15;
+    - measurements every 3 days, from day 0 to day 21.
+  - Power is about 0.43, 0.65, 0.80 and 0.85 at 5, 8, 10 and 12 animals per arm.
+  - The old defaults (a 75% smaller tumor, measured daily with little noise) gave 80% power at 5 animals per arm.
+  - The tab now says that no cage structure is simulated.
+- **Bayesian convergence covers every parameter.** `mcmc_diagnostics` (and its `Converged` and `ESS_Adequate` flags) now includes the group-level SDs (the cage and animal SDs) and the family's sigma or shape. Before, it covered the fixed effects only, and a fit's lowest ESS was often the cage SD.
+- **`bayesian_survival()`'s hazard ratio has a credible interval** (`HR_Lower`, `HR_Upper`), from the same draws as the time ratio. The help now says the HR is computed per draw; it had said "the posterior-median shape". The intervals are named as what they are: equal-tailed on Survival, and HPD (from emmeans) on Tumor Growth.
+- **With censored times, `bayesian_survival()` leaves out the posterior predictive coverage and Bayes R-squared, with a note** (`fit_checks_note`). Neither measures the fit then: coverage of the uncensored times read 18/66/91% at the 50/80/95% levels for a correctly specified Weibull, and R-squared rises with censoring.
+- **`tg_priors()` warns when it would ignore a prior.** For example, `tg_priors(strength = "weakly_informative", sd = 1)` was its own help example, and the `sd` did nothing: the `b`, `intercept`, `sd` and `sigma` priors apply only with `strength = "manual"`. The examples are corrected.
+- **A server can cap how many processes a Bayesian fit uses.** Set the option `mouseExperiment.cores`, the environment variable `MOUSEEXPERIMENT_CORES`, or `mc.cores`. The default is still one process per chain.
+- **Survival wording:**
+  - A non-significant `cox.zph` reads "No evidence against proportional hazards", with the number of events and a caveat about power. It used to read "PH assumption OK".
+  - R's printout of the Cox model above the table is labeled as unadjusted, without significance stars; the table below it is corrected.
+  - The MCMC help gives the ESS threshold as 400 over all chains, not "per chain".
+- **The Results tab:**
+  - Each run says what it was: Tumor Growth runs name their correction, and power runs name the method, the endpoint, what was solved for and the effect. Every power run used to read "apriori_analytic".
+  - Downloading several runs can include the original file, so each R script starts from it.
+- **The R script:**
+  - With its data file missing, it says to run it from the unzipped folder, instead of R's "cannot open file".
+  - It no longer writes `Rplots.pdf` when run with `Rscript`.
+  - It rebuilds each animal's growth rates and the survival risk table.
+  - For a Bayesian fit, it says the seed is in the call.
+
+### Changed: the dashboard
+- **Wording.** Review IDs ("R14.3:") and old version numbers are gone from the text a user reads. The Tumor Growth summary gives the cage design and the comparison family in words ("each cage holds one arm, and each arm has two or more cages"; "each arm against Vehicle"), not as codes. The growth-delay summary shows its table as the Delay tab does ("not reached", not `Inf`).
+- **Comparisons table.** The repeated columns are gone from the screen: `p.value` (the same as the adjusted or raw p), the adjusted interval when it equals the interval shown, and four columns with one value each, now a note under the title. Downloads keep every column. In the CSV files and the HTML report, interval columns carry their level ("Lower 95% CI"), as on screen since 0.50.0.
+- **Extrapolated growth curves are off by default.** Volumes projected after an animal left the study reached 8,800 mm³ for animals removed at a volume limit. They remain an option.
+- **Synergy's first guess** takes the single agents named in the combination's name ("Drug_A Mid + Drug_B" gives Drug_A Mid and Drug_B), instead of the first two other arms, which on the All Features demo were two doses of one drug.
+- **Help** has a table of contents.
+- **Errors a biologist can act on.** An empty treatment cell, a single arm left after exclusions, a column name with spaces, doses written "30 mg/kg", and data with no rows now each say what to do, instead of R's message. The dashboard says "the Square Root data transformation" where the package says `transform = "sqrt"`.
+
+### Fixed
+- **`tumor_doubling_time()` counted missing volumes toward its three-point minimum.** An animal
+  with two measured volumes got a doubling time with r^2 = 1. This also feeds the specific
+  growth delay.
+- The help for `tumor_growth_statistics()` describes the `permutation_test` it returns.
+- **Three seeded paths no longer leave a fixed random-number state behind** in a session that had none: the randomization test, the cage-level permutation log-rank and the synergy bootstrap. In such a session, the next `runif(1)` used to give the same value in every session. The caller's state is now restored, as `perm_spec()`'s help said it was.
+- `survival_statistics()`'s help:
+  - It lists every field the function returns.
+  - It no longer says the reference defaults to the first arm alphabetically. It is the arm named as a control, or an error.
+- **The AUC plot moved its points up and down.** `plot_auc()` jittered the AUC values vertically as well as sideways, so each point was drawn up to 40 % of the axis's resolution away from its value. Only the sideways jitter remains.
+- **A deprecated `legend.position`** in `plot_tumor_growth()` warned on every plot under ggplot2 3.5 and later.
+- **Exported tables** write a text cell that begins with `=`, `+`, `-` or `@` with a leading `'`, so that Excel shows it as text (an arm named "+aPD1" was read as a formula). The README in the ZIP says so; the data files the R script reads are unchanged.
+- Links that open a new tab carry `rel="noopener"`.
+- The AUC path's error for Tukey or Dunnett no longer says it uses Welch t-tests, and the `apriori_survival_power()` example no longer calls a hazard ratio of 0.3 a halving.
+- `survival_statistics()` with a single arm stops with a message that says so, instead of "There is only 1 group".
+- The dose-response box plot (`dose_response_statistics()`) jittered volumes vertically; the Kaplan-Meier legend "in the plot" used the deprecated numeric `legend.position`.
+- The Tumor Growth tab no longer calls the randomization test exact (it is exact only when every relabeling is enumerated), and describes the Bayesian comparison intervals as highest-posterior-density intervals, not 2.5% and 97.5% bounds.
+
+### Tests and tooling (R25.45)
+- `coverage.R` runs the tests through `covr::package_coverage(type = "none")`. It no longer stops at the first failing test, and it measures the test files that reach internals through the namespace. `--filter=` runs part of the suite.
+- Tests that checked only their own reference computation now check the package: the Kaplan-Meier medians, the log-rank label, and the Jonckheere-Terpstra p-value against clinfun on the analysed data. A renamed result field fails instead of skipping. The plot tests check what is drawn, which found the AUC jitter above. The README examples must run without warnings, and the Bayesian examples run (outside CRAN) and converge as written.
+- The vignette names the data's cages correctly, shows `firth_reason`, and prints a compact comparisons table.
+
 ## [0.70.0] - 2026-12-04
 
 The dashboard: many arms, stale results, layout, accessibility, the record of a run, feedback,

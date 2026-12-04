@@ -443,7 +443,8 @@ create_dose_plots <- function(analysis_data, summary_stats, dose_column = "Dose"
                                  ggplot2::aes(x = factor(.data[[dose_column]]),
                                               y = .data[[volume_column]])) +
     ggplot2::geom_boxplot(outlier.shape = NA) +
-    ggplot2::geom_jitter(width = 0.2, alpha = 0.6) +
+    # Sideways only: a vertical jitter moved each volume off its value (R25.45).
+    ggplot2::geom_jitter(width = 0.2, height = 0, alpha = 0.6) +
     ggplot2::labs(title = "Tumor Volume by Dose Level",
                 x = "Dose", y = "Tumor Volume") +
     ggplot2::theme_minimal()

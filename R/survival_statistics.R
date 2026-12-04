@@ -39,7 +39,9 @@
 #' @param dose_column Optional dose column. A treatment given at more than one
 #'   dose is analysed as one arm per dose, labelled "<treatment> <dose>"
 #'   (CODE_REVIEW.md R20.30). Default: NULL
-#' @param reference_group Treatment group to use as reference. Default: NULL (uses first alphabetically)
+#' @param reference_group Treatment group to use as reference. Default NULL:
+#'   the arm whose name marks it as a control ("Vehicle", "Control",
+#'   "Untreated" and the like); an error when no arm, or more than one, does.
 #' @param firth_correction Whether to apply Firth's correction for separation issues. Default: TRUE
 #' @param p_adjust_method Multiplicity adjustment applied across the k-1
 #'   treatment-vs-reference comparisons: "bonferroni" (default), "holm", "fdr"
@@ -64,7 +66,25 @@
 #'   \item{ph_test}{A \code{cox.zph} object (Schoenfeld-residual proportional-hazards
 #'     test) when the standard Cox path is used; \code{NULL} for the Firth and
 #'     log-rank fallbacks. A small global p-value indicates the PH assumption is
-#'     violated and hazard ratios should be interpreted with caution.}
+#'     violated and hazard ratios should be interpreted with caution. A large
+#'     one is no evidence that the hazards are proportional: with few events
+#'     the test has little power.}
+#'   \item{c_index}{The concordance (C-index) of the Cox model, with its
+#'     variance; Cox path only.}
+#'   \item{survival_data}{The data analysed: \code{Time}, \code{Event},
+#'     \code{Treatment}.}
+#'   \item{firth_reason}{Why Firth's correction was used, or \code{NULL}.}
+#'   \item{randomisation_unit}{The unit of randomisation, "mouse" or "cage".}
+#'   \item{cage_structure}{How animals are housed (from the cage column).}
+#'   \item{cage_permutation}{With \code{randomisation_unit = "cage"}: each
+#'     arm's cage-level permutation log-rank p-value, the number of
+#'     assignments, whether it was exact, and the smallest attainable p-value
+#'     before and after the multiplicity correction.}
+#'   \item{cage_caveat}{With animals randomised individually but housed one
+#'     arm per cage: a note that the p-values treat cage-mates as
+#'     independent; otherwise \code{NULL}.}
+#'   \item{meta}{What kind of result this is (see the package's result
+#'     classes).}
 #' }
 #'
 #' @details
@@ -224,6 +244,8 @@ survival_statistics <- function(df,
   treatment_groups <- unique(df[[treatment_column]])
   reference_group <- me_resolve_reference(treatment_groups, reference_group,
                                           "survival_statistics")
+  # R25.45 (review 1.10): one arm gave survival's "There is only 1 group".
+  me_check_arm_sizes(df, treatment_column, fn = "survival_statistics", min_animals = 1L)
   
   # Check cage distribution
   check_cage_distribution(df, treatment_column, cage_column, verbose = verbose)
@@ -580,13 +602,9 @@ cage_permutation_logrank <- function(df, group, reference_group,
   stats <- if (exact) {
     vapply(utils::combn(cage_ids, n_trt, simplify = FALSE), stat_for, numeric(1))
   } else {
-    old_seed <- if (exists(".Random.seed", envir = .GlobalEnv)) {
-      get(".Random.seed", envir = .GlobalEnv)
-    } else NULL
-    on.exit(if (!is.null(old_seed)) assign(".Random.seed", old_seed, envir = .GlobalEnv),
-            add = TRUE)
-    me_set_seed(seed)   # R22.1
-    vapply(seq_len(n_perm), function(i) stat_for(sample(cage_ids, n_trt)), numeric(1))
+    # R22.1; R25.45: the caller's RNG state comes back, also when there was none.
+    me_with_seed(seed, vapply(seq_len(n_perm), function(i) stat_for(sample(cage_ids, n_trt)),
+                              numeric(1)))
   }
   stats <- stats[is.finite(stats)]
   tol <- 1e-9
@@ -875,18 +893,12 @@ fit_survival_model <- function(df, surv_obj, cox_formula, treatment_column, trea
             )
           } else NULL
           if (is.null(lt)) {
-            withr_seed <- 20260729L
-            old_seed <- if (exists(".Random.seed", envir = .GlobalEnv)) {
-              get(".Random.seed", envir = .GlobalEnv)
-            } else NULL
-            me_set_seed(withr_seed)   # R22.1
-            lt <- coin::logrank_test(
+            # R22.1; R25.45: the caller's RNG state comes back, also when there
+            # was none, and also when the test fails.
+            lt <- me_with_seed(20260729L, coin::logrank_test(
               pair_formula, data = pair_data,
               distribution = coin::approximate(nresample = 20000L)
-            )
-            if (!is.null(old_seed)) {
-              assign(".Random.seed", old_seed, envir = .GlobalEnv)
-            }
+            ))
           }
           as.numeric(coin::pvalue(lt))
         } else {

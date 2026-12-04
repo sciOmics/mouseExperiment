@@ -441,7 +441,7 @@ survivalUI <- function(id) {
               tags$ul(
                 tags$li(strong("chisq"), " \u2014 Schoenfeld-residual test statistic per covariate, plus a GLOBAL row."),
                 tags$li(strong("df"), " \u2014 degrees of freedom for the test."),
-                tags$li(strong("p"), " \u2014 p-value. < 0.05 in the GLOBAL row means the PH assumption is rejected at the 5 % level.")
+                tags$li(strong("p"), " \u2014 p-value. < 0.05 in the GLOBAL row means the PH assumption is rejected at the 5 % level. A larger p is no evidence against it, not evidence for it: with few events the test has little power.")
               ),
               em("Only available for the standard Cox path. NA for Firth (coxphf) and log-rank fallbacks.")
             ),
@@ -456,7 +456,7 @@ survivalUI <- function(id) {
               "Each panel shows the smoothed Schoenfeld residuals for one ",
               "covariate against transformed survival time. ",
               strong("Flat horizontal smoother around 0 (within the shaded CI band)"),
-              " = PH assumption met for that term. ",
+              " = no sign of a time-varying effect for that term. ",
               strong("Monotonic trend"),
               " = the hazard ratio drifts over time (treatment effect ",
               "strengthens or weakens). ",
@@ -495,9 +495,9 @@ survivalUI <- function(id) {
                 "samples before interpreting results.",
                 tags$ul(
                   tags$li(strong("Rhat"), " \u2014 potential scale-reduction factor; values > 1.01 indicate non-convergence."),
-                  tags$li(strong("Bulk_ESS"), " \u2014 bulk effective sample size; aim for > 400 per chain."),
+                  tags$li(strong("Bulk_ESS"), " \u2014 bulk effective sample size, over all chains; aim for 400 or more (ESS_Adequate)."),
                   tags$li(strong("Tail_ESS"), " \u2014 tail ESS; important for credible interval accuracy."),
-                  tags$li(strong("Converged"), " \u2014 TRUE when R\u0302 \u2264 1.01.")
+                  tags$li(strong("Converged"), " \u2014 TRUE when R\u0302 \u2264 1.01. The table lists the fixed effects, the group-level SDs (such as the cage SD) and the shape, so each is checked.")
                 ),
                 em("If Rhat > 1.01, try increasing iterations or chains before reporting results.")
               ),
@@ -1242,9 +1242,12 @@ survival_server <- function(id, rv) {
           inplot_tl = c("left","top"),  inplot_tr = c("right","top"),
           inplot_bl = c("left","bottom"), inplot_br = c("right","bottom"),
           c("center","center"))
+        # "inside" with its own coordinates: a numeric legend.position is
+        # deprecated since ggplot2 3.5.0 (R25.45).
         km_obj$plot <- km_obj$plot +
           ggplot2::theme(
-            legend.position      = coord,
+            legend.position      = "inside",
+            legend.position.inside = coord,
             legend.justification = just,
             legend.background    = ggplot2::element_rect(
               fill = scales::alpha("white", 0.8), colour = NA))
@@ -1281,7 +1284,18 @@ survival_server <- function(id, rv) {
                    collapse = "\n"))
     }
     if (is.null(rv$surv_results$model)) return("Model not available")
-    paste(capture.output(summary(rv$surv_results$model)), collapse = "\n")
+    # R25.45 (review 2.6): R's print of the model, above the table, showed
+    # unadjusted p-values with significance stars; it is labelled as such,
+    # without the stars.
+    m <- rv$surv_results$model
+    adj <- rv$surv_results$results$P_Adjust_Method[1] %||% "bonferroni"
+    printed <- if (inherits(m, "coxph")) {
+      utils::capture.output(print(summary(m), signif.stars = FALSE))
+    } else utils::capture.output(summary(m))
+    paste(c(sprintf(paste("The fitted model, as R prints it. Its p-values are NOT corrected for",
+                          "multiple comparisons; the table below gives them corrected (%s)."), adj),
+            "", printed),
+          collapse = "\n")
   })
 
   # C-index + PH-check summary panel (frequentist Cox path only).
@@ -1326,10 +1340,15 @@ survival_server <- function(id, rv) {
             sprintf("global cox.zph p = %.4f (< 0.05). ", gp),
             "Inspect the PH Assumption tab for details; reported HRs / CIs may be misleading.")
         } else if (is.finite(gp)) {
-          parts$ph <- shiny::div(class = "alert alert-success",
-            shiny::icon("check-circle"),
-            shiny::strong(" PH assumption OK: "),
-            sprintf("global cox.zph p = %.4f (\u2265 0.05).", gp))
+          # R25.45 (review 2.6): a non-significant test with few events is no
+          # evidence that the hazards are proportional.
+          n_ev <- suppressWarnings(sum(rv$surv_results$survival_data$Event == 1L, na.rm = TRUE))
+          parts$ph <- shiny::div(class = "alert alert-info",
+            shiny::icon("circle-info"),
+            shiny::strong(" No evidence against proportional hazards: "),
+            sprintf("global cox.zph p = %.4f (\u2265 0.05)%s. ", gp,
+                    if (is.finite(n_ev) && n_ev > 0) sprintf(", from %d events", n_ev) else ""),
+            "The test has little power with few events, so this does not show that the hazards are proportional.")
         }
       }
     }

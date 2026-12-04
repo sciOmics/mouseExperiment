@@ -410,15 +410,7 @@ trajectory_permutation_test <- function(df,
   lrt_p_asym <- stats::pchisq(observed, df = df_lrt, lower.tail = FALSE)
 
   # ── Permute ────────────────────────────────────────────────────────────────
-  if (!is.null(spec$seed)) {
-    old_seed <- if (exists(".Random.seed", envir = .GlobalEnv)) {
-      get(".Random.seed", envir = .GlobalEnv)
-    } else NULL
-    on.exit({
-      if (!is.null(old_seed)) assign(".Random.seed", old_seed, envir = .GlobalEnv)
-    }, add = TRUE)
-    me_set_seed(spec$seed)   # R22.1
-  }
+  me_local_seed(spec$seed)   # R22.1; R25.45: the caller's state comes back
 
   unit_names <- names(unit_labels)
   base_labels <- unname(unit_labels)
@@ -647,4 +639,32 @@ me_perm_table <- function(pt) {
       stringsAsFactors = FALSE))
   }
   out
+}
+
+
+#' Set a seed for the rest of the calling function, then put the RNG back
+#'
+#' CODE_REVIEW.md R25.45 (review 3.3): three seeded paths saved the caller's
+#' `.Random.seed` and put it back only when there had been one, so a session
+#' that had not used random numbers yet was left with the fixed state, and its
+#' next `runif(1)` was the same in every session. Here a state that did not
+#' exist is removed again, as `me_with_seed()` does for one expression.
+#' @param seed An integer seed, or NULL for no change.
+#' @param frame The function whose exit restores the state.
+#' @noRd
+#' @keywords internal
+me_local_seed <- function(seed, frame = parent.frame()) {
+  if (is.null(seed)) return(invisible(NULL))
+  had <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
+  old <- if (had) get(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
+  restore <- function() {
+    if (had) {
+      assign(".Random.seed", old, envir = .GlobalEnv)
+    } else if (exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)) {
+      rm(".Random.seed", envir = .GlobalEnv)
+    }
+  }
+  do.call(base::on.exit, list(as.call(list(restore)), TRUE, FALSE), envir = frame)
+  me_set_seed(seed)
+  invisible(NULL)
 }

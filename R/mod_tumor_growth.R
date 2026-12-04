@@ -918,7 +918,7 @@ tumor_growth_server <- function(id, rv) {
       summary_lines <- c(summary_lines,
         "",
         "CAGE STRUCTURE:",
-        paste("  Detected design:", cage_struct),
+        paste("  Detected design:", pretty_cage_structure(cage_struct)),
         paste("  Cage entered as:",
               summary_list$model_specification$cage_placement %||% "(unknown)"),
         icc_line,
@@ -932,8 +932,11 @@ tumor_growth_server <- function(id, rv) {
       summary_lines <- c(summary_lines,
         "",
         "COMPARISONS:",
-        paste("  Family:", rv$tg_results$comparison_family),
-        paste("  Correction:", rv$tg_results$p_adjust_method_used %||% "(none)")
+        paste("  Family:", pretty_family(rv$tg_results$comparison_family,
+                                         rv$tg_results$reference_group %||%
+                                           summary_list$data_description$reference_group)),
+        paste("  Correction:", if (is.null(rv$tg_results$p_adjust_method_used)) "(none)"
+                               else pretty_adjust(rv$tg_results$p_adjust_method_used))
       )
     }
 
@@ -1212,7 +1215,7 @@ tumor_growth_server <- function(id, rv) {
           tags$li(strong("Fold_Change"), " (if shown; log-transform models only) \u2014 exp(estimate): the multiplicative ratio of group geometric means on the original volume scale. Values below 1.0 indicate the treatment group has lower volume than reference. Fold_Change_Lower / Fold_Change_Upper give the back-transformed CI bounds."),
           tags$li(strong("t.ratio"), " \u2014 t-statistic (estimate \u00f7 SE). Large absolute values indicate a larger difference relative to its uncertainty."),
           tags$li(strong("p.value"), " \u2014 ", p_value_help(res)),
-          tags$li(strong("Lower / Upper 95% CrI"), " (Bayesian path only) \u2014 2.5\u202f% and 97.5\u202f% bounds of the posterior distribution of the contrast on the model scale."),
+          tags$li(strong("Lower / Upper 95% CrI"), " (Bayesian path only) \u2014 the 95\u202f% highest-posterior-density interval of the contrast on the model scale: the narrowest interval that holds 95\u202f% of the posterior."),
           tags$li(strong("P_direction"), " (Bayesian path only) \u2014 posterior probability that the contrast is in its dominant direction, > 0.5 by construction. P_direction = 0.97 means 97\u202f% of posterior mass agrees on the sign of the effect; equivalent to a one-sided posterior probability and replaces the frequentist \u2018does the CrI exclude zero?\u2019 dichotomy.")
         )
       )
@@ -1454,12 +1457,14 @@ tumor_growth_server <- function(id, rv) {
     comp_df      <- comp_df[, c(ordered_cols, rest_cols), drop = FALSE]
 
     comp_df <- comp_df[, setdiff(colnames(comp_df), "Estimand"), drop = FALSE]
-    comp_df <- format_df_for_display(comp_df)
+    compact <- compact_comparisons(comp_df)   # R25.45: no repeated columns
+    comp_df <- format_df_for_display(compact$table)
     # R20.D44: comparisons_title() was computed and never shown.
     dt_table(comp_df, options = list(scrollX = TRUE, paging = FALSE, searching = FALSE),
               caption = tags$caption(
                 style = "caption-side: top; text-align: left; font-weight: bold;",
-                table_title))
+                table_title,
+                if (nzchar(compact$note)) tags$div(style = "font-weight: normal;", compact$note)))
   })
   
   # R25.19: the comparison of volume at the mean study day, below the

@@ -25,7 +25,8 @@
 #' fix was recorded but never applied here). The AUC is now the area under
 #' each arm's fitted curve (the endpoint model: per-arm spline on the log
 #' scale, random slopes) over one window common to every arm, from the first
-#' study day to the last day on which every arm is evaluable. Arms are
+#' day on which every arm has been measured (the first study day, unless an
+#' arm started later) to the last day on which every arm is evaluable. Arms are
 #' compared by the ratio of their AUCs, with intervals and p-values from draws
 #' of the model's fixed effects. The per-animal trapezoids stay in
 #' \code{auc_analysis$individual} as a descriptive table only.
@@ -73,10 +74,15 @@ tgs_path_auc <- function(auc_analysis,
     stringsAsFactors = FALSE)
   d <- d[is.finite(d$Day) & is.finite(d$Volume), , drop = FALSE]
 
-  # The common window: first study day to the last day every arm is evaluable.
+  # The common window: from the first day on which every arm has been
+  # measured to the last day every arm is evaluable. R25.45: it started at
+  # the study's first day, so an arm that started later was integrated over
+  # days the spline extrapolated back to.
   evaluability <- me_evaluability(d)
   t_end   <- me_resolve_eval_day(evaluability, NULL)
-  t_start <- min(d$Day)
+  first_by_arm <- tapply(d$Day, d$Treatment, min)
+  t_start <- max(first_by_arm)
+  late_start <- t_start > min(d$Day)
   if (!(t_end > t_start)) {
     stop("The AUC window is empty: the last day on which every arm is ",
          "evaluable (", t_end, ") is the first study day. ", evaluability$rule,
@@ -197,6 +203,11 @@ tgs_path_auc <- function(auc_analysis,
     "AUC is the area under each arm's fitted curve from day %s to day %s, ",
     "the last day on which every arm is evaluable. %s"),
     format(t_start), format(t_end), evaluability$rule)
+  if (late_start) {
+    window_note <- paste0(window_note, sprintf(
+      " The window starts on day %s, the first day on which every arm had been measured (%s started then).",
+      format(t_start), paste(names(first_by_arm)[first_by_arm == t_start], collapse = ", ")))
+  }
 
   analysis_summary <- list(
     analysis_type = "Area Under the Curve (AUC) Analysis",

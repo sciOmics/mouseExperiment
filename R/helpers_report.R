@@ -23,8 +23,11 @@ report_esc <- function(x) {
 #' @param caption Optional caption.
 #' @keywords internal
 report_table <- function(df, caption = NULL) {
+  level <- attr(df, "conf_level")
   df <- tryCatch(as.data.frame(df), error = function(e) NULL)
   if (is.null(df) || nrow(df) == 0L) return("<p><em>(empty)</em></p>")
+  # R23.23 here too (R25.45, review 6.6): "Lower 95% CI", not lower.CL.
+  names(df) <- interval_col_labels(names(df), if (is.null(level)) 0.95 else level)
   df <- format_df_for_display(df)
   # R20.D15: one header cell per column.
   header <- paste0("<tr>", paste0("<th>", vapply(colnames(df), report_esc, character(1L)), "</th>",

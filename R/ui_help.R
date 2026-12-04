@@ -3,8 +3,16 @@
 #' Help/About UI
 #' @keywords internal
 helpUI <- function() {
+  # R25.45 (review 6.6): the page is long; a table of contents at the top.
+  toc <- c("Quick start" = "help-quick-start", "Basic workflow" = "help-workflow",
+           "Data format" = "help-data-format", "Collecting and recording data" = "help-collecting-data",
+           "Key concepts" = "help-key-concepts", "Analysis modules" = "help-modules",
+           "Troubleshooting" = "help-troubleshooting")
   fluidPage(
     h2("Help & Documentation"),
+    tags$nav(`aria-label` = "Contents of this page", class = "help-toc",
+      tags$ul(class = "list-inline",
+        lapply(names(toc), function(nm) tags$li(tags$a(href = paste0("#", toc[[nm]]), nm))))),
 
     div(
       class = "alert alert-warning",
@@ -27,7 +35,7 @@ helpUI <- function() {
     # Quick start (26.10.009): the shortest path to a first result.
     div(
       class = "alert alert-info",
-      h4(icon("rocket"), " Quick start"),
+      h4(id = "help-quick-start", icon("rocket"), " Quick start"),
       tags$ol(style = "margin-bottom:0;",
         tags$li("On the ", strong("Data"), " tab, under ", strong("Try Demo Data"), ", choose ",
                 strong("All Features"), " and click ", strong("Load Demo Data"), "."),
@@ -40,7 +48,7 @@ helpUI <- function() {
       )
     ),
 
-    h3(icon("arrows-turn-right"), " Basic Workflow"),
+    h3(id = "help-workflow", icon("arrows-turn-right"), " Basic Workflow"),
     tags$ol(
       tags$li(strong("Data tab"), " \u2014 upload a CSV file or an Excel workbook and map your columns (ID, time, volume, treatment). Optional columns: cage, dose, body weight, survival/censor indicator. The Data check below the summary then lists likely errors in the file (duplicates, negative volumes, large jumps, missed days) with their line numbers."),
       tags$li(strong("Study Design"), " (on the Data tab) \u2014 declare the tumour volume units (mm\u00b3 or cm\u00b3), the control group, and, when a cage column is mapped, whether cage labels are unique across the study or numbered within each arm (C1 and C2 in every arm are then different cages) and whether individual animals or whole cages were randomised. With a removal-reason column mapped, say what each reason means (death, weight loss, the volume limit, a planned end); Survival and Toxicity use it. Every analysis tab uses these settings; none has its own reference selector."),
@@ -63,7 +71,7 @@ helpUI <- function() {
     hr(),
 
     # \u2500\u2500 Data format \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
-    h3(icon("table"), " Data Format"),
+    h3(id = "help-data-format", icon("table"), " Data Format"),
     p("Upload a CSV file (.csv) or an Excel workbook (.xlsx or .xls; one sheet, which you choose) of up to 30 MB, with ", strong("one row per measurement per animal"), ". A sheet with one row per animal and a column per day (\u201cDay 0\u201d, \u201cDay 3\u201d, or a date in each column's name) is turned into one row per measurement; the Data tab says so, and lets you keep the sheet as it is. In a CSV file, commas, semicolons or tabs can separate the columns, each column's decimal mark is read from its values, and the file can be UTF-8, Windows-1252 (Excel's) or UTF-16. In a workbook, rows above the header, such as a title, are skipped."),
 
     h4("Demo data"),
@@ -189,7 +197,7 @@ helpUI <- function() {
     hr(),
 
     # \u2500\u2500 Analysis modules \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
-    h3(icon("book"), " Key Concepts"),
+    h3(id = "help-key-concepts", icon("book"), " Key Concepts"),
 
     h4("Evaluable days"),
     p(evaluable_rule_text()),
@@ -243,7 +251,7 @@ helpUI <- function() {
 
     hr(),
 
-    h3(icon("flask"), " Analysis Modules"),
+    h3(id = "help-modules", icon("flask"), " Analysis Modules"),
 
     h4("Tumor Growth"),
     tags$dl(
@@ -282,7 +290,7 @@ helpUI <- function() {
       tags$dt("LME4 body weight model"),
       tags$dd("Linear mixed model of body weight over time, with each animal's own intercept and slope. Each arm's rate of weight change (per day) is compared with the reference arm's; weight at the mean study day is reported as well. Tumour mass can be subtracted from body weight first (on by default)."),
       tags$dt("Therapeutic window"),
-      tags$dd("Sets each arm's tumor growth inhibition beside its mean worst weight loss (each animal's largest drop below its own first weighing), each with a 95% interval, and flags the weight loss as Tolerated, Not tolerated or Unclear against a threshold you set (default 20%). The two axes are read separately; a single efficacy-toxicity ratio was reported before version 26.09.005 and was withdrawn."),
+      tags$dd("Sets each arm's tumor growth inhibition beside its mean worst weight loss (each animal's largest drop below its own first weighing), each with a 95% interval, and flags the weight loss as Tolerated, Not tolerated or Unclear against a threshold you set (default 20%). The two axes are read separately; a single efficacy-toxicity ratio was reported by earlier versions and was withdrawn."),
       tags$dt("Weight-loss time-to-event"),
       tags$dd("Kaplan-Meier for time to crossing a weight-loss threshold. With a removal-reason column mapped on Data Upload, removals for weight loss count as events, planned ends as censoring, and other removals (such as tumour burden) as competing events, with an Aalen-Johansen cumulative incidence estimate. Without one, an animal whose record ends early is censored, and the tab says so. A per-arm breakdown of how animals left is reported."),
       tags$dt("Endpoint estimand"),
@@ -340,7 +348,7 @@ helpUI <- function() {
     hr(),
 
     # \u2500\u2500 Troubleshooting \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
-    h3(icon("wrench"), " Troubleshooting"),
+    h3(id = "help-troubleshooting", icon("wrench"), " Troubleshooting"),
     tags$dl(
       tags$dt("File won't upload"),
       tags$dd("Upload a CSV file (.csv) or an Excel workbook (.xlsx or .xls), up to 30 MB. If a row is reported with the wrong number of fields, a value probably contains the separator, such as a comma inside a treatment name: quote that value or remove the comma."),
@@ -388,7 +396,7 @@ citationUI <- function() {
                 tags$td(strong("Source")),
                 tags$td(tags$a("github.com/sciOmics/mouseExperiment",
                                href = "https://github.com/sciOmics/mouseExperiment",
-                               target = "_blank"), " (MIT licence)")
+                               target = "_blank", rel = "noopener"), " (MIT licence)")
               ),
               tags$tr(
                 tags$td(strong("Run it yourself")),

@@ -389,20 +389,17 @@ synergy_server <- function(id, rv) {
     groups  <- analysis_group_labels(rv)
     choices <- setNames(groups, groups)
     ctrl    <- study_reference(rv, groups)
-    others  <- setdiff(groups, ctrl)
-    combo   <- others[grepl("\\+|combo", others, ignore.case = TRUE)][1]
-    if (is.na(combo)) combo <- others[3]
-    singles <- setdiff(others, combo)
+    roles   <- syn_default_roles(groups, ctrl)
 
     tagList(
       selectInput(session$ns("syn_drug_a"), "Drug A (single agent)",
-                 choices = choices, selected = singles[1]),
+                 choices = choices, selected = roles$drug_a),
 
       selectInput(session$ns("syn_drug_b"), "Drug B (single agent)",
-                 choices = choices, selected = singles[2]),
+                 choices = choices, selected = roles$drug_b),
 
       selectInput(session$ns("syn_combo"), "Combination Treatment",
-                 choices = choices, selected = combo),
+                 choices = choices, selected = roles$combo),
 
       # The reference is the study's control group (R20-D.H).
       reference_note(rv, ctrl),
@@ -1293,4 +1290,39 @@ syn_tgi_view <- function(syn_df) {
   v <- suppressWarnings(as.numeric(unlist(syn_df[cols])))
   v <- v[is.finite(v)]
   c(min(0, v), max(100, v))
+}
+
+#' The Synergy tab's first guess at the arms' roles (R25.45, review 6.6)
+#'
+#' The combination is the arm whose name has "+" or "combo". Each single
+#' agent is the arm named like one part of the combination's name ("Drug_A
+#' Mid + Drug_B" gives "Drug_A Mid" and "Drug_B"), first by the whole part,
+#' then by its first word. The first guess was the first two other arms, which
+#' on the All Features demo were two doses of one drug.
+#' @param groups The arms.
+#' @param ctrl The control arm.
+#' @return list(drug_a, drug_b, combo); NA where there is no candidate.
+#' @keywords internal
+syn_default_roles <- function(groups, ctrl) {
+  others <- setdiff(groups, ctrl)
+  combo <- others[grepl("\\+|combo", others, ignore.case = TRUE)][1]
+  if (is.na(combo)) combo <- others[3]
+  singles <- setdiff(others, combo)
+  pick <- function(part, avoid) {
+    part <- tolower(trimws(part))
+    cand <- singles[!singles %in% avoid]
+    hit <- cand[startsWith(tolower(cand), part)]
+    if (!length(hit)) {
+      first <- strsplit(part, " ", fixed = TRUE)[[1]][1]
+      if (!is.na(first) && nzchar(first)) hit <- cand[startsWith(tolower(cand), first)]
+    }
+    if (length(hit)) hit[1] else NA_character_
+  }
+  parts <- if (!is.na(combo) && grepl("+", combo, fixed = TRUE))
+    strsplit(combo, "+", fixed = TRUE)[[1]] else character(0)
+  a <- if (length(parts) >= 2L) pick(parts[1], character(0)) else NA_character_
+  b <- if (length(parts) >= 2L) pick(parts[2], a) else NA_character_
+  if (is.na(a)) a <- singles[1]
+  if (is.na(b) || identical(a, b)) b <- setdiff(singles, a)[1]
+  list(drug_a = a, drug_b = b, combo = combo)
 }

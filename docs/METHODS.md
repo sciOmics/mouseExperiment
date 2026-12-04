@@ -32,14 +32,14 @@ The tumor growth pipeline supports three models:
 |---|---|---|
 | `"lme4"` | `tumor_growth_statistics(..., model_type = "lme4")` | Default. Linear mixed-effects on log-volume with per-animal random slopes `(Day \| animal)` since v0.26.0, falling back to uncorrelated slopes and then a random intercept (with a warning) when a fit fails. Type III F-tests with Satterthwaite degrees of freedom. |
 | `"auc"` | `tumor_growth_statistics(..., model_type = "auc")` | When total tumour burden over a window is the question. The area under each arm's fitted curve over the window in which every arm is evaluable, compared by AUC ratios with intervals from model draws (v0.26.0). |
-| Bayesian LMM | `bayesian_tumor_growth(...)` | When you want posterior probability statements, credible intervals with direct probability interpretation, or you have small N where the prior matters. The first fit of a model structure in an R session compiles Stan code (about 20 s); later fits of the same structure reuse it. |
+| Bayesian LMM | `bayesian_tumor_growth(...)` | When you want posterior probability statements, credible intervals with direct probability interpretation, or prior information to bring in. The first fit of a model structure in an R session compiles Stan code; the README's example on the demo study took about 50 s in all, and later fits of the same structure reuse the compiled model. |
 
 ### Required columns
 
 | Column | Notes |
 |---|---|
 | `id_column` | Identifies the animal within its arm and cage. IDs may restart in each arm or cage: every entry point groups animals by treatment + ID + cage (v0.25.0, `CODE_REVIEW.md` T1) |
-| `time_column` | Numeric (day) or `Date` — date detection auto-converts |
+| `time_column` | Numeric study day. A `Date` column is an error: convert dates to days first with `study_days()` |
 | `volume_column` | Tumor volume (mm³). If you have `Length`/`Width`, run `calculate_volume()` first |
 | `treatment_column` | Treatment group label |
 
@@ -62,18 +62,19 @@ Optional: `cage_column` (random intercept), `dose_column` (when crossed with tre
 | `model` | The fitted `lmerMod` object (or `NULL` when `return_model = FALSE`) |
 | `model_type_used` | `"lme4"` |
 | `transform_used` | The transform that was applied |
-| `treatment_effects` | One row per treatment group: `Adjusted_Mean`, `SE`, `Lower_CL`, `Upper_CL` (95% CI). Marginal means from `emmeans` at the mean study day |
-| `pairwise_comparisons` | Growth-rate differences between arms (each arm's Treatment × Day slope from `emmeans::emtrends`, per day on the analysis scale), the question the Treatment × Day test asks (R25.19). Columns: `contrast`, `estimate`, `SE`, `df`, `p.value`, `lower.CL`, `upper.CL`, and against the reference `Growth_Inhibition_Pct` = 100 × (1 − arm rate / reference rate) with an unadjusted 95 % delta-method interval |
+| `treatment_effects` | One row per treatment group: `Group`, `Adjusted_Mean`, `SE`, `DF`, `Lower_CL`, `Upper_CL` (95% CI), `Note`. Marginal means from `emmeans` at the mean study day |
+| `pairwise_comparisons` | Growth-rate differences between arms (each arm's Treatment × Day slope from `emmeans::emtrends`, per day on the analysis scale), the question the Treatment × Day test asks (R25.19). Columns: `contrast`, `estimate`, `SE`, `df`, `lower.CL`, `upper.CL` (unadjusted 95 %), `t.ratio`, `p.value`; the multiplicity-adjusted `P_Value_Adjusted` and `CI_Adjusted_Lower`/`CI_Adjusted_Upper`, with `P_Value_Raw`, `P_Adjust_Method`, `Comparison_Family`, `Adjust_Scope`, `CI_Adjustment` and `Estimand`; and against the reference `Growth_Inhibition_Pct` = 100 × (1 − arm rate / reference rate) with an unadjusted 95 % delta-method interval (`Growth_Inhibition_Lower`, `Growth_Inhibition_Upper`) |
 | `growth_rate_estimates` | Each arm's growth rate with its 95 % interval |
 | `level_comparisons` | Each arm's volume at the mean study day against the reference (the table `pairwise_comparisons` held before 0.68.0), with `Ratio` = exp(estimate), the ratio of geometric means, under the log transform. With a true slope difference it rejected in 41 % of simulated studies where the growth-rate test rejected in 78 % |
-| `all_pairwise_comparisons` | All pairs, not Dunnett-filtered (used by the dashboard's forest plot) |
-| `reference_comparisons_dunnett` | Only present when `reference_group` is specified; Dunnett-style multiplicity-adjusted contrasts vs reference |
+| `comparison_family`, `p_adjust_method_used` | The family of comparisons (`comparison_family` argument: against the reference, all pairs, or custom contrasts) and the correction applied over it |
 | `anova`, `anova_method` | Type III F-tests with Satterthwaite degrees of freedom (`lmerTest`); `car`'s Wald χ² only if that fails |
 | `random_effects` | The random-effects structure requested and used, and the reason for any fallback |
 | `growth_rates` | Per-animal exponential growth rate (= slope on log scale); one row per animal |
-| `data_summary` | N per group, mean baseline volume, mean final volume |
-| `tumor_growth_plot` | ggplot of trajectories with group means overlaid (only when `plots = TRUE`) |
-| `diag_qq_plot`, `diag_resid_fitted_plot` | Diagnostic plots (only when `include_diagnostics = TRUE`) |
+| `treatment_effects_over_time` | Each arm's marginal mean at five study days (the first, the last and the quartiles of the days measured) |
+| `data_summary` | One row per arm and day: `n`, `mean_volume`, `sd_volume`, `sem_volume`, `geometric_mean_volume` |
+| `plots` | A list of ggplots (`data_summary`, `growth_rates`, `cage_effects`, `diagnostics`, `adjusted_means`), when `plots = TRUE` (the default). Draw the growth curves with `plot_tumor_growth()` |
+| `diag_qq_plot`, `diag_resid_fitted_plot`, `diag_scale_location_plot`, `diag_re_qq_plot`, `diag_cooks_distance`, `diag_dfbetas` | Diagnostic plots and per-animal influence, when `include_diagnostics = TRUE` (the default). Influence is left out above `influence_max_animals` animals, with `influence_note` saying so |
+| `permutation_test` | The trajectory randomization test, when a `perm_spec()` is given as `permutation_test` |
 
 ### AUC path
 
@@ -88,12 +89,12 @@ Since v0.26.0 (`CODE_REVIEW.md` R20.4) the AUC is **model-based**. It is the are
 
 - **LME4:** linearity in time on the transformed scale within each animal; animals differ in intercept and slope (random slopes); homoscedastic residuals. With a random intercept only, differing growth rates land in the residual and the Treatment × Day test rejected a true null in 73 % of simulated studies (R20.5).
 - **AUC:** the endpoint model's assumptions (log-normal volumes, missing at random given the observed volumes, which holds when removal is triggered by a measured volume); independence between animals.
-- **Bayesian LMM:** prior choice is honest; see [`BAYESIAN.md`](BAYESIAN.md)
+- **Bayesian LMM:** the priors are part of the model; show the result under at least two priors. See [`BAYESIAN.md`](BAYESIAN.md)
 
 ### When to pick what
 
 - **Default:** LME4. Familiar; testable; fast.
-- **Small N (< 4 per group)**: Bayesian LMM with a `weakly_informative` or `informative` prior. Frequentist CIs at small N are notoriously narrow / over-confident; the Bayesian path is more honest.
+- **Small N (< 4 per group):** at small N every method depends on its assumptions; a Bayesian fit states them as priors, and its result should be shown under at least two priors.
 - **Direct comparison of total tumor burden:** AUC. Use it as a confirmatory metric alongside the rate-based model, not as a replacement.
 
 ---
@@ -131,15 +132,16 @@ Returns:
 
 | Field | Description |
 |---|---|
-| `km_fit` | `survival::survfit` object (Kaplan-Meier) |
-| `cox_model` | `survival::coxph` model |
-| `log_rank_test` | `survival::survdiff` chi-squared test |
-| `ph_test_table` | `cox.zph()` proportional-hazards check (one row per term + global). Reject the null (p < 0.05) means PH is violated for that term |
-| `concordance` | C-index (Harrell's). 0.5 = random; 1.0 = perfect; report alongside HRs |
-| `results` | Treatment-effect summary table |
-| `survival_data` | The prepared data (Time, Event, Treatment) |
+| `results` | One row per arm: `Group`, `HR`, `CI_Lower`, `CI_Upper`, `P_Value` (adjusted), `P_Value_Unadjusted`, `P_Adjust_Method`, `Comparison_Family`, `Median_Survival`, `Events`, `Total`, `Event_Rate`, `Note` |
+| `method_used` | `"cox"`, `"coxphf"` (Firth's penalized Cox) or `"logrank"` |
+| `firth_reason` | Why Firth's correction was used (an arm with no events, or a monotone likelihood), when it was |
+| `model` | The fitted model: a `coxph`, a `coxphf`, or the `survdiff` of the log-rank fallback |
+| `ph_test` | `cox.zph()` proportional-hazards check, on the standard Cox path only. A small global p-value means PH is violated |
+| `c_index` | Harrell's C-index, on the standard Cox path only. 0.5 = random; 1.0 = perfect |
+| `reference_group`, `survival_data` | The reference arm, and the data analysed (Time, Event, Treatment) |
+| `cage_structure`, `randomisation_unit`, `cage_permutation`, `cage_caveat` | How cages relate to arms, the declared unit of randomization, the cage-level permutation record (under `"cage"`), and the caveat when each cage holds one arm |
 
-Note: when PH is violated, the Cox HR is no longer a constant time-ratio — it's an average over the time window. Switch to the Bayesian AFT path or stratify the Cox model in that case.
+Note: when PH is violated, the Cox HR is no longer a constant ratio of hazards; it is an average over the follow-up. `aft_survival()` with a log-normal or log-logistic distribution does not assume PH. A Weibull model, including the default of `bayesian_survival()`, is itself a proportional-hazards model.
 
 **Unit of randomisation (`randomisation_unit`, v0.25.0).** Say what treatment was assigned to:
 
@@ -157,7 +159,7 @@ Two parametric families (exponential and gamma were removed in v0.23.0; exponent
 | `"weibull"` (default) | Flexible — handles increasing, decreasing, and constant hazards. Reportable as both AFT (time ratio) and PH (hazard ratio). |
 | `"lognormal"` | Hazard rises then falls. Biologically plausible for treated tumors where late-time animals tend to survive longer once they've cleared an initial dose |
 
-Returns the standard `treatment_effects` shape (Group, Time_Ratio, Lower_CrI, Upper_CrI, HR, Median_Survival, Events, Total, Event_Rate, Note) plus the Bayesian diagnostics block (Rhat, ESS, NUTS, LOO).
+Returns `treatment_effects` (Group, Time_Ratio, Lower_CrI, Upper_CrI, HR, Median_Survival, Events, Total, Event_Rate, Note) plus the Bayesian diagnostics (`mcmc_diagnostics`, `nuts_diagnostics`, `loo_diagnostics`). An arm with no events has its time ratio, HR and median left blank, with a note, since they would come from the prior alone; with no events in any arm the function stops.
 
 It takes one row per animal, like `survival_statistics()`; a longitudinal frame is an error (v0.28.0; it used to be fitted with every measurement as a censored animal, `CODE_REVIEW.md` R20.39). The Weibull shape and log-normal sigma have weakly informative priors that do not follow `prior_strength` (R20.38; see [`BAYESIAN.md`](BAYESIAN.md)).
 
@@ -165,7 +167,7 @@ It takes one row per animal, like `survival_statistics()`; a longitudinal frame 
 
 ### Assumptions
 
-- **Cox PH:** the hazard ratio is constant in time. Violated → switch to Bayesian AFT
+- **Cox PH:** the hazard ratio is constant in time. Violated → `aft_survival()` with a log-normal or log-logistic distribution (a Weibull model also assumes PH)
 - **Weibull AFT:** time on the log scale is linear in the covariates; the shape parameter is constant
 - **All survival models:** non-informative censoring (animals censored for reasons unrelated to their hazard)
 
@@ -179,14 +181,14 @@ Body-weight AUC, weight-corrected TGI, the efficacy–toxicity bivariate metric,
 
 ### `analyze_body_weight()` — frequentist LME4
 
-Linear mixed-effects model with random intercept per animal (and optional cage random effect). Computes:
+Linear mixed-effects model `Weight ~ Treatment * Day` with a random intercept and slope per animal, `(1 + Day | Animal)`, and with `cage_column` a cage random intercept. When that fit fails or is singular, the cage term is dropped first; the animal slope is dropped only if that also fails, with a warning that the rate comparison's p-values may then be too small (R25.20). `model_info$random_effects` gives the structure used. Computes:
 
-- Treatment-time interaction (does weight diverge over time?)
-- Per-group adjusted means via `emmeans`
+- Each arm's rate of weight change (`emmeans_table`, g/day) and the differences in rate against the reference (`pairwise_comparisons`): does weight diverge over time?
+- Each arm's weight at the mean study day (`level_means`) and the differences (`level_comparisons`)
 - Optionally `adjust_tumor_weight = TRUE`: subtracts estimated tumor weight (volume × `tumor_density`) before modelling. **`volume_units` (`"mm3"` or `"cm3"`) must then be declared** (v0.25.0, also for `weight_loss_threshold()` and `therapeutic_window_metric()`). The data are checked against the declared unit using the 90th percentile of volume, and a tumour mass above half the body weight stops the run. Units used to be inferred from the median volume, which read small-tumour mm³ studies as cm³ (`CODE_REVIEW.md` R20.83).
 - **Weighings between calliper days** (v0.27.0, all three functions): animals are usually weighed more often than they are callipered. For the mass correction, each animal's volume is interpolated linearly between its calliper days, and held at the nearest measured value before the first and after the last. No weight row is dropped for lack of a same-day volume. Before, such rows were dropped, and weight-loss nadirs between calliper days were missed: in one scenario the mean worst loss read 12.4 % against a true 22.6 % (`CODE_REVIEW.md` R20.22).
 
-Returns the same `treatment_effects` shape as `tumor_growth_statistics()` plus a `weight_trajectory_plot`.
+Returns `model`, `fixed_effects`, `random_effects`, `estimand`, `emmeans_table`, `pairwise_comparisons`, `level_means`, `level_comparisons`, `model_info`, `weight_data`, `summary_text` and diagnostic plots.
 
 ### `weight_loss_threshold()` — time to a weight-loss threshold
 
@@ -224,7 +226,7 @@ Before v0.27.0 the function reported a ratio, TWM = TGI / weight loss, and ranke
 
 ### Assumptions
 
-- **BW LME4:** linearity on natural weight scale; per-mouse random effect captures individual differences
+- **BW LME4:** linearity in time on the natural weight scale; animals differ in starting weight and rate (random intercept and slope)
 - **Adjusted weight:** the tumor density assumption (default 1.0 g/cm³) — most tumors are within 10% of this; large discrepancies matter
 - **TGI:** the comparison is on the chosen endpoint day; trajectories with different shapes can have the same TGI at one day and differ on another
 - **Therapeutic window:** the two axes come from separate analyses and are read side by side; no joint interval is implied
@@ -307,13 +309,13 @@ Fits a 4-parameter logistic (Hill / Emax) via `drc::drm`:
 volume(dose) = lower + (upper - lower) / (1 + (dose / EC50)^slope)
 ```
 
-Returns: `linear_model`, `anova_model`, `statistics$ec50`, `hill_slope`, `lower_limit`, `upper_limit`, `growth_dose_p_value`, plus the analysis data.
+Returns: `linear_model`, `anova_model`, `trend_test`, `tgi_table`, `endpoint_day`, `evaluability`, and `statistics` with `ec50`, `ec50_ci`, `ec50_determined`, `ec50_in_range`, `ec50_note`, `hill_slope`, `lower_limit`, `upper_limit`, `model_selection`, `selected_model`, `growth_dose_p_value`, plus the analysis data.
 
 **One agent's dose series** (v0.27.0). The analysis takes one agent at several doses plus its control. The control is `reference_group`, which must exist and have dose 0 (a missing dose is read as 0), or by default the rows with dose 0. The agent's arms are `treatments`. Without it, the data may hold only one other arm name, as when one treatment name is used at every dose. A dose held by more than one arm is always an error. Before, every arm went onto one dose axis: on the Master demo, Drug_B and the Drug_A + Drug_B combination were fitted as doses of Drug_A (`CODE_REVIEW.md` R20.16).
 
 The analysis uses one day: by default the last day on which every dose group is evaluable (`endpoint_day`), with the animals measured that day. A requested day that is not evaluable, for example because the control has thinned out, is an error. Before v0.26.0 the default was each animal's own last observation, which gave removed controls capped, earlier volumes (EC50 7.5 against a true 2.2; R20.17). `tgi_table` reports TGI per dose group at `endpoint_day` from the endpoint model, with intervals, against the dose-0 control.
 
-**The EC50** (v0.27.0) is `ED(model, 50)`, the dose giving half the fitted response range. Its 95 % interval is computed on log dose, so it stays positive. The lower asymptote is constrained to be at least 0. The 5-parameter (asymmetric) curve is considered only with at least 6 dose levels, and only if its lower asymptote is not negative. `ec50_in_range` is FALSE when the EC50 lies outside the tested doses, and `ec50_note` also flags a curve with as many parameters as dose levels, which nothing checks. The EC50 used to be the curve's `e` parameter, which is not the ED50 under the 5-parameter curve, and its interval was symmetric on the dose scale: [−394.7, 592.5] on the dashboard demo (`CODE_REVIEW.md` R20.18).
+**The EC50** (v0.27.0) is `ED(model, 50)`, the dose giving half the fitted response range. Its 95 % interval (`ec50_ci`) is computed on log dose, so it stays positive. The lower asymptote is constrained to be at least 0. The 5-parameter (asymmetric) curve is considered only with at least 6 dose levels, and only if its lower asymptote is not negative. `ec50_determined` is FALSE when the data do not determine the EC50 (no finite interval, or one spanning more than a 1,000-fold range or reaching more than 10-fold beyond the tested doses); `ec50_in_range` is FALSE when the EC50 or its interval lies outside the tested doses. `ec50_note` says which, and also flags a curve with as many parameters as dose levels, whose shape the data cannot check (R25.29). The EC50 used to be the curve's `e` parameter, which is not the ED50 under the 5-parameter curve, and its interval was symmetric on the dose scale: [−394.7, 592.5] on the dashboard demo (`CODE_REVIEW.md` R20.18).
 
 **Which curve** (v0.58.0, `CODE_REVIEW.md` R23.26). `statistics$model_selection` compares a fixed set of curves, all fitted to the same data: linear in dose; Emax (the hyperbolic curve, a log-logistic with slope 1: baseline, maximum effect, ED50); 3PL (a log-logistic falling to 0); 4PL (with its own lower limit ≥ 0), only with at least 5 dose levels, since with fewer it has nearly as many parameters as doses; and the 5PL when it was fitted. AIC is comparable across them, because each `logLik()` is the full Gaussian log-likelihood of the same observations and each counts the residual variance as a parameter (checked numerically; an earlier note that `lm` and `drc` AICs were on different scales was wrong). `selected_model` is the simplest curve within 2 AIC of the lowest, and `selected_curve` its fitted values over the dose range; the dashboard draws it as the default trend line. The EC50 and Hill slope above remain the 4PL's (or 5PL's).
 
@@ -356,7 +358,7 @@ Animals per arm, or power, for comparing each treated arm's time to an event (us
 
 ### LMM simulation (`apriori_power_simulation()`)
 
-Simulates data under an LME4 model with specified variance structure, fits, and counts the proportion of simulated runs where the treatment effect is significant. The analysis powered is the default tumour-growth model, with random slopes (since v0.26.0; `CODE_REVIEW.md` R20.34). Slower (1-10 min depending on `n_sim`). Use when:
+Simulates data under an LME4 model with specified variance structure, fits, and counts the proportion of simulated runs where the treatment effect is significant. The analysis powered is the default tumour-growth model, with random slopes (since v0.26.0; `CODE_REVIEW.md` R20.34). Slower (1-10 min depending on `n_simulations`). Use when:
 - Downstream analysis is the LMM path (you almost always want this for repeated-measures designs)
 - You have an estimate of within-mouse variance from prior data
 - You need to size for the right test (not the t-test approximation)
@@ -404,15 +406,14 @@ A short decision guide:
 | Situation | Pick |
 |---|---|
 | N ≥ 6 per group, normal-ish residuals, simple comparison | Frequentist |
-| N < 5 per group | Bayesian with `weakly_informative` or `informative` prior |
+| N < 5 per group | Either; every method depends on its assumptions at small N. A Bayesian fit states them as priors: show it under at least two |
 | You want "P(effect > 0)" or direct probability statements | Bayesian |
 | You want to formally incorporate prior data | Bayesian |
 | You need to publish in a venue that doesn't yet accept Bayesian methods | Frequentist (or both — Bayesian as a supplementary analysis) |
 | You're short on compute (CI runs, exploratory analysis) | Frequentist |
-| Frequentist CIs feel too narrow for the data you have | Bayesian (the discrepancy usually means you're under-N; the Bayesian prior makes uncertainty honest) |
-| The frequentist model failed to converge | Bayesian (better-behaved when N is small) |
+| The frequentist model failed to converge | A simpler random-effects structure first; a Bayesian fit with informative priors on the variance components can also help, with its own sampler diagnostics to check |
 
-When in doubt, run both. The frequentist result tells you what a colleague reviewing the study will compute; the Bayesian result tells you what you actually believe given the data.
+When in doubt, run both. The frequentist result is what a colleague reviewing the study will compute; the Bayesian result is what the data say under the stated priors, so report the priors with it.
 
 ---
 
@@ -421,5 +422,5 @@ When in doubt, run both. The frequentist result tells you what a colleague revie
 - [`BAYESIAN.md`](BAYESIAN.md) — diagnostics, priors, MCMC interpretation
 - Roxygen `?<function_name>` — argument-level reference
 - Vignettes in `vignettes/` — worked end-to-end examples
-- Dashboard `docs/ARCHITECTURE.md` — how the UI exposes these methods
-- `CODE_REVIEW.md` (repo root) — Round 2 audit; explains many design choices
+- [`dashboard/ARCHITECTURE.md`](dashboard/ARCHITECTURE.md) — how the UI exposes these methods
+- Identifiers such as `CODE_REVIEW.md` R20.6 refer to the maintainers' review log, where each design decision is recorded

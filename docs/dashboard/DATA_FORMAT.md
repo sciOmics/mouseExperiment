@@ -14,8 +14,8 @@ If you're adding a new analysis module: read sections 4-5.
 | Extension | Notes |
 |---|---|
 | `.csv`, `.tsv`, `.txt` | Comma-, semicolon- or tab-separated, read by `read_study_csv()`. First row is the header |
-| `.xlsx`, `.xls` | One sheet, read by `read_study_excel()` (the readxl package). A workbook with several sheets offers a choice of sheet |
-| `.rda`, `.RData` | Not supported (removed in v26.09.001). Export the data frame with `write.csv()` first |
+| `.xlsx`, `.xls`, `.xlsm` | One sheet, read by `read_study_excel()` (the readxl package). A workbook with several sheets offers a choice of sheet |
+| `.rda`, `.RData` and other files | Not supported. Export an R data frame with `write.csv()` first |
 
 Files up to 30 MB are accepted (`run_dashboard()` sets `shiny.maxRequestSize`).
 
@@ -67,7 +67,6 @@ The Data Upload tab maps columns interactively, so the column names in your file
 | **Dose** | Dose-response analysis | `Dose`, `Dose_Level`, `Concentration`, `Conc` |
 | **Weight** | Toxicity analysis (body weight) | `Weight`, `Mass`, `Body_Weight`, `Animal_Weight`, `Animal Mass` |
 | **Survival event** | Survival analysis | `Survival_Censor`, `Event`, `Censor`, `Survival_Event` |
-| **Survival time** | Survival analysis with a separate event column | `Survival_Time`, `Time_To_Event`, `Days_To_Event` |
 | **Necrotic** | Necrosis handling in TG (exclude / covariate / none) | `Necrotic` (binary 0/1 or TRUE/FALSE) |
 | **Sex** | Toxicity covariate | `Sex`, `Gender` |
 
@@ -116,14 +115,16 @@ Under the reference date, Data Upload says how the dates were read ("Dates read 
 
 ### Volume calculation from length + width
 
-When `Length` and `Width` columns are mapped but `Volume` isn't, the dashboard runs `mouseExperiment::calculate_volume()` with one of four formulas:
+When `Length` and `Width` columns are mapped but `Volume` isn't, the dashboard runs `mouseExperiment::calculate_volume()` with one of six formulas:
 
 | Formula | Equation | When to use |
 |---|---|---|
 | Ellipsoid (default) | V = (L × W² × π) / 6 | Standard solid-tumor estimate |
 | Modified Ellipsoid | V = (L × W²) / 2 | "Rounded down" ellipsoid; used in some legacy preclinical SOPs |
+| Ellipsoid (3-axis) | V = (π / 6) × L × W × H | When a height was measured (without a height column, H = W) |
 | Cylinder | V = (π × W² × L) / 4 | Tumors that are clearly elongated rather than spherical |
-| Sphere | V = (π × W³) / 6 | When you only measured width and the tumor is roughly spherical |
+| Sphere | V = (π × W³) / 6 | When the tumor is roughly spherical; uses the shorter of the two measurements |
+| Box | V = L × W × H | A rectangular approximation (without a height column, H = W) |
 
 Dimensions are auto-corrected so the longer measurement is always L (handles "I measured them in the wrong order" data). The pre-correction values are preserved in the original columns; only the derived Volume reflects the corrected geometry.
 
@@ -133,13 +134,13 @@ Per-row NA handling depends on the analysis:
 
 | Analysis | NA handling |
 |---|---|
-| TG LME4 | NA rows dropped per-mouse; mice with < 3 observations are excluded with a warning |
+| TG LME4 | Rows with a missing volume are dropped; every animal stays in the model, however few its measurements. The per-animal growth rates (`growth_rates`) need 3 measurements |
 | TG AUC | NA volumes are dropped. The AUC is integrated from each arm's fitted curve, so a missing measurement does not remove the animal |
 | Survival | NA in `Time` or `Event` drops the mouse from the survival fit |
 | Toxicity | NA in weight at baseline drops the mouse (no baseline ⇒ no % change) |
-| Dose-Response | NA dose drops the row (no missing-dose imputation) |
+| Dose-Response | A missing dose in the control arm is read as 0; elsewhere a row with no dose is left out of the curve fit |
 
-NA in the Treatment column is always fatal — the mouse can't be assigned to a group.
+A row with no treatment is left out of the analysis, with a warning; the data check lists it as a problem.
 
 ### Treatment-name normalization
 
@@ -167,7 +168,7 @@ The Study Design panel below the column mapping holds the settings every tab use
 
 ### Cage assignment
 
-Cage should be constant per animal across all timepoints. If a single mouse appears in multiple cages across rows, the dashboard uses the most-frequent cage and emits a warning.
+Cage should be constant per animal across all timepoints. An animal recorded in one cage and later in another (the same arm and ID) is read as one animal that moved, and keeps its first cage throughout, with a warning; a row with no cage takes the animal's cage (§5, "How the analyses read animals").
 
 ---
 
@@ -206,7 +207,7 @@ The result can always be changed in the Data Upload tab's column-mapping boxes; 
 
 | Case | Behavior |
 |---|---|
-| File extension | Must be `.csv`. Other extensions are rejected with a message asking for a CSV file |
+| File extension | `.csv`, `.tsv` or `.txt` is read as delimited text; `.xlsx`, `.xls` or `.xlsm` as a workbook. Other extensions are rejected with a message asking for a CSV file or a workbook |
 | An Excel workbook named `.csv` | Read as a workbook (`read_study_csv()` itself stops and points to `read_study_excel()`) |
 | Separator | Comma, semicolon or tab, from the file |
 | Encoding | UTF-8 when the whole file is valid UTF-8, otherwise Windows-1252 (Excel's) |
@@ -266,9 +267,7 @@ An animal is its arm, ID and cage. The analyses apply two rules, with a warning 
 
 After upload, the **Subset Filter** panel on the Data Upload tab lets you exclude animals, treatments, or cages without re-uploading. Animals are listed as "ID (arm, cage C)" and excluded by treatment + ID + cage, so excluding ear tag 3 in one arm leaves animal 3 in the other arms. The exclusion lists are applied at the start of every analysis via `apply_subset_filter(df, rv)` (in `R/helpers_data.R`).
 
-Exclusion lists are session-local: they are not part of the F.7 cookie-keyed registry. The settings preset (format 2, v26.09.003) saves them together with the column mappings, methods and study design. Load a preset after uploading the dataset it describes.
-
-This was added in v26.06.002 as CODE_REVIEW.md F.5.
+Exclusion lists are session-local: they are not part of the F.7 cookie-keyed registry. The settings preset saves them together with the column mappings, methods and study design. Load a preset after uploading the dataset it describes (CODE_REVIEW.md F.5).
 
 ---
 

@@ -229,6 +229,10 @@ Nothing is selected by BIC.}
 \item{auc_data}{Area under the curve data and statistics (when model_type="auc")}
 \item{plots}{List of standard plots for visualizing results}
 \item{data_summary}{Descriptive statistics by treatment and time point, on the volume scale whatever the transform: mean, SD, SEM and n (measured volumes only), plus the geometric mean (zeros at the floor) with \code{transform = "log"}}
+\item{permutation_test}{(lme4) With \code{permutation_test} given, the
+randomization test of the treatment-by-time interaction, as
+\code{\link{trajectory_permutation_test}} returns it (with
+\code{by_arm}, each arm against the reference); NULL otherwise.}
 }
 }
 \description{

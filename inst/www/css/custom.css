@@ -603,3 +603,9 @@ summary:focus-visible {
   margin-bottom: 12px;
   font-weight: 600;
 }
+
+/* Help's table of contents (R25.45): the headings it links to stop below
+   the fixed navigation bar. */
+.help-toc ul { margin: 6px 0 14px; padding-left: 0; }
+.help-toc li { margin-right: 14px; }
+[id^="help-"] { scroll-margin-top: 80px; }

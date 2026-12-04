@@ -82,6 +82,13 @@ weight_loss_threshold <- function(df,
   df <- me_numeric_columns(df, list(weight_column, time_column, volume_column), "weight_loss_threshold")
   df <- me_resolve_cages(df, treatment_column, id_column, cage_column, time_column, "weight_loss_threshold")
   # --- Validate ---
+  # R25.45: threshold = 15 (a percent) was accepted and found no events.
+  if (!is.numeric(threshold) || length(threshold) != 1L || !is.finite(threshold) ||
+      threshold <= 0 || threshold >= 1) {
+    stop("weight_loss_threshold(): threshold is a fraction of the baseline weight, ",
+         "between 0 and 1 (0.20 for a 20% loss); it was ", format(threshold), ".",
+         call. = FALSE)
+  }
   required <- c(weight_column, time_column, treatment_column, id_column)
   missing_cols <- setdiff(required, names(df))
   if (length(missing_cols) > 0) {
@@ -121,6 +128,10 @@ weight_loss_threshold <- function(df,
     wd$Weight <- wd$Weight - tumor_mass
   }
 
+  # R25.45: each animal's first day in the data, weighed or not, so that a
+  # baseline taken from a later weighing is said.
+  first_day <- tapply(wd$Day[!is.na(wd$Day)],
+                      make_mouse_key(wd$Treatment, wd$ID, wd$Cage)[!is.na(wd$Day)], min)
   wd <- wd[!is.na(wd$Weight) & !is.na(wd$Day), ]
 
   # Composite key: ensures IDs shared across treatment groups are treated as
@@ -147,6 +158,16 @@ weight_loss_threshold <- function(df,
     }))
   }
   baseline_weights <- stats::setNames(bl$Weight, bl$.MouseKey)
+  late <- if (is.null(baseline_day)) bl$Day > first_day[bl$.MouseKey]
+          else bl$Day != baseline_day
+  late[is.na(late)] <- FALSE
+  if (any(late)) {
+    warning("weight_loss_threshold(): ", sum(late), " animal(s) have no weight on ",
+            if (is.null(baseline_day)) "their first day" else paste("day", baseline_day),
+            " (for example ", bl$ID[late][1], " in ", bl$Treatment[late][1],
+            "); their baseline is a weighing on another day (day ",
+            format(bl$Day[late][1]), " for that animal).", call. = FALSE)
+  }
   # R20.65: weighings before an animal's baseline are not at risk. A loss
   # against the day-0 baseline during acclimatisation (day -7) used to count
   # as a weight-loss event before the study started.

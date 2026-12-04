@@ -426,6 +426,8 @@ animal_removal_reasons <- function(data, tx_col, id_col, cage_col = NULL,
   ymd     = "^(\\d{4})[-/.](\\d{1,2})[-/.](\\d{1,2})(?:[ T].*)?$",
   numeric = "^(\\d{1,2})([-/.])(\\d{1,2})\\2(\\d{4})$",
   d_mon_y = "^(\\d{1,2})[- ]([A-Za-z]{3,9})\\.?[- ,]+(\\d{4})$",
+  # R25.45: "24-Mar-25", as Excel displays a typed date; the year is 20yy.
+  d_mon_yy = "^(\\d{1,2})[- ]([A-Za-z]{3,9})\\.?[- ]+(\\d{2})$",
   mon_d_y = "^([A-Za-z]{3,9})\\.?\\s+(\\d{1,2}),?\\s+(\\d{4})$",
   d_mon   = "^(\\d{1,2})[- ]([A-Za-z]{3,9})\\.?$",
   mon_d   = "^([A-Za-z]{3,9})\\.?\\s+(\\d{1,2})$"
@@ -433,7 +435,7 @@ animal_removal_reasons <- function(data, tx_col, id_col, cage_col = NULL,
 
 .date_layout_labels <- c(
   ymd = "YYYY-MM-DD", dmy = "DD/MM/YYYY", mdy = "MM/DD/YYYY",
-  d_mon_y = "DD-Mon-YYYY", mon_d_y = "Month DD, YYYY",
+  d_mon_y = "DD-Mon-YYYY", d_mon_yy = "DD-Mon-YY", mon_d_y = "Month DD, YYYY",
   d_mon = "DD-Mon (no year)", mon_d = "Month DD (no year)"
 )
 
@@ -513,7 +515,8 @@ animal_removal_reasons <- function(data, tx_col, id_col, cage_col = NULL,
 #' study that crosses New Year no longer gets negative days.
 #'
 #' Supported layouts: YYYY-MM-DD (also with / or . and a trailing time);
-#' DD/MM/YYYY and MM/DD/YYYY (with /, . or -); 24-Mar-2025; March 24, 2025;
+#' DD/MM/YYYY and MM/DD/YYYY (with /, . or -); 24-Mar-2025; 24-Mar-25 (as
+#' Excel displays a typed date; the year is taken as 2025); March 24, 2025;
 #' and the year-less 24-Mar and March 24. Month names are English.
 #'
 #' @param data Data frame containing the date column.
@@ -581,6 +584,8 @@ detect_date_format <- function(data, date_column, reference_date,
     ymd = .ymd_date(rm$parts[[1L]][2L], rm$parts[[1L]][3L], rm$parts[[1L]][4L]),
     d_mon_y = .ymd_date(rm$parts[[1L]][4L], .month_number(rm$parts[[1L]][3L]),
                         rm$parts[[1L]][2L]),
+    d_mon_yy = .ymd_date(2000L + as.integer(rm$parts[[1L]][4L]),
+                         .month_number(rm$parts[[1L]][3L]), rm$parts[[1L]][2L]),
     mon_d_y = .ymd_date(rm$parts[[1L]][4L], .month_number(rm$parts[[1L]][2L]),
                         rm$parts[[1L]][3L]),
     numeric = {
@@ -611,6 +616,9 @@ detect_date_format <- function(data, date_column, reference_date,
   }
   idx <- which(m$layout == "d_mon_y")
   if (length(idx)) dates[idx] <- .ymd_date(piece(idx, 4L), .month_number(piece(idx, 3L)), piece(idx, 2L))
+  idx <- which(m$layout == "d_mon_yy")
+  if (length(idx)) dates[idx] <- .ymd_date(2000L + as.integer(piece(idx, 4L)),
+                                           .month_number(piece(idx, 3L)), piece(idx, 2L))
   idx <- which(m$layout == "mon_d_y")
   if (length(idx)) dates[idx] <- .ymd_date(piece(idx, 4L), .month_number(piece(idx, 2L)), piece(idx, 3L))
 

@@ -285,7 +285,7 @@ tumorGrowthUI <- function(id) {
                       tags$li(strong("Growth delay (time to volume)"), " \u2014 no model: how much later each arm\u2019s tumours reach a chosen volume than the reference arm\u2019s (T \u2212 C), with Kaplan-Meier curves of the time to that volume.")
                     ),
                     p(tags$small(class = "text-muted",
-                      "R14.3: this tab does ", strong("not"), " report Tumor Growth Inhibition. ",
+                      "This tab does ", strong("not"), " report Tumor Growth Inhibition. ",
                       "TGI is an endpoint summary \u2014 a ratio of two group means on one day \u2014 ",
                       "while every model here estimates a growth ", em("trajectory"), ", and ",
                       "collapsing a trajectory to a single-day ratio discards most of what was ",
@@ -366,10 +366,11 @@ tumorGrowthUI <- function(id) {
 
                     hr(),
                     h5(strong("Randomisation Test")),
-                    p("An optional exact test of the Treatment \u00d7 Day interaction that avoids both the ",
+                    p("An optional permutation test of the Treatment \u00d7 Day interaction that avoids both the ",
                       "denominator-degrees-of-freedom approximation and the assumption of normally distributed ",
                       "random effects. Treatment labels are permuted and the model refitted; the p-value is the ",
-                      "proportion of permutations giving a statistic at least as extreme as the observed one."),
+                      "proportion of permutations giving a statistic at least as extreme as the observed one. It is ",
+                      "exact when every relabelling is enumerated; otherwise it is estimated from the permutations drawn."),
                     div(class = "alert alert-warning", style = "font-size:0.9em;",
                       icon("triangle-exclamation"), " ",
                       strong("You must state the unit that was randomised."), " If animals were assigned to arms ",
@@ -464,7 +465,8 @@ tumorGrowthUI <- function(id) {
 
                     h5(strong("Method")),
                     p("The Bayesian LMM fits the same formula as LME4 using full Bayesian inference via ",
-                      tags$a("brms", href = "https://paul-buerkner.github.io/brms/", target = "_blank"),
+                      tags$a("brms", href = "https://paul-buerkner.github.io/brms/", target = "_blank",
+                             rel = "noopener"),
                       " / Stan. Instead of point estimates and p-values, every parameter has a ",
                       strong("posterior distribution"), ": a probability distribution over plausible values ",
                       "given the data and priors."),
@@ -477,7 +479,7 @@ tumorGrowthUI <- function(id) {
                       "parameter lies within the interval \u2014 unlike a frequentist confidence ",
                       "interval, which is a statement about the procedure rather than the parameter."),
                     p(tags$small(class = "text-muted",
-                      "R14.7: two different interval types appear under the same ",
+                      "Two different interval types appear under the same ",
                       code("Lower_95_CrI"), " / ", code("Upper_95_CrI"), " headings, and it is ",
                       "worth knowing which you are reading. The ", strong("Summary"),
                       " tab reports raw model parameters straight from brms: an ",
@@ -784,8 +786,11 @@ tumorGrowthUI <- function(id) {
                                       "Each arm in its own panel, with each animal's curve.",
                                       "The panels share their axes, so arms can be compared."))),
                                     value = FALSE),
+                      # R25.45 (review 6.6): off by default. Projected volumes after an
+                      # animal left the study reached 8,800 mm3 for animals removed at
+                      # a volume limit; they are an option, not the first view.
                       checkboxInput(ns("tg_opt_show_extrap"),
-                                    "Show extrapolated curves/points", value = TRUE),
+                                    "Show extrapolated curves/points", value = FALSE),
                       # R23.9: from the sidebar, where it read as a model setting.
                       conditionalPanel(ns = ns, "input.tg_opt_show_extrap == true",
                         numericInput(ns("tg_extrapolation_points"),

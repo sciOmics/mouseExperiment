@@ -65,40 +65,75 @@ read_study_csv <- function(path) {
   }
   rm(raw)
   con <- file(path, encoding = enc)
-  head_lines <- tryCatch(readLines(con, n = 50L, warn = FALSE), finally = close(con))
-  head_lines <- head_lines[nzchar(trimws(head_lines))]
-  if (!length(head_lines)) stop("The file is empty.", call. = FALSE)
+  all_lines <- tryCatch(readLines(con, warn = FALSE), finally = close(con))
+  filled <- which(nzchar(trimws(all_lines)))
+  if (!length(filled)) stop("The file is empty.", call. = FALSE)
+  notes <- character(0)
+  # R25.45: Excel's "sep=;" line, and title lines above the header, are
+  # skipped. The header is the first line from which the next lines (up to
+  # 50) all have its number of fields; a title line has fewer.
+  head_idx <- filled[seq_len(min(60L, length(filled)))]
+  head_lines <- all_lines[head_idx]
+  sep_line <- regmatches(head_lines[1], regexec('^"?sep=(.)"?[,;\t]*$', trimws(head_lines[1])))[[1]]
+  first <- if (length(sep_line) == 2L) 2L else 1L
   # Fields outside quotes, per line, for each candidate delimiter.
   unquoted <- gsub('"[^"]*"', "", head_lines)
-  counts <- vapply(c(",", ";", "\t"), function(d) {
-    n <- lengths(regmatches(unquoted, gregexpr(d, unquoted, fixed = TRUE)))
-    if (all(n == n[1]) && n[1] > 0) n[1] else 0L
-  }, integer(1))
-  sep <- if (any(counts > 0)) names(counts)[which.max(counts)] else ","
-  # Every row must have the header's number of fields.
+  n_by <- lapply(c(",", ";", "\t"), function(d) lengths(regmatches(unquoted, gregexpr(d, unquoted, fixed = TRUE))))
+  names(n_by) <- c(",", ";", "\t")
+  pick <- function(k) {
+    vapply(n_by, function(n) {
+      n <- n[k:min(length(n), k + 49L)]
+      if (all(n == n[1]) && n[1] > 0) n[1] else 0L
+    }, integer(1))
+  }
+  start <- first
+  counts <- pick(start)
+  if (all(counts == 0L) && length(head_lines) > first + 1L) {
+    for (k in seq.int(first + 1L, min(first + 10L, length(head_lines) - 1L))) {
+      ck <- pick(k)
+      # Title lines have fewer fields than the header; a header followed by
+      # a malformed row is not a title (that row's error is reported below).
+      if (any(ck > 0L) &&
+          all(n_by[[which.max(ck)]][seq.int(first, k - 1L)] < max(ck))) {
+        start <- k; counts <- ck; break
+      }
+    }
+  }
+  sep <- if (length(sep_line) == 2L && sep_line[2] %in% c(",", ";", "\t")) sep_line[2]
+         else if (any(counts > 0)) names(counts)[which.max(counts)] else ","
+  skip <- head_idx[start] - 1L                    # physical lines above the header
+  if (start > 1L) {
+    dropped <- head_lines[seq_len(start - 1L)]
+    notes <- c(notes, sprintf("The line%s above the header %s skipped: %s.",
+                              if (length(dropped) > 1L) "s" else "",
+                              if (length(dropped) > 1L) "were" else "was",
+                              paste0("'", substr(dropped, 1L, 60L), "'", collapse = ", ")))
+  }
+  # Every row must have the header's number of fields. The line named is the
+  # line in the file (R25.45: it was the count of filled lines, off by one for
+  # each blank line above it).
   con <- file(path, encoding = enc)
   nf <- tryCatch(utils::count.fields(con, sep = sep, quote = "\"", blank.lines.skip = TRUE,
-                                     comment.char = ""), finally = close(con))
+                                     comment.char = "", skip = skip), finally = close(con))
   if (length(nf) > 1L && any(nf != nf[1], na.rm = TRUE)) {
     bad <- which(nf != nf[1])[1]
+    body <- filled[filled > skip]
+    line <- if (length(body) == length(nf)) body[bad] else skip + bad
     stop(sprintf(paste0(
       "Line %d has %d fields but the header has %d. A value probably contains ",
       "an unquoted '%s'; put that value in quotes, or remove the '%s'."),
-      bad, nf[bad], nf[1], if (sep == "\t") "tab" else sep, if (sep == "\t") "tab" else sep),
+      line, nf[bad], nf[1], if (sep == "\t") "tab" else sep, if (sep == "\t") "tab" else sep),
       call. = FALSE)
   }
   # R25.10: everything is read as text, and each column then decides how it
   # writes numbers (me_convert_columns()).
-  df <- utils::read.table(path, sep = sep, header = TRUE, quote = "\"",
+  df <- utils::read.table(path, sep = sep, header = TRUE, quote = "\"", skip = skip,
                           comment.char = "", fill = FALSE, stringsAsFactors = FALSE,
                           check.names = FALSE, strip.white = TRUE, fileEncoding = enc,
                           na.strings = .me_na_strings, colClasses = "character")
-  notes <- character(0)
   # Each row's line in the file (F25.1): blank lines are not rows. With a
   # value over several lines (a quoted line break) the lines are not known.
-  con <- file(path, encoding = enc)
-  all_lines <- tryCatch(readLines(con, warn = FALSE), finally = close(con))
-  lines <- which(nzchar(trimws(all_lines)))[-1L]
+  lines <- filled[filled > skip][-1L]
   if (length(lines) != nrow(df)) lines <- NULL
   # Spreadsheets leave empty rows and unnamed empty columns after the data
   # (R25.1: an empty row gave every arm p = 1).
@@ -116,8 +151,13 @@ read_study_csv <- function(path) {
   # R24.11: a sex column of only "F" (all females, the usual xenograft study)
   # was read as FALSE, a logical, like any column of only "F" or "T". Sex is
   # a label, so it stays text.
-  sex <- detect_columns(names(df))$sex
-  df <- me_convert_columns(df, sep, keep_text = sex %||% character(0))
+  roles <- detect_columns(names(df))
+  sex <- roles$sex
+  # R25.45: an ID or cage written like a number in exponent form ("1E2") is a
+  # label, not 100.
+  expo <- Filter(function(nm) any(grepl("^[0-9]+([.][0-9]+)?[eE][+-]?[0-9]+$", trimws(df[[nm]]))),
+                 intersect(c(roles$id, roles$cage), names(df)))
+  df <- me_convert_columns(df, sep, keep_text = c(sex, expo))
   notes <- c(notes, attr(df, "notes"))
   # Only when there is something to say, so an ordinary file reads as
   # read.csv() would read it: the notes; the names as written, when they were
@@ -240,6 +280,11 @@ label_cages <- function(df, cage_column = "Cage", treatment_column = "Treatment"
 #' `reference_date`, the study's Day 0. Values that cannot be read get no Day,
 #' and dates before the reference date are reported; both come as a warning.
 #'
+#' Layouts read: YYYY-MM-DD (with a time of day, which is ignored), DD/MM/YYYY
+#' and MM/DD/YYYY, 24-Mar-2025, 24-Mar-25 (as Excel displays a typed date;
+#' the year is 20yy), March 24, 2025, and dates without a year, which take
+#' the year nearest the reference date.
+#'
 #' @param df Study data.
 #' @param date_column The column of dates.
 #' @param reference_date The study's Day 0, preferably as YYYY-MM-DD.
@@ -280,6 +325,73 @@ label_arms <- function(df, treatment_column = "Treatment", dose_column = NULL,
   }
   df[[name]] <- arm_labels(df, treatment_column, dose_column)
   df
+}
+
+#' Stop unless there are two arms, each with enough animals
+#'
+#' CODE_REVIEW.md R25.45: with one arm the analyses stopped inside their
+#' contrasts ("contrasts can be applied only to factors with 2 or more
+#' levels"); with one animal in an arm the mixed model returned a p of 1 from
+#' a test with no denominator degrees of freedom.
+#' @param df The data.
+#' @param treatment_column,id_column,cage_column The arm, animal and cage
+#'   columns; `id_column = NULL` checks the arms only.
+#' @param value_column Only rows with a number here count; NULL for all rows.
+#' @param fn The calling function, for the message.
+#' @param min_animals The fewest animals an arm may have.
+#' @keywords internal
+me_check_arm_sizes <- function(df, treatment_column, id_column = NULL, cage_column = NULL,
+                               value_column = NULL, fn = "analysis", min_animals = 2L) {
+  ok <- !is.na(df[[treatment_column]])
+  if (!is.null(value_column) && has_col(df, value_column)) {
+    ok <- ok & is.finite(suppressWarnings(as.numeric(df[[value_column]])))
+  }
+  arm <- as.character(df[[treatment_column]][ok])
+  arms <- unique(arm)
+  if (length(arms) < 2L) {
+    stop(fn, "() compares arms, and the data have ",
+         if (length(arms)) paste0("one arm ('", arms, "')") else "no arm with a measurement",
+         ". Add the other arms to the data.", call. = FALSE)
+  }
+  if (!is.null(id_column) && has_col(df, id_column) && min_animals > 1L) {
+    cage <- if (has_col(df, cage_column)) as.character(df[[cage_column]][ok]) else rep("", sum(ok))
+    key <- paste(arm, as.character(df[[id_column]][ok]), cage, sep = "\r")
+    n <- tapply(key, arm, function(k) length(unique(k)))
+    small <- names(n)[n < min_animals]
+    if (length(small)) {
+      stop(fn, "(): ", if (length(small) == 1L) "arm " else "arms ",
+           paste0("'", small, "'", collapse = ", "),
+           if (length(small) == 1L) " has" else " have", " a single animal. An arm's growth ",
+           "cannot be compared from one animal: leave ", if (length(small) == 1L) "it" else "them",
+           " out, or check the ID and treatment columns.", call. = FALSE)
+    }
+  }
+  invisible(NULL)
+}
+
+#' An event column as 0 and 1
+#'
+#' CODE_REVIEW.md R25.45: an event column of "Yes"/"No" or TRUE/FALSE (as
+#' Excel and R write them) became all missing in [survival_events()] and
+#' [aft_survival()], which then reported that no animal had an event, or no
+#' arms at all. Yes, Y, TRUE and T are 1; No, N, FALSE and F are 0, in any
+#' case; numbers are kept. Any other text is left as it is, for the caller's
+#' own check to report.
+#' @param x The column.
+#' @return The column, with yes/no and true/false values as 1 and 0.
+#' @keywords internal
+me_event_values <- function(x) {
+  if (is.logical(x)) return(as.integer(x))
+  if (is.factor(x)) x <- as.character(x)
+  if (!is.character(x)) return(x)
+  s <- tolower(trimws(x))
+  yes <- s %in% c("yes", "y", "true", "t")
+  no  <- s %in% c("no", "n", "false", "f")
+  if (!any(yes | no)) return(x)
+  out <- x
+  out[yes] <- "1"
+  out[no]  <- "0"
+  out
 }
 
 #' Each animal's survival time and event
@@ -323,6 +435,8 @@ survival_events <- function(df, time_column = "Day", treatment_column = "Treatme
                             id_column = "ID", cage_column = NULL, event_column = NULL,
                             volume_column = NULL, volume_limit = NULL,
                             removal_reason_column = NULL, death_reasons = NULL) {
+  # R25.45: "Yes"/"No" and TRUE/FALSE events are 1 and 0.
+  if (has_col(df, event_column)) df[[event_column]] <- me_event_values(df[[event_column]])
   # R25.9: a numeric column with text in it says so, instead of losing values.
   df <- me_numeric_columns(df, list(time_column, volume_column, event_column), "survival_events")
   df <- me_resolve_cages(df, treatment_column, id_column, cage_column, time_column, "survival_events")

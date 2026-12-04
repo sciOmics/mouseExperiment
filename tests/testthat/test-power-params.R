@@ -26,11 +26,13 @@ test_that("D.4: LMM fallbacks are on the log scale the backend expects", {
 
   # Each pair is (input id, the value the backend's own default uses).
   expected <- list(
-    pw_lmm_ctrl_rate     = "0.15",
-    pw_lmm_tx_effect     = "0.10",
-    pw_lmm_rand_slope_sd = "0.05",
+    # R25.45: the backend's defaults since 0.71.0 (they were 0.15, 0.10,
+    # 0.05, 0.20, 0.10: an optimistic design).
+    pw_lmm_ctrl_rate     = "0.12",
+    pw_lmm_tx_effect     = "0.04",
+    pw_lmm_rand_slope_sd = "0.03",
     pw_lmm_rand_int_sd   = "0.20",
-    pw_lmm_resid_sd      = "0.10"
+    pw_lmm_resid_sd      = "0.15"
   )
 
   for (id in names(expected)) {

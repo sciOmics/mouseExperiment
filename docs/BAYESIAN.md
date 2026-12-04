@@ -11,7 +11,7 @@ fit <- bayesian_tumor_growth(
   mcmc   = tg_mcmc(chains = 4, warmup = 1000, iter = 500, seed = 42))
 
 # Before interpreting results, check diagnostics:
-print(fit$mcmc_diagnostics)        # Rhat, ESS_Bulk, ESS_Tail, Converged
+print(fit$mcmc_diagnostics)        # Rhat, Bulk_ESS, Tail_ESS, Converged
 print(fit$nuts_diagnostics)        # divergences, max_treedepth, E-BFMI
 print(fit$bayes_R2)                # Bayes R² with 95% CrI
 print(fit$loo_diagnostics)         # elpd_loo + n_high_k (Pareto-k above k_threshold)
@@ -20,7 +20,7 @@ fit$prior_posterior_plot           # how much the data updated the prior
 
 # Then look at effects:
 print(fit$treatment_effects)       # adjusted means with 95% CrI
-print(fit$pairwise_comparisons)    # contrasts with posterior P direction
+print(fit$pairwise_comparisons)    # contrasts with P_direction
 ```
 
 If any diagnostic is bad, the effect estimates are unreliable. Read the next section before reporting anything.
@@ -37,7 +37,7 @@ Run through this list every time. The package surfaces each piece via a result f
 
 **What it measures:** convergence across chains. Rhat = 1.0 means chains have converged to the same distribution; > 1.01 means at least one chain hasn't.
 
-**Found in:** `result$mcmc_diagnostics$Rhat` (one row per fixed-effect parameter) + the `Converged` flag.
+**Found in:** `result$mcmc_diagnostics$Rhat` (one row per fixed-effect parameter) + the `Converged` flag. `Converged` covers the fixed effects only; the random-effect SDs (`sd_Cage`, `sd_Animal`) are not in this table, and the lowest ESS can be there.
 
 **If it's bad:**
 - Increase `n_iter` (start: 1000 post-warmup)
@@ -64,7 +64,7 @@ Run through this list every time. The package surfaces each piece via a result f
 - **Max treedepth** — the sampler's adaptive step ran out of room. Less catastrophic than divergences but indicates the posterior is hard to sample.
 - **E-BFMI** — energy stability across iterations. Below 0.3 indicates the sampler isn't exploring the posterior efficiently.
 
-**Found in:** `result$nuts_diagnostics` (one row per chain: `chain_id`, `n_divergent`, `n_max_treedepth`, `ebfmi`, etc.).
+**Found in:** `result$nuts_diagnostics`, one row for the whole fit: `n_divergent` and `n_max_treedepth` (totals over the chains), `ebfmi_min` (the lowest chain's E-BFMI) and `clean`.
 
 **If divergences are present:**
 - Raise `adapt_delta` further with the `control` argument of `bayesian_tumor_growth()` or `bayesian_survival()`: `control = list(adapt_delta = 0.99)`. Their default is 0.95 (brms's is 0.8), since R25.27: at 0.8, 77-80 % of default fits at 5 animals per arm, and every fit with a cage term, had divergent transitions.
@@ -90,6 +90,8 @@ Run through this list every time. The package surfaces each piece via a result f
 
 **Found in:** `result$ppc_coverage` (single-row data frame: `cov_50`, `cov_80`, `cov_95`, `n_obs`). For survival models only uncensored times count, because a censored time is a lower bound rather than an observation; the predictive draws come from the fit's seed, not the session's random-number stream (v0.28.0).
 
+**Censored survival fits:** read coverage and Bayes R² with care. Counting only the uncensored times biases coverage: for a correctly specified Weibull model with 27 % events it read 18 %, 66 % and 91 % at the 50, 80 and 95 % levels, and R² rose with censoring. Low coverage there is not by itself a sign of misfit.
+
 **If it's off:** the model's predictive distribution is too narrow (under-coverage) or too wide (over-coverage). Check the residuals; consider a richer likelihood (e.g., Student-t instead of Normal if outliers are an issue).
 
 ### 6. PSIS-LOO + Pareto-k
@@ -110,9 +112,9 @@ Run through this list every time. The package surfaces each piece via a result f
 
 **Threshold:** there isn't one, but values near 1.0 indicate a clear direction (most posterior mass is on one side of zero).
 
-**What it measures:** P(effect > 0) under the posterior. A frequentist analog would be a one-sided p-value but with direct probability interpretation.
+**What it measures:** the posterior probability of the effect's more probable sign, max(P(effect > 0), P(effect < 0)), so it is never below 0.5. A frequentist analog would be a one-sided p-value but with direct probability interpretation.
 
-**Found in:** the `P_Direction` column on `result$pairwise_comparisons` for the Bayesian path.
+**Found in:** the `P_direction` column on `result$pairwise_comparisons` for the Bayesian path.
 
 **Use it for:** reporting effect-direction confidence without p-value semantics.
 
@@ -173,7 +175,7 @@ tg_priors(strength = "manual",
 
 ## MCMC configuration
 
-`tg_mcmc()` bundles the four common knobs.
+`tg_mcmc()` bundles the MCMC settings: chains, warmup, iterations, seed and backend.
 
 ```r
 tg_mcmc(
@@ -192,7 +194,7 @@ tg_mcmc(
 | `"rstan"` (default) | Works out of the box. |
 | `"cmdstanr"` | Faster compilation. Needs the cmdstanr package and a CmdStan toolchain (`cmdstanr::install_cmdstan()`); without them the fit stops with installation instructions rather than falling back to rstan. |
 
-**Compiled models are reused** (v0.28.0, `CODE_REVIEW.md` R20.78). Compiling the Stan model takes about 20 s, while sampling a study of this size takes a few seconds. The prior values are passed to Stan as data, so models with the same structure (formula, family, number of arms, random effects) share their Stan code, and a later fit in the same R session reuses the compiled model. Its draws are identical to a fresh fit's with the same seed. `fit$model_reused` says whether it happened. `clear_compiled_model_cache()` empties the cache, and `options(mouseExperiment.cache_compiled_models = FALSE)` turns it off.
+**Compiled models are reused** (v0.28.0, `CODE_REVIEW.md` R20.78). Compiling the Stan model takes about 25 s; sampling the demo study (48 animals, 4 chains of 1,000 warmup and 500 iterations) takes about as long again, so a fit that reuses a compiled model takes half the time. The prior values are passed to Stan as data, so models with the same structure (formula, family, number of arms, random effects) share their Stan code, and a later fit in the same R session reuses the compiled model. Its draws are identical to a fresh fit's with the same seed. `fit$model_reused` says whether it happened. `clear_compiled_model_cache()` empties the cache, and `options(mouseExperiment.cache_compiled_models = FALSE)` turns it off.
 
 ### Chain count
 
@@ -282,9 +284,10 @@ Always report:
 - **Prior:** the priors in `fit$summary$methods`, with their values, e.g. "Treatment effects N(0, 0.25) on log volume; growth-rate terms N(0, 0.147); SDs Exponential(2.4)"
 - **MCMC:** "4 chains × 1500 iterations (1000 warmup, 500 post-warmup) via `brms` 2.21 / Stan 2.32 with `cmdstanr` backend"
 - **Convergence:** "All parameters had Rhat ≤ 1.01 and ESS ≥ 400. Zero divergent transitions."
-- **Predictive coverage:** "Posterior predictive 95% intervals covered 94% of held-out data (n = X)."
+- **Predictive coverage:** "Posterior predictive 95% intervals covered 94% of the observations (n = X)." This is an in-sample check: the same data fitted the model.
 - **LOO:** "PSIS-LOO elpd = X (SE Y); 2 observations had Pareto-k above 0.667 (inspected; not data-entry errors)."
-- **Effect:** "Posterior median treatment effect = Z (95% CrI: A to B), P(effect > 0) = 0.98."
+- **Effect:** "Posterior median treatment effect = Z (95% CrI: A to B), posterior probability of a reduction 0.98."
+- **Sensitivity:** the same effect under a second prior. At small N every method depends on its assumptions; a Bayesian fit states them as priors, and its result should be shown under at least two priors.
 
 ---
 
@@ -294,9 +297,9 @@ Always report:
 |---|---|
 | Reading effect estimates before checking diagnostics | Don't. If Rhat > 1.01 or there are divergences, the numbers are wrong. |
 | Choosing a diffuse prior because it "feels more objective" | Diffuse priors aren't more objective — they encode a specific prior belief that effects can be arbitrarily large. At small N, this leads to wide CrIs that look like high uncertainty but are actually prior-driven |
-| Reporting "P > 0.95" as a p-value substitute | It's not. It's a posterior probability of direction. Report it as `P(effect > 0) = 0.97`, not "p = 0.03" |
+| Reporting "P > 0.95" as a p-value substitute | It's not. It's a posterior probability of direction. Report it as "posterior probability of a reduction 0.97", not "p = 0.03" |
 | Comparing models by AIC/BIC across the Bayesian and frequentist paths | Use LOO/WAIC for Bayesian model comparison. AIC/BIC apply to MLE estimates |
-| Treating credible intervals as confidence intervals | They have different interpretations. A 95% CrI is "the true value is in this range with 95% posterior probability" — a 95% CI is "if I ran this study many times, 95% of intervals would contain the true value." The CrI is what you actually want to report |
+| Treating credible intervals as confidence intervals | They have different interpretations. A 95% CrI is "the true value is in this range with 95% posterior probability, given the priors" — a 95% CI is "if I ran this study many times, 95% of intervals would contain the true value." Say which one you report |
 | Re-running until you get the "right" answer | Don't. Set the seed, pick the prior up front, and report whatever the model says. If you don't like the result, run a sensitivity analysis across priors transparently |
 
 ---

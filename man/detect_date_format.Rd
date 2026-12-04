@@ -40,7 +40,8 @@ study that crosses New Year no longer gets negative days.
 }
 \details{
 Supported layouts: YYYY-MM-DD (also with / or . and a trailing time);
-DD/MM/YYYY and MM/DD/YYYY (with /, . or -); 24-Mar-2025; March 24, 2025;
+DD/MM/YYYY and MM/DD/YYYY (with /, . or -); 24-Mar-2025; 24-Mar-25 (as
+Excel displays a typed date; the year is taken as 2025); March 24, 2025;
 and the year-less 24-Mar and March 24. Month names are English.
 }
 \keyword{internal}

@@ -56,20 +56,60 @@ history_model_label <- function(module, res) {
   tg <- c(lme4 = "LME4 mixed model", auc = "AUC", bayes = "Bayesian LMM")
   cox <- c(coxph = "Cox", coxphf = "Cox (Firth)", logrank = "Log-rank")
   mt <- res$model_type_used %||% "lme4"
+  # R25.45 (review 3.4): two LME4 runs with different corrections, or three
+  # power runs, read the same; the correction and the power design are named.
+  adj <- res[["p_adjust_method_used"]] %||% res[["p_adjust_method"]]
+  adj <- if (length(adj) == 1L && nzchar(adj)) paste0(", ", pretty_adjust(adj)) else ""
   lab <- switch(module,
     tumor_growth = if (identical(mt, "delay")) paste("Growth delay to", format(res$volume))   # R24.5
                    else paste0(tg[mt] %|NA|% mt,
                           if (!is.null(res$transform_used) && !identical(mt, "auc"))
-                            paste0(", ", res$transform_used)),
+                            paste0(", ", res$transform_used),
+                          if (!identical(mt, "bayes")) adj),
     survival = if (identical(res$model_type_used, "aft")) sprintf("AFT (%s)", res$distribution)
                else if (identical(res$model_type_used, "bayes")) "Bayesian AFT"
                else cox[res$method_used %||% "coxph"] %|NA|% (res$method_used %||% "Cox"),
     toxicity = if (!is.null(res$twm)) "Therapeutic window" else "Body weight",
     synergy = if (!is.null(res$synergy_summary)) "Bliss, every evaluable day" else "Bliss, one day",
     dose_response = "Dose response",
-    power = res$mode %||% "Power",
+    power = history_power_label(res),
     "")
   as.character(lab %||% "")
+}
+
+#' A power run in words, for the Results table (R25.45)
+#'
+#' The method, the endpoint, what was solved for and the effect, e.g.
+#' "Analytic, volume, N per group for 80% power, d = 1", where every run used
+#' to read "apriori_analytic".
+#' @param res The stored power result.
+#' @keywords internal
+history_power_label <- function(res) {
+  mode <- res[["mode"]] %||% ""
+  method <- switch(mode, apriori_analytic = "Analytic", apriori_lmm = "Simulation (mixed model)",
+                   mode)
+  sub <- res[["ap_submode"]] %||% ""
+  tp <- suppressWarnings(as.numeric(res[["target_power"]]))
+  tp <- tp[is.finite(tp)]
+  solved <- switch(sub,
+    find_n = paste0("N per group",
+                    if (length(tp)) paste0(" for ", paste0(round(100 * tp), "%", collapse = "/"),
+                                           " power")),
+    find_power = "power at the N given",
+    if (nzchar(sub)) sub)
+  rec <- res[["call_records"]][[1L]]
+  a <- if (is.list(rec)) rec[["args"]] else NULL
+  eff <- NULL
+  for (k in c("effect_size", "hazard_ratio", "delta", "treatment_effect")) {
+    v <- a[[k]]
+    if (length(v)) {
+      eff <- paste0(c(effect_size = "d", hazard_ratio = "HR", delta = "difference",
+                      treatment_effect = "rate reduction")[[k]], " = ",
+                    paste(format(v, digits = 3), collapse = "/"), if (k == "treatment_effect") "/day")
+      break
+    }
+  }
+  paste(c(method, res[["endpoint"]], solved, eff), collapse = ", ")
 }
 
 #' The session's run history: its folder and entries
@@ -181,7 +221,7 @@ history_restore <- function(session, rv, entry) {
 #' settings, diagnostics, data and the R script), then the tab gets back what
 #' it showed.
 #' @keywords internal
-history_export_zip <- function(zipfile, session, rv, entries, fmt = "png") {
+history_export_zip <- function(zipfile, session, rv, entries, fmt = "png", opts = list()) {
   outdir <- tempfile("runs_")
   dir.create(outdir)
   on.exit(unlink(outdir, recursive = TRUE), add = TRUE)
@@ -200,7 +240,8 @@ history_export_zip <- function(zipfile, session, rv, entries, fmt = "png") {
       size <- shiny::isolate(tryCatch(r$size(), error = function(err) list()))
       write_results_dir(file.path(outdir, folder), it, fmt = fmt, size = size,
                         header = c(header, sprintf("Run %d of the session, at %s.", e$id,
-                                                   format(e$when, "%Y-%m-%d %H:%M"))))
+                                                   format(e$when, "%Y-%m-%d %H:%M"))),
+                        opts = opts)
       TRUE
     }, error = function(err) {
       log_caught_error("run_history", "export", err)
@@ -233,7 +274,10 @@ runHistoryUI <- function(id) {
     br(),
     actionButton(ns("history_open"), "Open in its tab", icon = icon("arrow-up-right-from-square")),
     downloadButton(ns("history_download"), "Download selected (ZIP)"),
-    actionButton(ns("history_remove"), "Remove selected", icon = icon("trash"))
+    actionButton(ns("history_remove"), "Remove selected", icon = icon("trash")),
+    # R25.45 (review 3.4): as each tab's Download Results offers.
+    checkboxInput(ns("history_include_upload"),
+                  "Include my original file, so each R script starts from it", value = FALSE)
   )
 }
 
@@ -307,7 +351,8 @@ run_history_server <- function(id, rv) {
       content = function(file) {
         sel <- selected()
         if (!length(sel)) sel <- entries()
-        history_export_zip(file, session, rv, rev(sel))
+        history_export_zip(file, session, rv, rev(sel),
+                           opts = list(include_upload = isTRUE(input$history_include_upload)))
       },
       contentType = "application/zip")
   })

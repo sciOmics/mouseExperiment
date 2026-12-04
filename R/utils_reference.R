@@ -29,6 +29,11 @@ me_control_pattern <- paste0(
 me_resolve_reference <- function(arms, reference_group = NULL, fn = "analysis",
                                  quiet = FALSE) {
   arms <- unique(as.character(arms[!is.na(arms)]))
+  # R25.45 (review 5): with no rows the message listed the arms as "".
+  if (!length(arms)) {
+    stop(fn, "(): there are no rows to analyse: the data are empty, every row was ",
+         "excluded, or the treatment column is empty.", call. = FALSE)
+  }
   shown <- paste0("\"", arms, "\"", collapse = ", ")
 
   if (!is.null(reference_group)) {

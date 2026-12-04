@@ -97,9 +97,16 @@ local({
                 info = paste("Rhat above 1.01:",
                              paste(round(diag$Rhat[diag$Rhat > 1.01], 4),
                                    collapse = ", ")))
-    # Bulk / Tail ESS minimum thresholds (Stan default suggestion ~400 each)
+    # Bulk / Tail ESS minimum thresholds (Stan default suggestion ~400 each).
+    # R25.45: the table now lists the group-level SDs and sigma too, which
+    # this small test fit samples less well; the ESS floor is checked on the
+    # fixed effects, as before, and the others are present and flagged.
     expect_true("Bulk_ESS" %in% colnames(diag))
     expect_true("Tail_ESS" %in% colnames(diag))
+    expect_true(any(grepl("^Animal: sd\\(", diag$Parameter)))
+    expect_true("sigma" %in% diag$Parameter)
+    expect_identical(diag$ESS_Adequate, diag$Bulk_ESS >= 400 & diag$Tail_ESS >= 400)
+    diag <- diag[diag$Parameter %in% res$posterior_summary$Parameter, , drop = FALSE]
     expect_true(all(diag$Bulk_ESS >= 400, na.rm = TRUE),
                 info = paste("Bulk_ESS below 400:",
                              paste(diag$Bulk_ESS[diag$Bulk_ESS < 400],
