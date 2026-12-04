@@ -56,15 +56,7 @@ synergy_bootstrap <- function(vols, n_boot = 2000L, seed = NULL) {  # R20.67: ci
   if (any(vapply(vols, length, integer(1)) < 2L)) return(NULL)
   if (n_boot < 2L) return(NULL)
 
-  if (!is.null(seed)) {
-    old_seed <- if (exists(".Random.seed", envir = .GlobalEnv)) {
-      get(".Random.seed", envir = .GlobalEnv)
-    } else NULL
-    on.exit({
-      if (!is.null(old_seed)) assign(".Random.seed", old_seed, envir = .GlobalEnv)
-    }, add = TRUE)
-    me_set_seed(seed)   # R22.1
-  }
+  me_local_seed(seed)   # R22.1; R25.45: the caller's state comes back
 
   # One resample: draw mice with replacement within each arm, then recompute
   # every derived quantity from scratch.

@@ -890,6 +890,27 @@ me_model_cache_write <- function(key, template) {
   invisible(isTRUE(ok))
 }
 
+#' How many processes a brms fit's chains run in (R25.45)
+#'
+#' One per chain, as before, unless fewer are set: the option
+#' `mouseExperiment.cores`, the environment variable `MOUSEEXPERIMENT_CORES`,
+#' or the option `mc.cores` (which brms itself reads). A shared server sets
+#' one of them so that each fit takes no more than its share; `cores = chains`
+#' was fixed.
+#' @param chains Number of chains.
+#' @noRd
+#' @keywords internal
+me_brm_cores <- function(chains) {
+  pick <- function(x) {
+    x <- suppressWarnings(as.integer(x))
+    if (length(x) == 1L && !is.na(x) && x >= 1L) x
+  }
+  n <- pick(getOption("mouseExperiment.cores")) %||%
+       pick(Sys.getenv("MOUSEEXPERIMENT_CORES", "")) %||%
+       pick(getOption("mc.cores")) %||% as.integer(chains)
+  as.integer(max(1L, min(as.integer(chains), n)))
+}
+
 #' Fit a brms model, reusing a compiled model with the same Stan code
 #'
 #' Options: `mouseExperiment.cache_compiled_models` (default TRUE),
@@ -922,7 +943,7 @@ me_brm <- function(formula, data, prior, stanvars = NULL, family = NULL,
   if (!is.null(template)) {
     fit <- tryCatch(suppressMessages(stats::update(
       template, newdata = data, prior = prior, stanvars = stanvars,
-      recompile = FALSE, chains = chains, cores = chains, iter = iter,
+      recompile = FALSE, chains = chains, cores = me_brm_cores(chains), iter = iter,
       warmup = warmup, seed = seed, silent = silent, refresh = refresh,
       control = control)),
       error = function(e) NULL)
@@ -937,7 +958,7 @@ me_brm <- function(formula, data, prior, stanvars = NULL, family = NULL,
 
   fit <- brms::brm(formula = formula, data = data, family = family,
                    prior = prior, stanvars = stanvars, sample_prior = "yes",
-                   chains = chains, cores = chains, iter = iter,
+                   chains = chains, cores = me_brm_cores(chains), iter = iter,
                    warmup = warmup, seed = seed, backend = backend,
                    silent = silent, refresh = refresh, control = control)
   if (!is.null(key)) me_model_cache_put(key, fit, disk = identical(backend, "rstan"))
@@ -1131,6 +1152,31 @@ bayes_term_labels <- function(par, arms, factor_name = "Treatment") {
     p[hit] <- lab[p[hit]]
     paste(p, collapse = " \u00d7 ")
   }, character(1L))
+}
+
+#' Every parameter a convergence check should cover (R25.45)
+#'
+#' The fixed effects (`bayes_fixed_summary()`), then each group-level SD and
+#' correlation ("Cage: sd(Intercept)") and the family's own parameters
+#' (sigma, shape). "Converged" covered the fixed effects only, while the
+#' lowest ESS of a fit was often the cage SD (review 2.7.4).
+#' @param model A brmsfit.
+#' @param arms The arm labels.
+#' @return The columns make_mcmc_diagnostics() reads.
+#' @noRd
+bayes_diagnostic_summary <- function(model, arms) {
+  keep <- c("Parameter", "Rhat", "Bulk_ESS", "Tail_ESS")
+  fx <- bayes_fixed_summary(model, arms)[, keep, drop = FALSE]
+  s <- tryCatch(summary(model), error = function(e) NULL)
+  part <- function(df, prefix = "") {
+    if (is.null(df) || !nrow(df) || !all(keep[-1] %in% names(df))) return(NULL)
+    data.frame(Parameter = paste0(prefix, rownames(df)), df[, keep[-1], drop = FALSE],
+               stringsAsFactors = FALSE, row.names = NULL)
+  }
+  re <- if (!is.null(s$random)) do.call(rbind, lapply(names(s$random), function(g)
+    part(as.data.frame(s$random[[g]]), paste0(g, ": "))))
+  sp <- if (!is.null(s$spec_pars)) part(as.data.frame(s$spec_pars))
+  rbind(fx, re, sp)
 }
 
 #' A brms fit's fixed-effects summary, with readable terms

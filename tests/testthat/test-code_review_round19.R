@@ -51,8 +51,10 @@ test_that("R19.1: tg_priors() actually overrides prior_strength", {
   none <- mouseExperiment:::.resolve_priors(NULL, "skeptical", NULL, NULL, NULL, NULL)
   expect_identical(none$strength, "skeptical")
 
+  # R25.45: sd with a strength other than "manual" is ignored, with a warning.
+  expect_warning(tg_priors(strength = "diffuse", sd = 1.5), "only with strength")
   over <- mouseExperiment:::.resolve_priors(
-    tg_priors(strength = "diffuse", sd = 1.5),
+    suppressWarnings(tg_priors(strength = "diffuse", sd = 1.5)),
     "skeptical", NULL, NULL, NULL, NULL)
   expect_identical(over$strength, "diffuse")
   expect_equal(over$sd, 1.5)

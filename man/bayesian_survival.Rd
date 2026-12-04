@@ -153,13 +153,19 @@ A named list:
 \item{\code{summary}}{Named list of analysis metadata.}
 \item{\code{treatment_effects}}{Data frame with columns \code{Group},
 \code{Time_Ratio}, \code{Lower_CrI}, \code{Upper_CrI}, \code{HR}
+with its credible interval \code{HR_Lower}, \code{HR_Upper} (the
+2.5th and 97.5th percentiles of its draws)
 (hazard ratio; Weibull only, \code{NA} for log-normal),
 \code{Median_Survival}, \code{Events}, \code{Total}, \code{Event_Rate},
 \code{Note}. Output schema mirrors \code{\link{survival_statistics}}.}
 \item{\code{posterior_summary}}{Data frame of fixed-effect posterior
 medians, 2.5 \%–97.5 \% CrI, Rhat, Bulk_ESS, Tail_ESS.}
 \item{\code{mcmc_diagnostics}}{Per-parameter Rhat, ESS, and convergence
-flags (Rhat > 1.01 flagged as not converged).}
+flags (Rhat > 1.01 flagged as not converged), for the fixed effects,
+the cage SD when a frailty is fitted, and the family's shape or sigma.}
+\item{\code{bayes_R2}, \code{ppc_coverage}}{Bayes R-squared and the
+posterior predictive coverage; \code{NULL} when any time is censored,
+where neither measures the fit (\code{fit_checks_note} says so).}
 \item{\code{survival_data}}{Data frame with \code{Time}, \code{Event},
 \code{Treatment} — mirrors \code{\link{survival_statistics}}.}
 \item{\code{pp_check_plot}}{Posterior predictive density overlay, or
@@ -189,7 +195,8 @@ fit with the same structure was reused (no compilation).}
 \description{
 Fits a Bayesian parametric survival model via \pkg{brms} / Stan.
 Complements the frequentist \code{\link{survival_statistics}} with full
-posterior distributions, 95 \% HPD credible intervals, optional cage-level
+posterior distributions, 95 \% equal-tailed credible intervals (the 2.5th and
+97.5th percentiles of the draws), optional cage-level
 frailty, and survival-curve plots. Four parametric families cover the most
 common preclinical endpoint distributions.
 }
@@ -199,11 +206,13 @@ All families are fitted in the AFT (accelerated failure time)
 parameterisation via \pkg{brms}. Treatment coefficients are on the
 log(mean survival time)
 scale; exponentiating gives \strong{time ratios} (TR): TR > 1 means the
-treated group survives longer. For the Weibull family, an
-approximate \strong{hazard ratio} (HR = TR\eqn{^{-\hat{\kappa}}}, where
-\eqn{\hat{\kappa}} is the posterior-median Weibull shape) is also reported;
-HR < 1 indicates a protective treatment effect. Log-normal is not a
-proportional-hazards model, so its \code{HR} column is \code{NA}.
+treated group survives longer. For the Weibull family the \strong{hazard
+ratio} is also reported: HR = TR\eqn{^{-\kappa}}, computed on each
+posterior draw with that draw's Weibull shape \eqn{\kappa}, so its median
+and 95\% credible interval (\code{HR_Lower}, \code{HR_Upper}) come from
+the same draws as the time ratio's. HR < 1 indicates a protective treatment
+effect. Log-normal is not a proportional-hazards model, so its \code{HR}
+columns are \code{NA}.
 }
 
 \section{Frailty}{

@@ -16,22 +16,27 @@
 #'
 #' \preformatted{
 #' fit <- bayesian_tumor_growth(df,
-#'   priors = tg_priors(strength = "weakly_informative", sd = 1),
+#'   priors = tg_priors(strength = "weakly_informative"),
 #'   mcmc   = tg_mcmc(chains = 4, iter = 800))
 #' }
 #'
 #' @param strength One of "skeptical" (default), "weakly_informative",
 #'   "informative", "diffuse", "manual". See each Bayesian function's
 #'   `prior_strength` docs for what each mode does.
-#' @param b,intercept,sd,sigma Optional manual `brmsprior` objects or
-#'   string specifications, matching the `prior_b`, `prior_intercept`,
+#' @param b,intercept,sd,sigma brms prior strings, such as
+#'   `"normal(0, 1)"`, matching the `prior_b`, `prior_intercept`,
 #'   `prior_sd`, `prior_sigma` arguments on `bayesian_tumor_growth()` et
-#'   al. `NULL` (default) means "use the strength-derived default".
+#'   al. They are used only with `strength = "manual"`, which needs all
+#'   four; with another strength they are ignored, with a warning (since
+#'   0.71.0; before, silently).
 #' @return An object of class `tg_priors` (a tagged list).
 #' @seealso [tg_mcmc()]
 #' @examples
 #' tg_priors()
-#' tg_priors(strength = "weakly_informative", sd = 1)
+#' tg_priors(strength = "weakly_informative")
+#' # Every prior set by hand
+#' tg_priors(strength = "manual", b = "normal(0, 1)", intercept = "normal(5, 2)",
+#'           sd = "student_t(3, 0, 1)", sigma = "student_t(3, 0, 1)")
 #' @export
 tg_priors <- function(strength  = c("skeptical", "weakly_informative",
                                     "informative", "diffuse", "manual"),
@@ -40,6 +45,16 @@ tg_priors <- function(strength  = c("skeptical", "weakly_informative",
                       sd        = NULL,
                       sigma     = NULL) {
   strength <- match.arg(strength)
+  # R25.45 (review 2.7.4): the documented example, sd = 1 with another
+  # strength, was silently ignored.
+  given <- c(b = !is.null(b), intercept = !is.null(intercept), sd = !is.null(sd),
+             sigma = !is.null(sigma))
+  if (strength != "manual" && any(given)) {
+    warning("tg_priors(): ", paste(names(given)[given], collapse = ", "),
+            " ", if (sum(given) == 1L) "is" else "are", " used only with strength = \"manual\" ",
+            "(which needs all four of b, intercept, sd and sigma); with strength = \"",
+            strength, "\" the priors come from the strength alone.", call. = FALSE)
+  }
   structure(
     list(strength = strength, b = b, intercept = intercept,
          sd = sd, sigma = sigma),
