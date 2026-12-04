@@ -80,8 +80,16 @@ aft_survival <- function(df, time_column = "Time", event_column = "Event",
   if (has_col(df, dose_column)) {
     df[[treatment_column]] <- me_arms_with_dose(df[[treatment_column]], df, dose_column, "aft_survival")
   }
+  # R25.45: "Yes"/"No" and TRUE/FALSE events are 1 and 0 (TRUE was missing).
+  ev_raw <- me_event_values(df[[event_column]])
+  ev_int <- suppressWarnings(as.integer(as.character(ev_raw)))
+  bad_ev <- !is.na(ev_raw) & is.na(ev_int)
+  if (any(bad_ev)) {
+    stop("'", event_column, "' must contain only 0 (censored) and 1 (event); it has '",
+         as.character(ev_raw[bad_ev][1]), "'.", call. = FALSE)
+  }
   d <- data.frame(Time = suppressWarnings(as.numeric(df[[time_column]])),
-                  Event = suppressWarnings(as.integer(as.character(df[[event_column]]))),
+                  Event = ev_int,
                   Treatment = as.character(df[[treatment_column]]),
                   stringsAsFactors = FALSE)
   if (!all(d$Event %in% c(0L, 1L, NA))) {
@@ -91,6 +99,8 @@ aft_survival <- function(df, time_column = "Time", event_column = "Event",
                                if (has_col(df, cage_column)) cage_column,
                                caller = "aft_survival()")
   d <- d[!is.na(d$Treatment) & is.finite(d$Time) & !is.na(d$Event), , drop = FALSE]
+  # R25.45: one arm stopped inside the contrasts.
+  me_check_arm_sizes(d, "Treatment", fn = "aft_survival")
   if (any(d$Time <= 0)) {
     stop("AFT models need positive times; ", sum(d$Time <= 0), " animal(s) have a time of 0 or less.",
          call. = FALSE)

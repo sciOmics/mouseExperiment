@@ -335,7 +335,8 @@ test_that("R25.16: arm names differing only in case or spaces are a Problem", {
 test_that("R25.16: event values, negative days, shared cages, slips, units and text", {
   m <- master_synthetic_data
   m$Survival_Censor <- as.character(m$Survival_Censor)
-  m$Survival_Censor[20] <- "Yes"
+  # "2", not "Yes": since 0.71.0 (R25.45) Yes/No events are read as 1 and 0.
+  m$Survival_Censor[20] <- "2"
   m$Day[30] <- -3
   m$Volume <- as.character(m$Volume)
   m$Volume[7] <- "<50"

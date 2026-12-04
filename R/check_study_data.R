@@ -28,8 +28,9 @@
 #' * *No volume*: a row with an animal and a day but no volume.
 #' * *No cage*: a row without a cage. The analyses give it the cage of the
 #'   animal's other rows when they have one.
-#' * *Event value not 0 or 1*: the event column holds something else ("Yes",
-#'   2), which the analyses do not read as an event.
+#' * *Event value not 0 or 1*: the event column holds something else (2,
+#'   "dead"), which the analyses do not read as an event. Yes/No and
+#'   TRUE/FALSE are read as 1 and 0.
 #' * *Large jump*: between consecutive measurements the volume rose more than
 #'   `jump_fold`-fold or fell below `1 / jump_fold` of its value, both volumes
 #'   at least the study's 10th percentile (small tumors are noisy), or one
@@ -119,7 +120,11 @@ check_study_data <- function(df, time_column = "Day", volume_column = "Volume",
     Day = num(time_column), Volume = num(volume_column), stringsAsFactors = FALSE)
   d$Arm[is.na(df[[treatment_column]])] <- NA_character_
   if (has_col(df, weight_column)) d$Weight <- num(weight_column)
-  if (has_col(df, event_column)) d$Event <- num(event_column, report = FALSE)
+  if (has_col(df, event_column)) {
+    # R25.45: "Yes"/"No" and TRUE/FALSE are events the analyses read.
+    df[[event_column]] <- me_event_values(df[[event_column]])
+    d$Event <- num(event_column, report = FALSE)
+  }
   if (has_col(df, length_column) && has_col(df, width_column)) {
     d$Length <- num(length_column)
     d$Width <- num(width_column)

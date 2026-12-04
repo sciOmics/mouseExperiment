@@ -31,6 +31,12 @@ unless \code{date_order} says which order it uses. Dates are counted from
 \code{reference_date}, the study's Day 0. Values that cannot be read get no Day,
 and dates before the reference date are reported; both come as a warning.
 }
+\details{
+Layouts read: YYYY-MM-DD (with a time of day, which is ignored), DD/MM/YYYY
+and MM/DD/YYYY, 24-Mar-2025, 24-Mar-25 (as Excel displays a typed date;
+the year is 20yy), March 24, 2025, and dates without a year, which take
+the year nearest the reference date.
+}
 \examples{
 d <- data.frame(ID = 1:3, Date = c("24/03/2025", "27/03/2025", "31/03/2025"))
 study_days(d, "Date", "2025-03-24")

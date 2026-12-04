@@ -717,6 +717,10 @@ tgs_compute_auc <- function(auc_df, id_column, treatment_column, cage_column,
 #'   \item{auc_data}{Area under the curve data and statistics (when model_type="auc")}
 #'   \item{plots}{List of standard plots for visualizing results}
 #'   \item{data_summary}{Descriptive statistics by treatment and time point, on the volume scale whatever the transform: mean, SD, SEM and n (measured volumes only), plus the geometric mean (zeros at the floor) with `transform = "log"`}
+#'   \item{permutation_test}{(lme4) With \code{permutation_test} given, the
+#'     randomization test of the treatment-by-time interaction, as
+#'     \code{\link{trajectory_permutation_test}} returns it (with
+#'     \code{by_arm}, each arm against the reference); NULL otherwise.}
 #' }
 #'
 #' @details
@@ -848,6 +852,11 @@ tumor_growth_statistics <- function(df,
   # alphabetically first arm, which depends on the locale.) Numeric arm codes
   # crashed lme4, so arms are labels from here on.
   df[[treatment_column]] <- as.character(df[[treatment_column]])
+  # R25.45: a comparison needs two arms, and an arm needs two animals. One
+  # arm stopped inside the contrasts; an arm of one animal gave a p of 1 from
+  # a model with no denominator degrees of freedom.
+  me_check_arm_sizes(df, treatment_column, id_column, cage_column, volume_column,
+                     "tumor_growth_statistics")
   reference_group <- me_resolve_reference(df[[treatment_column]], reference_group,
                                           "tumor_growth_statistics")
   
@@ -857,6 +866,22 @@ tumor_growth_statistics <- function(df,
   # argument removed in 0.42.0 (R22.11). endpoint_method = "model" extrapolates
   # inside the model, with its uncertainty; plot_tumor_growth() keeps its own
   # extrapolation for plotting.
+
+  # R25.45: a negative volume is a recording error. It was floored silently
+  # on the log scale, gave NaN on the square-root scale and entered the AUC
+  # as measured; it is now 0 everywhere, with a warning.
+  neg <- is.finite(df[[volume_column]]) & df[[volume_column]] < 0
+  if (any(neg)) {
+    warning("tumor_growth_statistics(): ", sum(neg), " volume(s) are negative (for example ",
+            format(df[[volume_column]][neg][1]), "); they are analysed as 0. Check them in the file.",
+            call. = FALSE)
+    df[[volume_column]][neg] <- 0
+  }
+  if (model_type == "auc" && necrotic_handling == "covariate" && has_col(df, necrotic_column)) {
+    warning("tumor_growth_statistics(): necrotic_handling = \"covariate\" applies to the ",
+            "mixed model; the AUC uses every measurement as it is. Use \"exclude\" to leave ",
+            "necrotic measurements out of the AUC.", call. = FALSE)
+  }
 
   # Create a copy of the data for analysis
   analysis_df <- df
@@ -956,20 +981,27 @@ tumor_growth_statistics <- function(df,
                                          verbose = verbose)
   cage_analysis$handling <- cage_handling
 
-  lme4_result <- tgs_fit_lme4_models(
-    analysis_df, volume_column, time_column,
-    treatment_column, id_column, cage_column,
-    random_effects_specification, cage_handling, verbose,
-    include_necrotic_covariate = include_necrotic_covariate
-  )
-  model <- lme4_result$model
-  model_selection <- lme4_result$model_selection
-  best_model <- lme4_result$best_model
+  # R25.45: the AUC path does not use the mixed model, and fitting it first
+  # showed that model's fallback warnings, and stopped the AUC when it failed.
+  model <- NULL
+  model_selection <- NULL
+  best_model <- NULL
+  if (model_type != "auc") {
+    lme4_result <- tgs_fit_lme4_models(
+      analysis_df, volume_column, time_column,
+      treatment_column, id_column, cage_column,
+      random_effects_specification, cage_handling, verbose,
+      include_necrotic_covariate = include_necrotic_covariate
+    )
+    model <- lme4_result$model
+    model_selection <- lme4_result$model_selection
+    best_model <- lme4_result$best_model
+  }
 
   # R20.58: rows the model dropped for a missing cage, day or covariate were
   # left out without a word.
   n_usable <- sum(is.finite(analysis_df[[volume_column]]))
-  n_used   <- tryCatch(stats::nobs(model), error = function(e) n_usable)
+  n_used   <- if (is.null(model)) n_usable else tryCatch(stats::nobs(model), error = function(e) n_usable)
   if (n_used < n_usable) {
     warning("tumor_growth_statistics(): ", n_usable - n_used, " of ", n_usable,
             " measurements were left out of the model because another column it ",
@@ -979,7 +1011,7 @@ tumor_growth_statistics <- function(df,
   # Diagnostic plots
   diagnostics <- list()
   
-  if (include_diagnostics) {
+  if (include_diagnostics && !is.null(model)) {
     # Residual plots
     diagnostics$residuals <- list(
       fitted = stats::fitted(model),

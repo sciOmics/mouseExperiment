@@ -85,8 +85,9 @@ animals.
 \item \emph{No volume}: a row with an animal and a day but no volume.
 \item \emph{No cage}: a row without a cage. The analyses give it the cage of the
 animal's other rows when they have one.
-\item \emph{Event value not 0 or 1}: the event column holds something else ("Yes",
-2), which the analyses do not read as an event.
+\item \emph{Event value not 0 or 1}: the event column holds something else (2,
+"dead"), which the analyses do not read as an event. Yes/No and
+TRUE/FALSE are read as 1 and 0.
 \item \emph{Large jump}: between consecutive measurements the volume rose more than
 \code{jump_fold}-fold or fell below \code{1 / jump_fold} of its value, both volumes
 at least the study's 10th percentile (small tumors are noisy), or one

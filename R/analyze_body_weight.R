@@ -158,6 +158,17 @@ analyze_body_weight <- function(df,
   wd <- wd[!is.na(wd$Net_Weight) & !is.na(wd$Day), ]
   if (nrow(wd) == 0) stop("No valid weight observations after cleaning.")
 
+  # R25.45: two arms, each with two animals (one arm stopped inside the
+  # contrasts), and no animal weighed twice on one day: a file pasted twice
+  # halved the SEs without a word.
+  me_check_arm_sizes(wd, "Treatment", ".MouseKey", fn = "analyze_body_weight")
+  dup <- duplicated(paste(wd$.MouseKey, wd$Day, sep = "\r"))
+  if (any(dup)) {
+    warning("analyze_body_weight(): ", sum(dup), " row(s) repeat an animal and day ",
+            "already in the data (same treatment, ID and cage). They are analysed as ",
+            "separate weighings; average or remove them if they are duplicates.", call. = FALSE)
+  }
+
   # R20.44: the baseline was computed before this filter, from each animal's
   # first row. Pre-implant weighings (no volume, so no net weight) made it fail
   # with "no rows to aggregate", and a missing first weight gave the animal a
