@@ -49,11 +49,9 @@ Two long-lived branches:
 | Branch | Purpose |
 |---|---|
 | `development` | Active development. Run it locally: `devtools::load_all(); run_dashboard()` |
-| `production` | What mouseexperiment.com runs. Each push rebuilds and deploys the server |
+| `production` | Released versions |
 
 Feature branches: `feature/<short-description>`, merged into `development` first, promoted to `production` through a `release/<version>` pull request.
-
-Until 0.49.2 `development` was `staging`, and each push to it deployed staging.mouseexperiment.com. That environment is retired; the image it tested is built and tested in CI instead (`.github/workflows/image.yaml`, `CODE_REVIEW.md` R23-A).
 
 ### Commit message style
 
@@ -80,9 +78,9 @@ Types:
 | `refactor:` | Internal restructuring, no behavior change |
 | `test:` | Test-only changes |
 | `docs:` | Documentation only |
-| `chore:` | Version bumps, CHANGELOG, CODE_REVIEW updates |
+| `chore:` | Version bumps, CHANGELOG updates |
 
-Reference the CODE_REVIEW.md item ID in the body when applicable.
+Reference the review item ID (for example R25.19) in the body when applicable.
 
 ### Co-author trailer
 
@@ -253,10 +251,6 @@ Keep these in sync with the code. When you add a new diagnostic field, update BA
 
 Follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Every version bump gets an entry. Substantial features get an entry that explains *what changed* and *why*.
 
-### CODE_REVIEW.md
-
-`CODE_REVIEW.md` (repo root) tracks the multi-round code review. When you close an item, mark it `✅ Fixed v<version>` with a one-line summary and update the status table.
-
 ---
 
 ## Pull request process
@@ -266,18 +260,18 @@ Follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Every version 
 3. Run `devtools::document()` and commit any updated `man/*.Rd` files
 4. Open a PR with:
    - Title: conventional-commits format
-   - Body: explains the *why*; references CODE_REVIEW.md item ID if applicable
+   - Body: explains the *why*; references the review item ID if applicable
    - For multi-commit PRs, the body summarizes the sequence
 5. CI runs two workflows. Merge only when both are green:
    - `R-CMD-check.yaml`: `R CMD check` with the vignette and the full test suite, plus the README examples;
-   - `image.yaml`: the server's image, built from `docker/Dockerfile` and gated: dependencies load, a Bayesian fit at the dashboard's defaults within production's memory budget, the test suite inside the image, and the page is served
+   - `image.yaml`: the server image, built from `docker/Dockerfile` and gated: dependencies load, a Bayesian fit at the dashboard's defaults within a memory budget, the test suite inside the image, and the page is served
 6. Self-review:
    - Tests cover the new behavior
    - Roxygen `@param`, `@return`, `@examples` updated
    - For Bayesian: diagnostics surface intact, `plots = FALSE` honored
    - Vignettes still build if you changed an example used in them
 7. Merge to `development`
-8. For a release, open `release/<version>` from `development` with `production` merged in, and a PR into `production`. Merge it with a merge commit once both workflows pass on it; the push deploys the server
+8. For a release, open `release/<version>` from `development` with `production` merged in, and a PR into `production`. Merge it with a merge commit once both workflows pass on it
 
 ---
 
@@ -299,7 +293,7 @@ system("git tag -a v0.4.8 -m 'Release v0.4.8'")
 system("git push --tags")
 ```
 
-The dashboard is part of this package (since 0.34.0), so there is no separate version to pin. The server image installs the package from the commit being deployed.
+The dashboard is part of this package (since 0.34.0), so there is no separate version to pin. The server image installs the package from the commit it is built from.
 
 ---
 
@@ -309,7 +303,7 @@ The dashboard is part of this package (since 0.34.0), so there is no separate ve
 |---|---|
 | What does method X do? | [`docs/METHODS.md`](docs/METHODS.md) |
 | What does Bayesian diagnostic Y mean? | [`docs/BAYESIAN.md`](docs/BAYESIAN.md) |
-| Why is this organized this way? | `CODE_REVIEW.md` |
+| Why is this organized this way? | The review item IDs in the code comments, and [`CHANGELOG.md`](CHANGELOG.md) |
 | Function arg reference | Roxygen / `?function_name` |
 | Worked example | `vignettes/` |
 | Coverage gap | `Rscript coverage.R` then read the gaps |
@@ -320,6 +314,5 @@ The dashboard is part of this package (since 0.34.0), so there is no separate ve
 
 - [`docs/METHODS.md`](docs/METHODS.md) — statistical methods reference
 - [`docs/BAYESIAN.md`](docs/BAYESIAN.md) — Bayesian diagnostics + priors
-- `CODE_REVIEW.md` — design-decision history
-- Dashboard `CONTRIBUTING.md` — dashboard-side conventions
-- Dashboard `docs/ARCHITECTURE.md` — how the dashboard exposes these methods
+- [`docs/dashboard/ARCHITECTURE.md`](docs/dashboard/ARCHITECTURE.md) — how the dashboard is built, and its conventions
+- [`.github/SECURITY.md`](.github/SECURITY.md) — reporting a security problem

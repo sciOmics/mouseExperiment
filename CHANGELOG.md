@@ -5,6 +5,27 @@ All notable changes to the mouseExperiment package will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.68.1] - 2026-12-03
+
+The public repository and the package no longer carry details of the hosted service's servers or
+internal working notes.
+
+### Changed
+- **Link-preview tags** (Open Graph and Twitter) come from the server: the dashboard adds them only
+  when `MOUSEEXPERIMENT_PUBLIC_URL` gives its public address. The package no longer names the
+  hosted site in them.
+- **Help and the Tumor Growth tab** describe the hosted dashboard without naming it, and the usage
+  note says that a dashboard run on your own computer records nothing.
+- **The startup reminder** about the reverse proxy's timeouts no longer names a server script.
+
+### Removed
+- **Internal documents moved to a private repository:** the review rounds (`CODE_REVIEW.md`,
+  `docs/dashboard/CODE_REVIEW.md`), the deployment guide, the full security model, the old
+  dashboard contributing guide, the review reports in `docs/reviews/` and the manual review notes.
+  `.github/SECURITY.md` is the security policy: how to report a problem, and how sessions are kept
+  apart.
+- **`dev/demos/`**, old Quarto demos.
+
 ## [0.68.0] - 2026-12-03
 
 Statistics (`CODE_REVIEW.md` Round 25, R25-C: R25.2, R25.6, R25.8, R25.18 to R25.29).

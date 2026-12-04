@@ -15,7 +15,7 @@
 \code{TRUE} (invisibly) when the score was raised.
 }
 \description{
-VPS CODE_REVIEW.md V3.12: a Bayesian fit's model compile can take 2.5 GB.
+A Bayesian fit's model compile can take 2.5 GB.
 When the container reaches its memory limit, the kernel should kill the
 background worker (or the compiler it started, which inherits the setting),
 and the fit fails with an error, rather than the Shiny process that serves
