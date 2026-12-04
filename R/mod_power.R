@@ -126,16 +126,16 @@ powerAnalysisUI <- function(id) {
           # ---- A PRIORI LMM SIMULATION controls ------------------------------
           conditionalPanel(ns = ns, condition = "input.pw_mode == 'apriori_lmm'",
 
-            h4("Tumor Growth Parameters"),
             # R25.45 (review 2.6): the defaults were optimistic (a 75 % smaller
             # tumor at day 14, measured daily, with little noise: power 0.80 at 5
             # animals per arm). They are now a moderate effect measured twice a
             # week: power about 0.43, 0.65, 0.80 and 0.85 at 5, 8, 10 and 12.
-            tags$p(class = "help-block",
+            # In a tooltip, as the sidebar's other explanations (26.10.009).
+            h4(tagList("Tumor Growth Parameters", help_tip(paste(
               "The starting values are a moderate effect (tumors about 40% smaller than",
               "the control's at day 14) measured every 3 days. Replace them with values from",
               "your own pilot or earlier studies. No cage structure is simulated: animals are",
-              "independent, so where cages differ the power here is too high."),
+              "independent, so where cages differ the power here is too high.")))),
 
             numericInput(ns("pw_lmm_baseline_mean"),
                          "Baseline tumor volume (mean)",

@@ -424,12 +424,13 @@ test_that("R3.1: family and adjustment are validated against each other", {
                regexp = "only defined for")
   expect_error(tg_pvals(df, comparison_family = "custom"),
                regexp = "requires `custom_contrasts`")
-  # Tukey/Dunnett need a joint model; the AUC path has none.
+  # Tukey/Dunnett are not implemented on the AUC path (message reworded in
+  # 0.71.0: the path has not used Welch t-tests since R20.4).
   expect_error(
     suppressWarnings(suppressMessages(tumor_growth_statistics(
       df, model_type = "auc", comparison_family = "all_pairs",
       p_adjust_method = "tukey", plots = FALSE, verbose = FALSE))),
-    regexp = "single fitted model"
+    regexp = "not available for the AUC"
   )
 })
 
