@@ -171,7 +171,7 @@ test_that("R20.D12: no study string reaches the analytics events", {
   src <- dash_all_sources()
   expect_false(grepl("trackError\\([^)]*%s", src))
   expect_false(grepl("trackColumnMapping\\('%s'", src))
-  # Staging traffic is not recorded under the production website id.
-  expect_match(src, "`data-domains` = \"mouseexperiment.com,www.mouseexperiment.com\"",
-               fixed = TRUE)
+  # The package names no website id or counted domain: the server does, so that
+  # other deployments are not recorded as production (test-analytics-settings.R).
+  expect_false(grepl("`data-(website-id|domains)` = \"", src))
 })

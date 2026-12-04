@@ -194,7 +194,8 @@ The hosted app: privacy, limits and resilience (review items R25.7, R25.30 to R2
   hour (`mE.job_max_secs`).
 - **Cancelling a Bayesian fit stops its chains,** which kept running (1.6 GB) after the worker
   was stopped. A worker that dies mid-fit (out of memory) fails its job with a message, instead of
-  leaving it "running" and the queue stalled.
+  leaving it "running" and the queue stalled. A process that has exited counts as stopped even
+  when nothing has reaped it, as in a container started without an init process.
 - **Tumor Growth on the dashboard skips per-animal influence above 60 animals,** with a note: it
   refits the model once per animal (46 s at 300 animals, 11 minutes at 1,200).
   `tumor_growth_statistics()` has `influence_max_animals` (default `Inf`).
@@ -212,6 +213,12 @@ The public repository and the package no longer carry details of the hosted serv
 internal working notes.
 
 ### Changed
+- **The analytics tracker comes from the server's settings.** The package no longer holds an
+  analytics address or website id. The dashboard adds the Umami tracker only when
+  `MOUSEEXPERIMENT_ANALYTICS_SRC` and `MOUSEEXPERIMENT_ANALYTICS_ID` are set, limited to
+  `MOUSEEXPERIMENT_ANALYTICS_DOMAINS` when that is set too. `MOUSEEXPERIMENT_ANALYTICS=true` and
+  `options(mouseExperiment.analytics = TRUE)` no longer do anything: a server must set the new
+  variables before it deploys this version.
 - **Link-preview tags** (Open Graph and Twitter) come from the server: the dashboard adds them only
   when `MOUSEEXPERIMENT_PUBLIC_URL` gives its public address. The package no longer names the
   hosted site in them.
