@@ -5,6 +5,23 @@ All notable changes to the mouseExperiment package will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.71.1] - 2026-12-04
+
+### Fixed
+- **A Bayesian fit that cannot compile because of RcppEigen 0.5 says what to do.** RcppEigen
+  0.5.0.1-1 (CRAN, December 3, 2026) brings Eigen 5. On Linux (x86_64), StanHeaders 2.39.1.1
+  does not compile against it, so no rstan model compiles; with an older StanHeaders, no system
+  compiles. The fit stopped with "invalid connection" or a page of compiler output.
+  - It now stops with a message (class `mouseExperiment_stan_eigen_clash`). The message says
+    the data are not the cause, and gives the fix: install RcppEigen 0.3.4.0.2 from a repository
+    snapshot of December 2, 2026, and restart R. It also names `backend = "cmdstanr"`, which is
+    not affected.
+  - The dashboard gives the same fix without the backend, which it does not offer.
+  - The check runs only after a failed rstan compile, with RcppEigen 0.5 or later and StanHeaders
+    2.39.1.1 or earlier. A StanHeaders release turns it off.
+  - The README and `docs/BAYESIAN.md` carry the known issue.
+  - The hosted dashboard is not affected: its image installs packages from an earlier snapshot.
+
 ## [0.71.0] - 2026-12-04
 
 Documentation and tests, and the minor items of the review (R25.40, R25.41, R25.45).

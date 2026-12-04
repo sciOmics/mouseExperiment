@@ -52,6 +52,20 @@ install.packages("cmdstanr",
 cmdstanr::install_cmdstan()
 ```
 
+**Known issue: RcppEigen 0.5 (December 2026).** RcppEigen 0.5.0.1-1, released
+on CRAN on December 3, 2026, does not work with StanHeaders 2.39.1.1 on some
+systems (Linux among them), and there rstan cannot compile any model. The
+Bayesian functions then stop with a message that says so. Until a StanHeaders
+release fixes this, install RcppEigen 0.3.4.0.2, the release before, and
+restart R:
+
+```r
+install.packages("RcppEigen", repos = "https://packagemanager.posit.co/cran/2026-12-02")
+```
+
+`backend = "cmdstanr"` is not affected, and neither are the frequentist
+analyses.
+
 ## Dashboard
 
 ```r
