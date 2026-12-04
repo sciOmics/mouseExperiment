@@ -183,6 +183,10 @@ before fitting, so the treatment main effects (and their prior) refer to
 the first study day, when the arms were randomised alike.}
 \item{\code{model_type_used}}{Character \code{"bayes_tg"}.}
 \item{\code{transform_used}}{Transformation applied.}
+\item{\code{cage_rate_caveat}}{When each cage holds one arm: the statement
+that the model assumes cages do not differ in growth rate (it has no
+cage growth rates; CODE_REVIEW.md R25.17), and what to do if they may.
+NULL otherwise.}
 \item{\code{summary}}{Named list of analysis metadata (analysis_type,
 data_description, model_specification, methods).}
 \item{\code{posterior_summary}}{Data frame of fixed-effect posterior

@@ -18,6 +18,7 @@ tumor_growth_statistics(
     "none"),
   handle_cage_effects = c("auto", "include_if_not_collinear", "always_include",
     "never_include", "as_random_effect"),
+  cage_growth_rates = FALSE,
   comparison_family = c("vs_reference", "all_pairs", "custom"),
   custom_contrasts = NULL,
   p_adjust_method = c("auto", "bonferroni", "holm", "fdr", "dunnett", "tukey", "none"),
@@ -108,6 +109,18 @@ whenever it is nested, which discards estimable cage variance.
 The detected structure, the placement chosen, and the reason are returned
 in \code{summary$model_specification}; the cage ICC is in
 \code{cage_analysis$icc}.}
+
+\item{cage_growth_rates}{Logical, default \code{FALSE}. With cage as a
+random intercept (each cage in one arm, two or more cages per arm), also
+give each cage its own growth rate, \code{(0 + time | cage)}, on the
+\code{"lme4"} path. Use it when cages may differ in how fast their tumors
+grow, for example with dosing or bedding by cage. Without it, the
+growth-rate test assumes they do not, and \code{cage_rate_caveat} says
+so. In simulations with 2 to 4 cages per arm (CODE_REVIEW.md R25.17), the
+cage growth rate held the false-positive rate at 5 \\% when cages
+differed, where the default model reached 9 to 28 \\%, but cost 11 to 27
+points of power when they did not. Ignored, with a warning, where cage is
+not a random intercept.}
 
 \item{comparison_family}{Which set of comparisons to report and adjust over:
 "vs_reference" (default; each treatment against \code{reference_group}),
@@ -237,6 +250,11 @@ Nothing is selected by BIC.}
 randomization test of the treatment-by-time interaction, as
 \code{\link{trajectory_permutation_test}} returns it (with
 \code{by_arm}, each arm against the reference); NULL otherwise.}
+\item{cage_rate_caveat}{(lme4) When each cage holds one arm and the model
+has no cage growth rates (\code{cage_growth_rates = FALSE}): the
+statement that the growth-rate test assumes cages do not differ in
+growth rate, and what to do if they may. Also in
+\code{summary$notes}. NULL otherwise.}
 }
 }
 \description{

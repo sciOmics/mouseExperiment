@@ -329,6 +329,9 @@ tumor_growth_server <- function(id, rv) {
         influence_max_animals = 60,   # R25.32: one refit per animal
         plots = FALSE
       )
+    # R25.17: only when asked for, so the R script shows it only then.
+    if (isTRUE(input$tg_cage_growth_rates) && identical(input$tg_model_type, "lme4"))
+      tg_args$cage_growth_rates <- TRUE
     result <- safe_analysis(module = "tumor_growth",
                             do.call(mouseExperiment::tumor_growth_statistics, tg_args))
     # R20-Z: the call exactly as made, for the R script in Download Results;
@@ -742,6 +745,7 @@ tumor_growth_server <- function(id, rv) {
       random_effects  = input$tg_random_effects %||% "",
       reference_group = ref,
       cage_effect     = input$tg_cage_effect    %||% "",
+      cage_growth_rates = isTRUE(input$tg_cage_growth_rates),
       necrotic_handling = tg_necrotic_handling(),
       n_rows          = nrow(data))
 
@@ -942,10 +946,17 @@ tumor_growth_server <- function(id, rv) {
       )
     }
 
+    # R25.17: the caveat in the dashboard's words (the package's names its
+    # argument); the Bayesian result carries it outside the notes.
+    notes <- summary_list$notes
+    caveat <- rv$tg_results$cage_rate_caveat
+    if (!is.null(caveat)) {
+      notes <- c(setdiff(notes, caveat), tg_cage_rate_caveat_text(rv$tg_results))
+    }
     summary_lines <- c(summary_lines,
       "",
       "NOTES:",
-      paste("  ", paste(summary_list$notes, collapse="\n  "))
+      paste("  ", paste(notes, collapse="\n  "))
     )
 
     elapsed_str <- format_elapsed(rv$tg_results$elapsed_seconds)
@@ -1186,7 +1197,7 @@ tumor_growth_server <- function(id, rv) {
       )
     } else if (identical(model_type, "lme4") && is.data.frame(res$growth_rate_estimates)) {
       # R25.19: the growth-rate differences are the primary comparisons.
-      tab_info(
+      tagList(tg_cage_rate_caveat_ui(res), tab_info(
         strong("Growth-rate differences "), "between arms: each arm's rate of tumor growth (the Treatment \u00d7 Day slope, per day on the analysis scale) against the reference's, the question the Treatment \u00d7 Day row of the ANOVA tests. Use the Analysis Parameters dropdown to switch between comparison types.",
         tags$ul(
           tags$li(strong("contrast"), " \u2014 the two groups being compared (\u2018Treatment \u2212 Reference\u2019 for Dunnett, \u2018A \u2212 B\u2019 for Tukey)."),
@@ -1198,7 +1209,7 @@ tumor_growth_server <- function(id, rv) {
         ),
         tags$p("Each arm's own growth rate is in the download (Growth rate by arm). Below the table: each arm's ",
                strong("volume at the mean study day"), " against the reference, the comparison this table showed before version 0.68.0.")
-      )
+      ))
     } else {
       tab_info(
         strong("Post-hoc pairwise contrasts "), "between treatment groups, computed from estimated marginal means (emmeans). Use the Analysis Parameters dropdown to switch between comparison types.",
@@ -1361,6 +1372,9 @@ tumor_growth_server <- function(id, rv) {
         else paste0(pt$n_perm_converged, " permutations")),
         if (pt$p_value < 0.05) "success" else "info"),
       floor_note,
+      # R25.17: animals as the unit, each cage in one arm.
+      if (!is.null(pt$cage_caveat))
+        status_alert(me_cage_rate_caveat("permutation", dashboard = TRUE), "warning"),
       by_arm,
       p(class = "text-muted",
         strong("Unit randomised: "), pt$unit,
@@ -1904,4 +1918,23 @@ tg_perm_call <- function(unit, n_perm, by_arm = TRUE, seed = 20260730L) {
                          seed   = .(as.integer(seed))))
   if (!isTRUE(by_arm)) pc$by_arm <- FALSE
   pc
+}
+
+#' The cage growth-rate caveat in the dashboard's words (R25.17)
+#' @param res A Tumor Growth result.
+#' @return The text, or NULL.
+#' @noRd
+#' @keywords internal
+tg_cage_rate_caveat_text <- function(res) {
+  if (is.null(res$cage_rate_caveat)) return(NULL)
+  bayes <- identical(res$model_type_used, "bayes_tg")
+  me_cage_rate_caveat(if (bayes) "bayes" else "model", dashboard = TRUE)
+}
+
+#' The caveat as an alert, or NULL
+#' @noRd
+#' @keywords internal
+tg_cage_rate_caveat_ui <- function(res) {
+  txt <- tg_cage_rate_caveat_text(res)
+  if (is.null(txt)) NULL else status_alert(txt, "warning")
 }

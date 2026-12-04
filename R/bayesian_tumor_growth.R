@@ -122,6 +122,10 @@
 #'     the first study day, when the arms were randomised alike.}
 #'   \item{\code{model_type_used}}{Character \code{"bayes_tg"}.}
 #'   \item{\code{transform_used}}{Transformation applied.}
+#'   \item{\code{cage_rate_caveat}}{When each cage holds one arm: the statement
+#'     that the model assumes cages do not differ in growth rate (it has no
+#'     cage growth rates; CODE_REVIEW.md R25.17), and what to do if they may.
+#'     NULL otherwise.}
 #'   \item{\code{summary}}{Named list of analysis metadata (analysis_type,
 #'     data_description, model_specification, methods).}
 #'   \item{\code{posterior_summary}}{Data frame of fixed-effect posterior
@@ -417,6 +421,11 @@ bayesian_tumor_growth <- function(
 
   # ── Formula ────────────────────────────────────────────────────────────────
   use_cage_re <- isTRUE(include_cage_effect) && !no_cage_mode
+  # R25.17 (R25-G): the model has no cage growth rates; where each cage holds
+  # one arm, the result says what that assumes.
+  cage_rate_caveat <- if (!no_cage_mode && me_cages_nested_replicated(tryCatch(
+    classify_cage_structure(df, cage_column, id_column, treatment_column),
+    error = function(e) NULL))) me_cage_rate_caveat("bayes")
 
   # The animal key already includes the cage, so a plain (1 | Cage) term plus a
   # per-animal term is the nested structure the former (1 | cage/ID) aimed at,
@@ -735,6 +744,7 @@ bayesian_tumor_growth <- function(
     day_offset              = day_offset,   # R25.6
     model_type_used         = "bayes_tg",
     transform_used          = transform,
+    cage_rate_caveat        = cage_rate_caveat,   # R25.17
     meta = me_result_meta(
       analysis_type   = "Bayesian linear mixed-effects model (brms)",
       model_type_used = "bayes_tg",

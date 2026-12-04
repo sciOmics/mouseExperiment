@@ -100,6 +100,10 @@ Since v0.26.0 (`CODE_REVIEW.md` R20.4) the AUC is **model-based**. It is the are
 - **LME4:** linearity in time on the transformed scale within each animal; animals differ in intercept and slope (random slopes); homoscedastic residuals. With a random intercept only, differing growth rates land in the residual and the Treatment × Day test rejected a true null in 73 % of simulated studies (R20.5).
 - **AUC:** the endpoint model's assumptions (log-normal volumes, missing at random given the observed volumes, which holds when removal is triggered by a measured volume); independence between animals.
 - **Bayesian LMM:** the priors are part of the model; show the result under at least two priors. See [`BAYESIAN.md`](BAYESIAN.md)
+- **Cages that differ in growth rate (v0.73.0, R25.17).** When each cage holds one arm, cage enters as a random intercept, `(1 | cage)`. That allows for cages differing in tumor size, but not in growth rate. If cages differ in rate (shared bedding, handling, dosing by cage), the difference is read as a treatment effect.
+  - **Default:** in simulations with 2 to 4 cages per arm, the Treatment × Day test then rejected a true null in 9 to 28 % of studies. The randomization test with animals as the unit did so in 12 to 19 %. So these results, and the Bayesian one, carry `cage_rate_caveat` (`cage_caveat` on the randomization test) saying what they assume.
+  - **`cage_growth_rates = TRUE`** adds `(0 + Day | cage)`. It held 5 % when cages differed, but cost 11 to 27 points of power when they did not, the usual case. So it is an option, not the default. A data-driven choice (keep the term when a likelihood-ratio test supports it) did not reach 5 %.
+  - **The randomization test with cages as the unit** (`perm_spec(unit = "cage")`) makes no such assumption, but has little power with few cages.
 
 ### When to pick what
 

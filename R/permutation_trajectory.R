@@ -224,6 +224,10 @@ enumerate_label_perms <- function(labels) {
 #'   \item{n_distinct_assignments}{Multinomial count of distinct labellings.}
 #'   \item{n_distinct_statistics}{Distinct statistic values, i.e.
 #'     `n_distinct_assignments` divided by the label symmetry.}
+#'   \item{cage_caveat}{With `unit = "mouse"` and each cage in one arm: the
+#'     statement that the test then assumes cages do not differ in growth rate
+#'     (R25.17; under cage-level rate differences it rejected a true null in
+#'     12-19 % of simulated studies). NULL otherwise.}
 #'   \item{n_animals_without_rate}{Animals measured on fewer than two days,
 #'     left out of the statistic. (`lrt_p_asymptotic`, the old statistic's
 #'     chi-square p-value, was removed in 0.72.0: it was not a valid p-value,
@@ -500,6 +504,12 @@ trajectory_permutation_test <- function(df,
     n_distinct_statistics  = n_distinct_stats,
     min_attainable_p       = min_p,
     n_animals_without_rate = n_no_rate,
+    cage_caveat            = if (spec$unit == "mouse" && has_cage &&
+                                 me_cages_nested_replicated(tryCatch(
+                                   classify_cage_structure(df, cage_column, id_column,
+                                                           treatment_column),
+                                   error = function(e) NULL)))
+                               me_cage_rate_caveat("permutation"),
     by_arm                 = by_arm,
     reference_group        = reference_group,
     p_adjust_method        = "holm",
