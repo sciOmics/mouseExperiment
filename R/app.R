@@ -53,15 +53,31 @@ dashboard_packages <- function() {
     "htmlwidgets")
 }
 
-#' Whether this server records usage analytics
+#' The usage-analytics tracker this server asks for
 #'
-#' Off unless the server asks for it (`MOUSEEXPERIMENT_ANALYTICS=true`, as on
-#' mouseexperiment.com, or `options(mouseExperiment.analytics = TRUE)`). A
-#' local run then loads nothing from the analytics server.
+#' The package names no analytics server. A server that records usage with
+#' Umami sets `MOUSEEXPERIMENT_ANALYTICS_SRC` to the URL of the tracker script
+#' and `MOUSEEXPERIMENT_ANALYTICS_ID` to the website id.
+#' `MOUSEEXPERIMENT_ANALYTICS_DOMAINS` (optional, comma-separated host names)
+#' limits counting to pages served under those names. Unless the first two are
+#' set, as on any local run, the dashboard loads no tracker.
+#' @return The tracker's `<script>` tag, or `NULL`.
 #' @keywords internal
 dashboard_analytics <- function() {
-  isTRUE(getOption("mouseExperiment.analytics",
-                   identical(tolower(Sys.getenv("MOUSEEXPERIMENT_ANALYTICS")), "true")))
+  setting <- function(name) {
+    trimws(Sys.getenv(paste0("MOUSEEXPERIMENT_ANALYTICS_", name)))
+  }
+  src <- setting("SRC")
+  id <- setting("ID")
+  domains <- setting("DOMAINS")
+  if (!nzchar(src) || !nzchar(id)) return(NULL)
+  shiny::tags$script(
+    async = NA,
+    src = src,
+    `data-website-id` = id,
+    # R20.D12: count only the names the server lists.
+    `data-domains` = if (nzchar(domains)) domains
+  )
 }
 
 #' Link-preview tags for the hosted dashboard
@@ -221,15 +237,8 @@ dashboard_app <- function() {
           "  o.on('click','#mobile-dismiss',function(){o.remove();});",
           "});"
         )),
-        # Usage analytics only where the server enables them (dashboard_analytics()).
-        if (dashboard_analytics()) tags$script(
-          async = NA,
-          src = "https://analytics.mouseexperiment.com/script.js",
-          `data-website-id` = "f820d0f9-9d2b-4048-b34f-078aa2fea7da",
-          # R20.D12: count production only. Staging (and local runs) were
-          # recorded under the production website id.
-          `data-domains` = "mouseexperiment.com,www.mouseexperiment.com"
-        ),
+        # Usage analytics only where the server asks for them.
+        dashboard_analytics(),
         tags$script(src = v("js/umami-events.js"))
       ),
       # F.7 — resume banner sits above the navbar tabs. Renders nothing
