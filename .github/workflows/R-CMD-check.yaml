@@ -46,12 +46,17 @@ jobs:
       # rstan's LinkingTo, Rcpp, RcppParallel and StanHeaders are installed
       # anyway (Imports/Depends); BH and RcppEigen are not, and without them
       # every Bayesian test fails ("Boost not found", "Eigen not found").
+      #
+      # RcppEigen is held at 0.3.4.0.2. 0.5.0.1-1 (CRAN, 2026-12-03, Eigen 5)
+      # breaks every rstan model compile with StanHeaders 2.39.1.1: all 64
+      # Bayesian tests failed in compileCode(). Lift the pin once a StanHeaders
+      # or rstan release compiles against it (the nightly run will show it).
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           dependencies: '"hard"'
           extra-packages: |
             any::BH
-            any::RcppEigen
+            RcppEigen@0.3.4.0.2
             any::rcmdcheck
             any::devtools
             any::testthat

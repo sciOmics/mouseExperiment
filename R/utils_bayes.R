@@ -185,7 +185,7 @@ bayes_prior_params <- function(prior_strength) {
 #'
 #' \code{cmdstanr} is the actively-maintained Stan interface (3–10× faster
 #' compilation, better diagnostic reporting) and is the recommended backend
-#' for production / VPS use.
+#' for a server.
 #' @noRd
 resolve_brms_backend <- function(backend = c("rstan", "cmdstanr")) {
   backend <- match.arg(backend)

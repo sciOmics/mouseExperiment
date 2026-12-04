@@ -148,9 +148,8 @@ reactively from the stored model object (e.g. in Shiny).}
 \code{"cmdstanr"} is 3-10x faster to compile and produces better
 diagnostic reporting but requires the \pkg{cmdstanr} package plus a
 working CmdStan toolchain (install via
-\code{cmdstanr::install_cmdstan()}). Recommended for production use
-on the VPS; the default keeps \pkg{rstan} so the function works
-out-of-the-box.}
+\code{cmdstanr::install_cmdstan()}). Recommended for a server; the
+default keeps \pkg{rstan} so the function works out-of-the-box.}
 
 \item{control}{Passed to Stan's sampler through brms (CODE_REVIEW.md
 R25.27). The default raises \code{adapt_delta} from 0.8 to 0.95, which

@@ -26,7 +26,7 @@ The Bayesian fits (tumor growth and survival) run asynchronously via `future` / 
 |---|---|
 | Version | the package's (see `DESCRIPTION`); the About tab shows it |
 | Tests | with the package's, in `tests/testthat/`; some run in a headless browser (shinytest2) |
-| Deployment | Docker + Nginx Proxy Manager (NPM) on a self-hosted VPS (see `sciOmicsVPS` repo) |
+| Deployment | The hosted dashboard runs the server image built from `docker/Dockerfile`, behind a reverse proxy |
 
 ## Local installation & development
 
@@ -209,9 +209,9 @@ The dashboard is structured as a Shiny `navbarPage` with one tab per analysis mo
 
 ## Deployment
 
-Production deployment is handled by the companion [sciOmicsVPS](https://github.com/sciOmics/sciOmicsVPS) repository — Docker + Nginx Proxy Manager (NPM) on a self-hosted VPS. Key NPM settings the dashboard depends on:
+`docker/Dockerfile` builds the server image, and `.github/workflows/image.yaml` tests it. Behind a reverse proxy, the dashboard depends on these settings:
 - Websocket support enabled (required for Shiny's reactivity layer)
-- Proxy read / send timeouts ≥ 15 minutes (so Bayesian fits don't trigger the NPM disconnect overlay; F.7 covers the gap)
+- Proxy read / send timeouts ≥ 15 minutes (so Bayesian fits don't trigger the disconnect overlay; F.7 covers the gap)
 - HTTPS (Let's Encrypt) so `Secure` cookies work for F.7
 
 ## License

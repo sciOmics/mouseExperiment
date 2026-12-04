@@ -23,7 +23,7 @@ An R package for statistical analysis of mouse tumor growth experiments. Covers 
 | Item | State |
 |---|---|
 | Version | see `DESCRIPTION` |
-| Review | `CODE_REVIEW.md`, cumulative rounds, the latest last |
+| Changes | [`CHANGELOG.md`](CHANGELOG.md), the latest first |
 | Checks | `R CMD check` and the test suite run on every push and nightly (GitHub Actions) |
 | README | every non-Bayesian code block below is run by `tests/testthat/test-readme.R` |
 
@@ -341,7 +341,7 @@ Rscript coverage.R              # coverage baseline (excludes Bayesian fits by
 Report bugs, request features and ask questions on
 [GitHub Issues](https://github.com/sciOmics/mouseExperiment/issues). Issues are public, so
 please don't attach unpublished study data: a few made-up rows, or a demo dataset, are enough.
-Report security problems privately, as [SECURITY.md](docs/dashboard/SECURITY.md) describes.
+Report security problems privately, as [SECURITY.md](.github/SECURITY.md) describes.
 
 ## License
 

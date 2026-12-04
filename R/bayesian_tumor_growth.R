@@ -97,9 +97,8 @@
 #'   \code{"cmdstanr"} is 3-10x faster to compile and produces better
 #'   diagnostic reporting but requires the \pkg{cmdstanr} package plus a
 #'   working CmdStan toolchain (install via
-#'   \code{cmdstanr::install_cmdstan()}). Recommended for production use
-#'   on the VPS; the default keeps \pkg{rstan} so the function works
-#'   out-of-the-box.
+#'   \code{cmdstanr::install_cmdstan()}). Recommended for a server; the
+#'   default keeps \pkg{rstan} so the function works out-of-the-box.
 #' @param priors Optional \code{\link{tg_priors}()} configuration object.
 #'   When supplied, its fields override the individual \code{prior_*}
 #'   arguments. CODE_REVIEW.md Round 2 D.2 — lets callers bundle the

@@ -80,6 +80,32 @@ dashboard_analytics <- function() {
   )
 }
 
+#' Link-preview tags for the hosted dashboard
+#'
+#' The Open Graph and Twitter tags that let a shared link show a title and an
+#' image. They need the dashboard's public address, which the package does not
+#' hold: the server gives it in `MOUSEEXPERIMENT_PUBLIC_URL` (for example
+#' `https://example.org`). Without it, as on any local run, there are none.
+#' @return A `tagList`, or `NULL`.
+#' @keywords internal
+dashboard_preview_tags <- function() {
+  url <- sub("/+$", "", trimws(Sys.getenv("MOUSEEXPERIMENT_PUBLIC_URL")))
+  if (!nzchar(url)) return(NULL)
+  image <- paste0(url, "/images/og_preview.png")
+  shiny::tagList(
+    shiny::tags$meta(property = "og:type",         content = "website"),
+    shiny::tags$meta(property = "og:url",          content = paste0(url, "/")),
+    shiny::tags$meta(property = "og:title",        content = "mouseExperiment Dashboard"),
+    shiny::tags$meta(property = "og:description",  content = "Interactive survival and phenotype analysis for mouse experiment data. Easy data upload, curve fitting, and statistical analysis for preclinical research."),
+    shiny::tags$meta(property = "og:image",        content = image),
+    shiny::tags$meta(property = "og:image:width",  content = "1200"),
+    shiny::tags$meta(property = "og:image:height", content = "630"),
+    shiny::tags$meta(name = "twitter:card",        content = "summary_large_image"),
+    shiny::tags$meta(name = "twitter:title",       content = "mouseExperiment Dashboard"),
+    shiny::tags$meta(name = "twitter:description", content = "Interactive survival and phenotype analysis for mouse experiment data."),
+    shiny::tags$meta(name = "twitter:image",       content = image))
+}
+
 #' Remind the operator about the reverse proxy's timeouts
 #'
 #' CODE_REVIEW.md Round 2 E.3: Bayesian fits run for minutes with no traffic
@@ -88,7 +114,7 @@ dashboard_analytics <- function() {
 #' The proxy's configuration cannot be read from inside the container, so the
 #' app logs a reminder at startup.
 #'
-#' R20.D28 / VPS V3.22: the reminder fired only when `SHINY_PORT` or
+#' R20.D28: the reminder fired only when `SHINY_PORT` or
 #' `SHINY_SERVER_VERSION` was set. The production containers run R directly
 #' with neither, so it never fired where it matters. It now fires whenever the
 #' app binds a non-local address, which is what it does behind a proxy.
@@ -106,8 +132,7 @@ startup_proxy_reminder <- function(host) {
   message("[startup] Bayesian fits can take minutes; verify that the proxy uses")
   message("[startup] proxy_read_timeout >= 3600s (NPM \"Advanced\" tab) AND")
   message("[startup] allow_websocket_upgrade = true. Otherwise long fits drop their")
-  message("[startup] websocket and surface as Shiny's disconnect overlay. On the VPS,")
-  message("[startup] scripts/99-diagnose-shiny-dashboard.sh checks both.")
+  message("[startup] websocket and surface as Shiny's disconnect overlay.")
   message(strrep("=", 78))
   invisible(TRUE)
 }
@@ -181,17 +206,8 @@ dashboard_app <- function() {
 
       tags$head(
         tags$meta(name = "viewport", content = "width=device-width, initial-scale=1"),
-        tags$meta(property = "og:type",        content = "website"),
-        tags$meta(property = "og:url",         content = "https://mouseexperiment.com/"),
-        tags$meta(property = "og:title",       content = "mouseExperiment Dashboard"),
-        tags$meta(property = "og:description", content = "Interactive survival and phenotype analysis for mouse experiment data. Easy data upload, curve fitting, and statistical analysis for preclinical research."),
-        tags$meta(property = "og:image",       content = "https://mouseexperiment.com/images/og_preview.png"),
-        tags$meta(property = "og:image:width",  content = "1200"),
-        tags$meta(property = "og:image:height", content = "630"),
-        tags$meta(name = "twitter:card",        content = "summary_large_image"),
-        tags$meta(name = "twitter:title",       content = "mouseExperiment Dashboard"),
-        tags$meta(name = "twitter:description", content = "Interactive survival and phenotype analysis for mouse experiment data."),
-        tags$meta(name = "twitter:image",       content = "https://mouseexperiment.com/images/og_preview.png"),
+        # Link-preview tags, only where the server gives its public address.
+        dashboard_preview_tags(),
         tags$link(rel = "stylesheet", href = v("css/custom.css")),
         tags$link(rel = "stylesheet", href = v("css/dark.css")),
         # session-id.js must load first so the mE_session cookie is set

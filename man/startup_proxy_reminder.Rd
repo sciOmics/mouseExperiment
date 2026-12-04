@@ -20,7 +20,7 @@ The proxy's configuration cannot be read from inside the container, so the
 app logs a reminder at startup.
 }
 \details{
-R20.D28 / VPS V3.22: the reminder fired only when \code{SHINY_PORT} or
+R20.D28: the reminder fired only when \code{SHINY_PORT} or
 \code{SHINY_SERVER_VERSION} was set. The production containers run R directly
 with neither, so it never fired where it matters. It now fires whenever the
 app binds a non-local address, which is what it does behind a proxy.

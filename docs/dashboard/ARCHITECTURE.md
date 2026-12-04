@@ -6,7 +6,7 @@ This document is the entry point for new contributors. After reading it, you sho
 
 For statistical method choices, see [`docs/METHODS.md`](../METHODS.md).
 For the data-format spec, see [`docs/DATA_FORMAT.md`](DATA_FORMAT.md).
-For the F.7 isolation guarantees and threat model, see [`docs/SECURITY.md`](SECURITY.md).
+For how sessions are kept apart, see [`.github/SECURITY.md`](../../.github/SECURITY.md) and `tests/testthat/test-session_isolation.R`.
 
 ---
 
@@ -256,7 +256,7 @@ On reconnect:
 └──────────────────────────────────────────────────────────────────┘
 ```
 
-The registry is multi-user-isolated via four independent layers; see [`SECURITY.md`](SECURITY.md) for the full audit.
+The registry is multi-user-isolated via four independent layers, each checked by `tests/testthat/test-session_isolation.R`.
 
 ### Where each F.7 piece lives
 
@@ -291,7 +291,7 @@ The polling `observe()` in the parent module periodically checks the registry an
 
 ### Worker count tuning
 
-Default `availableCores() - 1` leaves one core for the main Shiny event loop. On the VPS this is typically 3-7 workers. If a user kicks off N+1 fits (where N is the worker count), the (N+1)th queues in the future scheduler — its registry entry stays `status = "running"` from the user's perspective. Workers are not preempted; cancellation marks the registry entry but lets the future complete.
+Default `availableCores() - 1` leaves one core for the main Shiny event loop. On a server this is typically 3-7 workers. If a user kicks off N+1 fits (where N is the worker count), the (N+1)th queues in the future scheduler — its registry entry stays `status = "running"` from the user's perspective. Workers are not preempted; cancellation marks the registry entry but lets the future complete.
 
 ---
 
@@ -386,9 +386,8 @@ A few patterns intentionally aren't used; they came up during the C.1/C.3 / F.7 
 ## See also
 
 - [`docs/DATA_FORMAT.md`](DATA_FORMAT.md) — long-format CSV spec, column detection rules
-- [`docs/SECURITY.md`](SECURITY.md) — F.7 isolation guarantees, threat model
-- [`docs/DEPLOYMENT.md`](DEPLOYMENT.md) — Docker / NPM / Cloudflare deployment
-- [`CONTRIBUTING.md`](CONTRIBUTING.md) — code-style + testing conventions
+- [`.github/SECURITY.md`](../../.github/SECURITY.md) — security policy
+- [`CONTRIBUTING.md`](../../CONTRIBUTING.md) — code-style + testing conventions
 - Backend `docs/METHODS.md` — statistical methods reference
 - Backend `docs/BAYESIAN.md` — Bayesian diagnostics interpretation guide
-- `CODE_REVIEW.md` (repo root) — the 25-item review tracking document; explains why a lot of the current structure exists
+- The item IDs in code comments (F.7, R20.D12, ...) are review items; the changelogs describe what each changed
