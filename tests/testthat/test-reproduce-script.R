@@ -100,7 +100,7 @@ test_that("R20-Z: the randomisation test is written as the call that ran", {
   suppressWarnings(shiny::testServer(g("tumor_growth_server"), args = list(rv = rv), {
     session$setInputs(tg_model_type = "lme4", tg_transform = "log", tg_random_effects = "slope",
                       tg_cage_effect = "auto", tg_comparison_type = "reference",
-                      tg_p_adjust = "holm", tg_run_perm = TRUE, tg_perm_n = 19L)
+                      tg_p_adjust = "holm", tg_run_perm = TRUE, tg_perm_n = 99L)
     session$setInputs(run_tg_analysis = 1)
     res <- rv$tg_results
     # Outside a server the background worker runs in the session, so the
@@ -109,7 +109,7 @@ test_that("R20-Z: the randomisation test is written as the call that ran", {
     run <- run_downloaded_script(output, session)
     # perm_spec() is written as the call the dashboard evaluated, with its unit,
     # number of permutations and seed.
-    expect_true(any(grepl('perm_spec(unit = "mouse", n_perm = 19L, seed = 20260730L)',
+    expect_true(any(grepl('perm_spec(unit = "mouse", n_perm = 99L, seed = 20260730L)',
                           run$script, fixed = TRUE)))
     expect_equal(run$env$perm$p_value, res$permutation_test$p_value)
     # R22.19: the draws themselves, not just the p-value, which often ties at

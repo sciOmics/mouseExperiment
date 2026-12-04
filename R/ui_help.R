@@ -440,8 +440,8 @@ citationUI <- function() {
                     "features are used, with self-hosted Umami analytics: no cookies, and nothing ",
                     "sent to a third party. Events carry only the analysis type, the method, ",
                     "counts and yes/no flags."),
-            tags$li(strong("On your own computer"), " (", code("run_dashboard()"), ") nothing is ",
-                    "recorded or sent anywhere: the place for unpublished or confidential studies.")
+            tags$li(strong("On your own computer"), " (", code("run_dashboard()"),
+                    ") nothing is recorded or sent anywhere: the place for unpublished or confidential studies.")
           )
         )
       )
