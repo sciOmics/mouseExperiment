@@ -242,7 +242,7 @@ toxicityUI <- function(id) {
                     h5(strong("Reading the two axes")),
                     p("The Therapeutic Window table and plot set each arm's TGI (efficacy) beside its worst weight ",
                       "loss (tolerability). They are read separately: the table is not a ranking. A ratio of the two ",
-                      "was reported before version 26.09.005; it was withdrawn because an arm that loses no weight ",
+                      "was reported by earlier versions; it was withdrawn because an arm that loses no weight ",
                       "needed an arbitrary floor, and one number cannot show both effects."),
                     tags$dl(class = "dl-horizontal",
                       tags$dt("Intervals"),

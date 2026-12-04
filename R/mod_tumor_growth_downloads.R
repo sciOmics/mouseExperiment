@@ -53,7 +53,7 @@ add_tg_download_handlers <- function(input, output, session, rv,
     filename = "necrosis_summary.csv",
     content = function(file) {
       req(!is.null(rv$tg_results$necrosis_summary))
-      write.csv(rv$tg_results$necrosis_summary, file, row.names = FALSE)
+      write.csv(csv_safe(rv$tg_results$necrosis_summary), file, row.names = FALSE)
     }
   )
 
@@ -73,7 +73,7 @@ add_tg_download_handlers <- function(input, output, session, rv,
     content = function(file) {
       shinyjs::runjs("window.trackDownload('tumor_growth', 'table', 'csv');")
       if (!is.null(rv$tg_results$pairwise_comparisons)) {
-        write.csv(as.data.frame(rv$tg_results$pairwise_comparisons), file, row.names = FALSE)
+        write.csv(csv_safe(as.data.frame(rv$tg_results$pairwise_comparisons)), file, row.names = FALSE)
       }
     }
   )
@@ -83,7 +83,7 @@ add_tg_download_handlers <- function(input, output, session, rv,
     content = function(file) {
       shinyjs::runjs("window.trackDownload('tumor_growth', 'table', 'csv');")
       if (!is.null(rv$tg_results$treatment_effects)) {
-        write.csv(as.data.frame(rv$tg_results$treatment_effects), file, row.names = FALSE)
+        write.csv(csv_safe(as.data.frame(rv$tg_results$treatment_effects)), file, row.names = FALSE)
       }
     }
   )
@@ -92,7 +92,7 @@ add_tg_download_handlers <- function(input, output, session, rv,
     filename = "growth_rates.csv",
     content = function(file) {
       df <- tg_growth_rates_table(rv$tg_results)
-      if (!is.null(df)) write.csv(df, file, row.names = FALSE)
+      if (!is.null(df)) write.csv(csv_safe(df), file, row.names = FALSE)
     }
   )
 
@@ -100,7 +100,7 @@ add_tg_download_handlers <- function(input, output, session, rv,
     filename = "auc_individual_data.csv",
     content = function(file) {
       if (!is.null(rv$tg_results$auc_analysis$individual)) {
-        write.csv(as.data.frame(rv$tg_results$auc_analysis$individual), file, row.names = FALSE)
+        write.csv(csv_safe(as.data.frame(rv$tg_results$auc_analysis$individual)), file, row.names = FALSE)
       }
     }
   )
@@ -109,7 +109,7 @@ add_tg_download_handlers <- function(input, output, session, rv,
     filename = "auc_summary.csv",
     content = function(file) {
       if (!is.null(rv$tg_results$auc_analysis$summary)) {
-        write.csv(as.data.frame(rv$tg_results$auc_analysis$summary), file, row.names = FALSE)
+        write.csv(csv_safe(as.data.frame(rv$tg_results$auc_analysis$summary)), file, row.names = FALSE)
       }
     }
   )
@@ -118,7 +118,7 @@ add_tg_download_handlers <- function(input, output, session, rv,
     filename = "data_summary.csv",
     content = function(file) {
       if (!is.null(rv$tg_results$data_summary)) {
-        write.csv(as.data.frame(rv$tg_results$data_summary), file, row.names = FALSE)
+        write.csv(csv_safe(as.data.frame(rv$tg_results$data_summary)), file, row.names = FALSE)
       }
     }
   )

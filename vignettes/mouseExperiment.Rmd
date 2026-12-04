@@ -69,7 +69,7 @@ and a three-axis ellipsoid when a height is measured
 (`height_column = "Height"`).
 
 A cage label is read as one cage. These data label their cages across the
-study, 1 to 4. If yours are numbered within each arm, C1 and C2 in every arm,
+study, C01 to C12. If yours are numbered within each arm, C1 and C2 in every arm,
 make the labels unique first, or each label is read as one cage holding every
 arm:
 
@@ -109,7 +109,11 @@ tg <- tumor_growth_statistics(m, reference_group = "Vehicle",
                               p_adjust_method = "holm")
 tg$random_effects
 tg$anova
-tg$pairwise_comparisons
+# Each arm's growth-rate difference from Vehicle; the full table has more
+# columns (raw and adjusted p-values, the family, the interval's adjustment).
+pc <- as.data.frame(tg$pairwise_comparisons)
+pc[, c("contrast", "estimate", "lower.CL", "upper.CL", "P_Value_Adjusted",
+       "Growth_Inhibition_Pct")]
 ```
 
 Per-animal growth rates, and the fixed effects with their intervals:
@@ -179,12 +183,13 @@ surv <- survival_statistics(per_animal, time_column = "Time",
                             event_column = "Event", reference_group = "Vehicle",
                             verbose = FALSE)
 surv$method_used
+surv$firth_reason
 surv$results
 ```
 
 Two arms (Drug_A High and the combination) have no events, so an ordinary Cox
-model has no finite estimate for them. `coxph` says so in its warning. The
-hazard ratios reported come from Firth's penalised likelihood
+model has no finite estimate for them, as `firth_reason` says. The hazard
+ratios reported come from Firth's penalised likelihood
 (`method_used = "coxphf"`), which stays finite with zero events.
 
 # Body weight and the therapeutic window

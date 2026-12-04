@@ -218,6 +218,9 @@ delay_summary_text <- function(res) {
   rs <- res$run_settings %||% list()
   unit <- if (identical(rs$volume_units, "cm3")) "cm\u00b3" else "mm\u00b3"
   printed <- utils::capture.output(print(res, n = 50L))
+  printed <- printed[!grepl("^Every field:", printed)]
+  head_end <- grep("($delay_table)", printed, fixed = TRUE)[1]
+  if (is.na(head_end)) head_end <- length(printed)
   c("=== TUMOUR GROWTH DELAY ===",
     "",
     "METHOD:",
@@ -238,7 +241,12 @@ delay_summary_text <- function(res) {
     paste("  Reference Group:", res$reference_group),
     paste("  Reached the volume:", sum(res$per_animal$Reached), "of", nrow(res$per_animal)),
     "",
-    printed[!grepl("^Every field:", printed)])
+    # R25.45 (review 6.6): the print method's header lines, then the table as
+    # the Delay tab shows it ("not reached", not Inf; no "($delay_table)").
+    sub("\\s+\\(\\$delay_table\\)$", ":", printed[seq_len(max(0L, head_end))]),
+    tryCatch(utils::capture.output(print(delay_display_table(res$delay_table, res$reference_group),
+                                         row.names = FALSE)),
+             error = function(e) printed[-seq_len(max(0L, head_end))]))
 }
 
 #' The growth-delay table as shown: "not reached" for infinite medians

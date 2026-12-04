@@ -431,7 +431,11 @@ plot_tumor_growth <- function(df, volume_column = "Volume", time_column = "Day",
     ggplot2::scale_linetype_manual(values = arm_linetypes(group_levels)) +
     # Move legend to top-left with proper spacing from title
     ggplot2::theme(
-      legend.position = c(0.1, 0.85),  # Nudged down from 0.9 to avoid overlap with title
+      # Nudged down from 0.9 to avoid overlap with title. "inside" with its own
+      # coordinates: a numeric legend.position is deprecated since ggplot2 3.5.0
+      # and warned on every plot (R25.45).
+      legend.position = "inside",
+      legend.position.inside = c(0.1, 0.85),
       legend.background = ggplot2::element_rect(fill = "white", color = NA),
       legend.title = ggplot2::element_blank(),  # Remove the legend title
       legend.margin = ggplot2::margin(t = 10)  # Add top margin to increase space from title

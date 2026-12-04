@@ -105,7 +105,7 @@ test_that("mean volume decreases with dose in summary_table", {
   mean_col <- intersect(c("Mean_Volume", "mean_volume", "Mean", "mean",
                           "Mean.Volume"), colnames(summ))[1]
 
-  skip_if(is.na(dose_col) || is.na(mean_col),
+  expect_false(is.na(dose_col) || is.na(mean_col),
           "Cannot locate Dose / Mean_Volume column in summary_table")
 
   summ_sorted <- summ[order(as.numeric(summ[[dose_col]])), ]
@@ -126,4 +126,10 @@ test_that("cross-check: Jonckheere trend test directly (clinfun) also significan
   jt <- clinfun::jonckheere.test(volumes, doses, alternative = "decreasing")
   expect_true(jt$p.value < 0.01,
               info = paste("Direct Jonckheere p:", jt$p.value))
+  # R25.45 (review 12.2): the package's test is clinfun's, on the data it
+  # analysed (the endpoint day), two-sided.
+  res <- suppressWarnings(suppressMessages(dose_response_statistics(df)))
+  ad  <- res$analysis_data
+  ref <- clinfun::jonckheere.test(ad$Volume, as.numeric(ad$Dose), alternative = "two.sided")
+  expect_equal(res$trend_test$jonckheere_test$p.value, ref$p.value)
 })

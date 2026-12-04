@@ -146,6 +146,24 @@ translate_error <- function(msg) {
       "or run the dashboard on your own computer with mouseExperiment::run_dashboard()."))
   if (grepl("not found in|not found$|object .* not found", msg, perl = TRUE))
     return("A required column was not found. Check your column mappings in Data Upload.")
+  # R25.45 (review 5): internal errors a biologist could not act on.
+  if (grepl("NAs are not allowed in subscripted assignments", msg, fixed = TRUE))
+    return(paste0(
+      "Some rows have an empty treatment, animal or day. Fill them in, or remove those ",
+      "rows, and run the analysis again."))
+  if (grepl("contrasts can be applied only to factors with 2 or more levels|There is only 1 group",
+            msg, perl = TRUE))
+    return(paste0(
+      "This analysis compares arms, and only one arm is left in the data. Check the ",
+      "exclusions under Data Upload and the treatment column."))
+  if (grepl("is not a factor", msg, fixed = TRUE))
+    return(paste0(
+      "A column was not read as a list of groups. If its name has spaces or symbols, ",
+      "rename it (for example Treatment_Group) and upload the file again."))
+  if (grepl("No rows with dose 0", msg, fixed = TRUE))
+    return(paste0(
+      msg, " The dose column must hold numbers: write 30, not \"30 mg/kg\" (the unit can go ",
+      "in the column name)."))
   if (grepl("singular|singular fit", msg, ignore.case = TRUE))
     return(paste0(
       "Model fitting failed (singular fit). ",
@@ -165,6 +183,18 @@ translate_error <- function(msg) {
       "The model encountered missing or invalid values. ",
       "Check your data for NA values or zero-variance groups."
     ))
+  msg
+}
+
+#' The package's warnings, in the dashboard's terms (R25.45, review 5)
+#'
+#' The package speaks in arguments ("consider transform = \"sqrt\""); the
+#' dashboard user sees the control it means.
+#' @param msg Character vector of warning messages.
+#' @keywords internal
+translate_warning <- function(msg) {
+  msg <- gsub("consider transform = \"sqrt\"",
+              "consider the Square Root data transformation (in the options panel)", msg, fixed = TRUE)
   msg
 }
 
@@ -195,7 +225,7 @@ safe_analysis <- function(expr, module = "unknown") {
       })
       elapsed <- proc.time()[["elapsed"]] - t0
       log_info(sprintf("analysis_complete | module=%s | elapsed_s=%.2f", module, round(elapsed, 2)))
-      warns <- unique(warns)
+      warns <- unique(translate_warning(warns))
       # R25.7: warnings quote arm and column names; the log keeps a fingerprint.
       for (w in warns) log_warn(sprintf("analysis_warning | module=%s | id=%s", module, log_text_id(w)))
       if (length(warns) && is.list(result)) result$analysis_warnings <- warns
