@@ -32,6 +32,9 @@ The rest of R25.17, and the EC50 near the top dose, as decided on 2026-12-04.
   - **The 5-parameter curve:** its EC50 counts as determined only if the 4-parameter curve's
     does, with the profile bound.
   - **Cost:** the profile refits add about 0.2 s to a fit.
+- **No "Error in optim" lines in the console from dose response.** drc reports a failed bounded
+  fit through `try()`, which printed "L-BFGS-B needs finite values of 'fn'" although the fit then
+  falls back to the unbounded one. Those lines are now captured.
 
 ## [0.73.0] - 2026-12-04
 

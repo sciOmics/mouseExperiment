@@ -185,5 +185,9 @@ test_that("R20-Z: the endpoint model keeps its structure when the data move by 1
   num <- c("AUC", "Lower_CL", "Upper_CL")
   a <- as.matrix(fit(d)$treatment_effects[, num])
   b <- as.matrix(fit(d2)$treatment_effects[, num])
-  expect_lt(max(abs(a / b - 1)), 1e-4)
+  expect_lt(max(abs(a[, "AUC"] / b[, "AUC"] - 1)), 1e-6)
+  # v0.74.0: with cages the endpoint model's df are Satterthwaite's, from
+  # numerical derivatives (27.80 against 27.79 here), so the intervals agree
+  # to about 1e-4.
+  expect_lt(max(abs(a / b - 1)), 1e-3)
 })

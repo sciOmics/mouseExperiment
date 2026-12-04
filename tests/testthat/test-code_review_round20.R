@@ -890,8 +890,14 @@ test_that("R20.18: the EC50 is ED50 with a positive, log-scale interval, and its
   expect_gte(st$lower_limit, 0)                          # constrained
   ci <- st$ec50_ci
   expect_gt(ci[["lower"]], 0)
-  expect_equal(log(ci[["upper"]]) - log(st$ec50), log(st$ec50) - log(ci[["lower"]]),
-               tolerance = 1e-8)                         # symmetric on log dose
+  # Symmetric on log dose, unless the profile likelihood raised the upper end
+  # (v0.74.0).
+  if (identical(st$ec50_interval_method, "delta method on log dose")) {
+    expect_equal(log(ci[["upper"]]) - log(st$ec50), log(st$ec50) - log(ci[["lower"]]),
+                 tolerance = 1e-8)
+  } else {
+    expect_gte(log(ci[["upper"]]) - log(st$ec50), log(st$ec50) - log(ci[["lower"]]) - 1e-8)
+  }
   expect_true(st$ec50_in_range)
   expect_identical(st$ec50_note, "")
   # Four dose levels: LL.5 is not considered, and a 4-parameter curve through

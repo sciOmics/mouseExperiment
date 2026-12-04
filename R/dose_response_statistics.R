@@ -786,7 +786,7 @@ try_nonlinear_models <- function(analysis_data, dose_column = "Dose",
       # delta method sees only the first, and its intervals near the top dose
       # held the true EC50 in 69-72 % of simulated studies. With the profile's
       # upper bound, 95-99 %, and nothing changed lower in the range.
-      prof_upper <- tryCatch(dr_profile_upper(dr_model_4p, fml, drc_data, tested),
+      prof_upper <- tryCatch(suppressWarnings(dr_profile_upper(dr_model_4p, fml, drc_data, tested)),
                              error = function(e) NA_real_)
       statistics$ec50_interval_method <- "delta method on log dose"
       if (identical(model_type, "symmetric") && !is.null(statistics$ec50_ci)) {
@@ -813,7 +813,7 @@ try_nonlinear_models <- function(analysis_data, dose_column = "Dose",
       # The 5PL has no profile here: its EC50 counts as determined only if the
       # 4PL's, with the profile's upper bound, is too.
       if (identical(model_type, "asymmetric") && isTRUE(statistics$ec50_determined)) {
-        ed4 <- tryCatch(drc::ED(dr_model_4p, 50, interval = "delta", display = FALSE),
+        ed4 <- tryCatch(suppressWarnings(drc::ED(dr_model_4p, 50, interval = "delta", display = FALSE)),
                         error = function(e) NULL)
         e4 <- if (!is.null(ed4)) unname(ed4[1, "Estimate"]) else NA_real_
         se4 <- if (!is.null(ed4)) unname(ed4[1, "Std. Error"]) / e4 else NA_real_
@@ -1296,10 +1296,15 @@ generate_user_report <- function(stats_results, plots) {
 #' @noRd
 #' @keywords internal
 me_muffle_lbfgsb_tol <- function(expr) {
-  withCallingHandlers(expr, warning = function(w) {
+  # v0.74.0: drc reports a failed optim() through try(), which printed
+  # "Error in optim(...): L-BFGS-B needs finite values of 'fn'" to the console
+  # although the caller falls back to the unbounded fit. It is not shown.
+  out <- NULL
+  utils::capture.output(out <- withCallingHandlers(expr, warning = function(w) {
     if (grepl("L-BFGS-B uses 'factr'", conditionMessage(w), fixed = TRUE))
       invokeRestart("muffleWarning")
-  })
+  }), type = "message")
+  out
 }
 
 #' Dose labels, one per value, never in scientific notation
@@ -1359,7 +1364,13 @@ dr_profile_upper <- function(m, fml, data, tested, level = 0.95) {
   dfr  <- stats::df.residual(m)
   if (!is.finite(rss0) || dfr < 1) return(NA_real_)
   crit <- stats::qf(level, 1, dfr) * rss0 / dfr
-  quiet <- function(expr) suppressWarnings(suppressMessages(expr))
+  # drc reports a failed optim() through try(), which prints "Error in optim"
+  # to the console; the refits fail often by design, so that is captured.
+  quiet <- function(expr) {
+    out <- NULL
+    utils::capture.output(out <- suppressWarnings(suppressMessages(expr)), type = "message")
+    out
+  }
   rss_at <- function(e) {
     fct <- drc::LL.4(fixed = c(NA, NA, NA, e))
     starts <- list(NULL, cf[1:3], c(sign(cf[1]) * 20, cf[2:3]))
