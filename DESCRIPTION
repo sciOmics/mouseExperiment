@@ -1,6 +1,6 @@
 Package: mouseExperiment
 Title: Analysis of Mouse Tumor Growth Experiments
-Version: 0.69.0
+Version: 0.70.0
 Authors@R: 
     person("David", "Woods", , "david@sciomics.bio", role = c("aut", "cre", "cph"))
 Author: David Woods [aut, cre, cph]
@@ -41,6 +41,7 @@ Suggests:
     withr,
     readxl (>= 1.4.0),
     cellranger,
+    svglite,
     cmdstanr (>= 0.5.0)
 Additional_repositories: https://stan-dev.r-universe.dev
 VignetteBuilder: knitr

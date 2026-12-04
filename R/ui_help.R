@@ -406,11 +406,14 @@ citationUI <- function() {
       column(12,
         wellPanel(
           h4(icon("envelope"), " Contact"),
-          p("Report bugs, request features and ask questions on ",
+          # R25.46: a route that needs no GitHub account.
+          p("Report bugs, request features and ask questions by email to ",
+            tags$a("david@sciomics.bio", href = "mailto:david@sciomics.bio?subject=mouseExperiment"),
+            ", or on ",
             tags$a("GitHub Issues", href = "https://github.com/sciOmics/mouseExperiment/issues",
-                   target = "_blank"),
-            ". Issues are public, so please don't attach unpublished study data: a few ",
-            "made-up rows, or a demo dataset, that show the problem are enough.")
+                   target = "_blank", rel = "noopener"),
+            " if you have a GitHub account (issues are public). Please don't send unpublished ",
+            "study data: a few made-up rows, or a demo dataset, that show the problem are enough.")
         )
       )
     ),

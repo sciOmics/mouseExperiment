@@ -215,3 +215,122 @@ body.dark-mode a[data-toggle="collapse"]:hover {
 }
 
 
+
+/* ============================================================
+   R25.37: dark mode at 4.5:1 or more. The Info panels, table
+   headers, download buttons and help text were light-on-light
+   (1.2-1.8:1) or grey-on-dark (3.1:1).
+   ============================================================ */
+body.dark-mode .panel,
+body.dark-mode .panel-body,
+body.dark-mode .panel-group .panel,
+body.dark-mode .list-group-item {
+  background-color: #2a2a2a !important;
+  color: #e0e0e0 !important;
+  border-color: #444 !important;
+}
+body.dark-mode .panel-heading,
+body.dark-mode .panel-default > .panel-heading,
+body.dark-mode .panel-title {
+  background-color: #333 !important;
+  color: #e0e0e0 !important;
+  border-color: #444 !important;
+}
+body.dark-mode .btn-default,
+body.dark-mode .btn-default:focus {
+  background-color: #333 !important;
+  color: #e0e0e0 !important;
+  border-color: #666 !important;
+}
+body.dark-mode .btn-default:hover {
+  background-color: #444 !important;
+  color: #fff !important;
+}
+body.dark-mode .text-muted,
+body.dark-mode .help-block,
+body.dark-mode .well .help-block,
+body.dark-mode .well .text-muted,
+body.dark-mode [style*="color:#545b62"],
+body.dark-mode [style*="color: #545b62"],
+body.dark-mode [style*="color:#555"],
+body.dark-mode [style*="color:#333"] {
+  color: #b8c0c8 !important;
+}
+body.dark-mode label.control-label[style*="rgb(92, 184, 92)"],
+body.dark-mode .has-success .help-block {
+  color: #7bd88f !important;
+}
+body.dark-mode label.control-label[style*="rgb(217, 83, 79)"] { color: #ff8a80 !important; }
+body.dark-mode label.control-label[style*="rgb(240, 173, 78)"] { color: #ffd54f !important; }
+body.dark-mode table caption {
+  color: #b8c0c8 !important;
+}
+body.dark-mode .selectize-control.multi .selectize-input > div,
+body.dark-mode .selectize-control.multi .selectize-input > div a.remove {
+  background: #444 !important;
+  color: #e0e0e0 !important;
+  border-color: #666 !important;
+}
+body.dark-mode .well a:not(.btn),
+body.dark-mode .plot-help > summary {
+  color: #90caf9 !important;
+}
+body.dark-mode .plot-help-body {
+  background: rgba(144, 202, 249, 0.08);
+  border-left-color: #90caf9;
+}
+body.dark-mode .alert span[style],
+body.dark-mode .alert p[style],
+body.dark-mode .alert strong {
+  color: inherit !important;
+}
+body.dark-mode table,
+body.dark-mode table th,
+body.dark-mode table td,
+body.dark-mode table[style*="background:#fff"] {
+  background-color: #2a2a2a !important;
+  color: #e0e0e0 !important;
+  border-color: #444 !important;
+}
+body.dark-mode thead th,
+body.dark-mode table th {
+  background-color: #333 !important;
+  color: #e0e0e0 !important;
+}
+body.dark-mode .group-style-row {
+  background: #2a2a2a !important;
+  border-color: #444 !important;
+}
+body.dark-mode .group-move-btn {
+  color: #e0e0e0;
+  border-color: #666;
+}
+body.dark-mode .modal-content,
+body.dark-mode .modal-header,
+body.dark-mode .modal-footer {
+  background-color: #2a2a2a !important;
+  color: #e0e0e0 !important;
+  border-color: #444 !important;
+}
+body.dark-mode .selectize-input,
+body.dark-mode .selectize-dropdown,
+body.dark-mode .selectize-dropdown-content .option {
+  background-color: #333 !important;
+  color: #e0e0e0 !important;
+  border-color: #555 !important;
+}
+body.dark-mode .selectize-dropdown .active {
+  background-color: #1565c0 !important;
+  color: #fff !important;
+}
+body.dark-mode a:focus-visible,
+body.dark-mode button:focus-visible,
+body.dark-mode .btn:focus-visible,
+body.dark-mode summary:focus-visible {
+  outline-color: #90caf9;
+}
+body.dark-mode .skip-link {
+  background: #1e1e1e;
+  color: #90caf9;
+  border-color: #90caf9;
+}

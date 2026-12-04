@@ -837,7 +837,9 @@ data_upload_server <- function(id, rv) {
                              input$randomisation_unit %||% "mouse" else "mouse",
       # R22.3: "arm" when cages are numbered within each arm.
       cage_labels       = if (nzchar(input$col_cage %||% ""))
-                            input$cage_labels %||% "study" else "study"
+                            input$cage_labels %||% "study" else "study",
+      # F25.7: the study's random seed.
+      seed              = clamp_count(input$random_seed, 1, .Machine$integer.max, 20260730L)
     )
     
     # Track column mapping when all required columns are set

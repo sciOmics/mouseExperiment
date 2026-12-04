@@ -4,6 +4,10 @@
 tumor_growth_server <- function(id, rv) {
   moduleServer(id, function(input, output, session) {
 
+    # R25.35: a banner when the settings have changed since the results ran.
+    watch_stale_results(input, output, rv, "tg_results", "run_tg_analysis",
+                        sidebar_input_ids(tumorGrowthUI(id), id))
+
   
   # D.7: `rv$tg_results <- NULL` removed here for the same reason as the other
   # five modules — it wiped the slot at module init, so testServer() could never
@@ -241,6 +245,7 @@ tumor_growth_server <- function(id, rv) {
         n_chains          = clamp_count(input$tg_bayes_chains, 1, 8, 4),
         n_warmup          = clamp_count(input$tg_bayes_warmup, 200, 5000, 1000),
         n_iter            = clamp_count(input$tg_bayes_iter, 200, 5000, 500),
+        seed              = analysis_seed(rv),   # F25.7
         backend           = "rstan",   # R23.3: no backend menu
         extrap_pts        = as.integer(input$tg_extrapolation_points %||% 0L),
         dose_col          = rv$dose_col,
@@ -274,7 +279,7 @@ tumor_growth_server <- function(id, rv) {
     perm_call <- if (isTRUE(input$tg_run_perm)) {
       tg_perm_call(rv$settings$randomisation_unit %||% "mouse",
                    clamp_count(input$tg_perm_n, 99, 9999, 999),   # R25.30
-                   by_arm = !isFALSE(input$tg_perm_by_arm))
+                   by_arm = !isFALSE(input$tg_perm_by_arm), seed = analysis_seed(rv))
     } else NULL
     perm <- if (!is.null(perm_call)) eval(perm_call, asNamespace("mouseExperiment")) else NULL
     tg_args <- list(
@@ -1883,12 +1888,13 @@ tg_perm_by_arm_ui <- function(pt) {
 #' @param unit The randomisation unit, "mouse" or "cage".
 #' @param n_perm Permutations.
 #' @param by_arm Test each arm against the reference too.
+#' @param seed The study's random seed ([analysis_seed()], F25.7).
 #' @return A call to [perm_spec()].
 #' @keywords internal
-tg_perm_call <- function(unit, n_perm, by_arm = TRUE) {
+tg_perm_call <- function(unit, n_perm, by_arm = TRUE, seed = 20260730L) {
   pc <- bquote(perm_spec(unit   = .(unit),
                          n_perm = .(as.integer(n_perm)),
-                         seed   = 20260730L))
+                         seed   = .(as.integer(seed))))
   if (!isTRUE(by_arm)) pc$by_arm <- FALSE
   pc
 }

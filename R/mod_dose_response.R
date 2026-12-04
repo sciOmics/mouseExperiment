@@ -56,6 +56,7 @@ doseResponseUI <- function(id) {
           title = "Toggle options panel",
           tags$i(class = "fa fa-chevron-left fa-fw"), " Collapse"
         ),
+        uiOutput(ns("stale_banner")),   # R25.35
         tabsetPanel(
           id = ns("dr_results_tabs"),
 
@@ -447,6 +448,10 @@ doseResponseUI <- function(id) {
 #' @keywords internal
 dose_response_server <- function(id, rv) {
   moduleServer(id, function(input, output, session) {
+
+    # R25.35: a banner when the settings have changed since the results ran.
+    watch_stale_results(input, output, rv, "dr_results", "run_dr_analysis",
+                        sidebar_input_ids(doseResponseUI(id), id))
 
   current_dr_scatter <- reactiveVal(NULL)
   current_dr_tgi     <- reactiveVal(NULL)

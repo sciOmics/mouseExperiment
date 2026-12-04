@@ -113,6 +113,7 @@ survivalUI <- function(id) {
           title = "Toggle options panel",
           tags$i(class = "fa fa-chevron-left fa-fw"), " Collapse"
         ),
+        uiOutput(ns("stale_banner")),   # R25.35
         tabsetPanel(
           id = ns("surv_results_tabs"),
 
@@ -367,7 +368,8 @@ survivalUI <- function(id) {
                                   "In plot \u2013 top right"    = "inplot_tr",
                                   "In plot \u2013 bottom left"  = "inplot_bl",
                                   "In plot \u2013 bottom right" = "inplot_br"),
-                      selected = "right"
+                      # R25.34: below, where long arm names do not squeeze the curves.
+                      selected = "bottom"
                     ),
                     textInput(ns("surv_plot_title"), "Title",
                               placeholder = "Leave blank for default"),
@@ -551,6 +553,10 @@ survivalUI <- function(id) {
 #' @keywords internal
 survival_server <- function(id, rv) {
   moduleServer(id, function(input, output, session) {
+
+    # R25.35: a banner when the settings have changed since the results ran.
+    watch_stale_results(input, output, rv, "surv_results", "run_surv_analysis",
+                        sidebar_input_ids(survivalUI(id), id))
 
   
   # D.7: this was an unconditional `rv$surv_results <- NULL`. `rv` is created empty
@@ -848,6 +854,7 @@ survival_server <- function(id, rv) {
         n_chains       = clamp_count(input$surv_bayes_chains, 1, 8, 4),
         n_warmup       = clamp_count(input$surv_bayes_warmup, 200, 5000, 1000),
         n_iter         = clamp_count(input$surv_bayes_iter, 200, 5000, 500),
+        seed           = analysis_seed(rv),   # F25.7
         backend        = "rstan",   # R23.3: no backend menu
         event_src      = event_src,
         death_events_added = n_death_events,
@@ -945,6 +952,9 @@ survival_server <- function(id, rv) {
           conf.int     = TRUE,
           risk.table   = TRUE,
           palette      = if (!is.null(pal)) unname(pal) else NULL,
+          linetype     = "strata",                 # R25.37: not by colour alone
+          legend       = "bottom",                 # R25.34
+          legend.labs  = km_strata_labels(km_fit),
           ggtheme      = ggplot2::theme_classic(),
           title        = "Kaplan-Meier Survival Curves by Treatment",
           legend.title = "Treatment"
@@ -1176,8 +1186,11 @@ survival_server <- function(id, rv) {
     )
     groups  <- if (!is.null(ordered_grps)) ordered_grps else rv$surv_plot_groups
     pal     <- build_color_vector(input, "surv_color", groups)
-    if (!is.null(pal)) pal <- unname(pal)
-    if (is.null(pal)) pal <- "hue"
+    # In the fit's strata order: without a chosen order the strata are sorted,
+    # while the groups were in data order, so arms took each other's colours.
+    strata  <- km_strata_labels(km_fit)
+    pal <- if (!is.null(pal) && !is.null(strata) && all(strata %in% names(pal)))
+      unname(pal[strata]) else "hue"
 
     x_start       <- if (!is.null(input$surv_km_xstart) && !is.na(input$surv_km_xstart))
                        as.numeric(input$surv_km_xstart) else 0
@@ -1193,13 +1206,15 @@ survival_server <- function(id, rv) {
     xlab_custom   <- trimws(input$surv_plot_xaxis_label  %||% "")
     ylab_custom   <- trimws(input$surv_plot_yaxis_label  %||% "")
     leg_label     <- trimws(input$surv_plot_legend_label %||% "")
-    legend_pos    <- input$surv_opt_legend_pos %||% "right"
+    legend_pos    <- input$surv_opt_legend_pos %||% "bottom"
 
     tryCatch({
       km_obj <- survminer::ggsurvplot(
         km_fit,
         data                  = surv_df,
         palette               = pal,
+        linetype              = "strata",   # R25.37: not by colour alone
+        legend.labs           = km_strata_labels(km_fit),   # not "Treatment=..."
         risk.table            = isTRUE(input$surv_opt_risk_table),
         risk.table.y.text.col = TRUE,
         conf.int              = isTRUE(input$surv_opt_conf_int),

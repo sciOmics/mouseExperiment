@@ -111,6 +111,7 @@ register_tg_resume <- function(input, output, session, rv) {
       n_chains                     = bayes_params$n_chains,
       n_warmup                     = bayes_params$n_warmup,
       n_iter                       = bayes_params$n_iter,
+      seed                         = bayes_params$seed %||% 42L,   # F25.7
       backend                      = bayes_params$backend,
       necrotic_column              = bayes_params$necrotic_col,
       necrotic_handling            = bayes_params$necrotic_handling,

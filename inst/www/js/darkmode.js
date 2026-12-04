@@ -1,19 +1,24 @@
-/* Dark mode toggle — clicking the nav brand icon (#nav-brand-icon) toggles
- * body.dark-mode, persists preference to localStorage, and inverts the
- * background mouse images + the icon itself via CSS. */
+/* Dark mode switch: the button around the nav brand's mouse logo
+ * (#dark-mode-toggle) toggles body.dark-mode, keeps the choice in
+ * localStorage, and says whether it is on (aria-pressed). CODE_REVIEW.md
+ * R25.37: it was the image itself, which the keyboard could not reach. */
 $(document).ready(function () {
   var DARK_KEY = 'meDashboard_darkMode';
 
-  // Restore preference on load
-  if (localStorage.getItem(DARK_KEY) === '1') {
-    $('body').addClass('dark-mode');
+  function show(isDark) {
+    $('body').toggleClass('dark-mode', isDark);
+    $('#dark-mode-toggle').attr('aria-pressed', isDark ? 'true' : 'false');
   }
 
-  // Click on the mouse logo beside "mouseExperiment" to toggle dark mode
-  $(document).on('click', '#nav-brand-icon', function () {
-    var isDark = $('body').toggleClass('dark-mode').hasClass('dark-mode');
+  // Restore preference on load
+  show(localStorage.getItem(DARK_KEY) === '1');
+
+  $(document).on('click', '#dark-mode-toggle', function () {
+    var isDark = !$('body').hasClass('dark-mode');
+    show(isDark);
     localStorage.setItem(DARK_KEY, isDark ? '1' : '0');
-    // Track dark mode toggle with Umami
-    window.trackEvent('dark_mode_toggled', { enabled: isDark });
+    if (typeof window.trackEvent === 'function') {
+      window.trackEvent('dark_mode_toggled', { enabled: isDark });
+    }
   });
 });

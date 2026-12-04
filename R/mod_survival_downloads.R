@@ -137,7 +137,7 @@ surv_forest_plot_styled <- function(res, input) {
                          xlab       = input$surv_plot_xaxis_label  %||% "",
                          ylab       = input$surv_plot_yaxis_label  %||% "",
                          legend_lab = input$surv_plot_legend_label %||% "")
-  apply_legend_pos(p, input$surv_opt_legend_pos %||% "right")
+  apply_legend_pos(p, input$surv_opt_legend_pos %||% "bottom")
 }
 
 #' The posterior distributions as shown on Survival's Plots tab (R23.12)

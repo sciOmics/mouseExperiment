@@ -31,18 +31,27 @@ $(document).ready(function() {
   });
 });
 
-// Prevent clicks on disabled tabs
-$(document).on('click', '.nav-tab-disabled > a, .nav-tab-disabled > .nav-link', function(e) {
-  e.preventDefault(); e.stopPropagation(); return false;
-});
+// Disabled tabs (CODE_REVIEW.md R25.37): they stay in the Tab order, say why
+// they are disabled (title, aria-disabled), and do not open. The click is
+// stopped in the capture phase, before Bootstrap's tab handler; a mouse click
+// and Enter on the focused link both arrive as a click.
+document.addEventListener('click', function (e) {
+  var a = e.target && e.target.closest ? e.target.closest('.nav-tab-disabled > a, .nav-tab-disabled > .nav-link') : null;
+  if (a) { e.preventDefault(); e.stopImmediatePropagation(); }
+}, true);
 
-function disableNavTab(val) {
-  $('.navbar-nav li a[data-value="' + val + '"]').closest('li').addClass('nav-tab-disabled');
-  $('#nav-right li a[data-value="' + val + '"]').closest('li').addClass('nav-tab-disabled');
+function navTabLinks(val) {
+  return $('.navbar-nav li a[data-value="' + val + '"], #nav-right li a[data-value="' + val + '"]');
+}
+function disableNavTab(val, why) {
+  var $a = navTabLinks(val);
+  $a.closest('li').addClass('nav-tab-disabled');
+  $a.attr({ 'aria-disabled': 'true', 'title': why || 'Load data on the Data tab first.' });
 }
 function enableNavTab(val) {
-  $('.navbar-nav li a[data-value="' + val + '"]').closest('li').removeClass('nav-tab-disabled');
-  $('#nav-right li a[data-value="' + val + '"]').closest('li').removeClass('nav-tab-disabled');
+  var $a = navTabLinks(val);
+  $a.closest('li').removeClass('nav-tab-disabled');
+  $a.removeAttr('aria-disabled').removeAttr('title');
 }
 window.disableNavTab = disableNavTab;
 window.enableNavTab  = enableNavTab;
