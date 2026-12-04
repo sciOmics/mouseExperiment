@@ -844,9 +844,10 @@ survival_server <- function(id, rv) {
         ref_group      = ref_group,
         family         = input$surv_bayes_family    %||% "weibull",
         prior_str      = input$surv_prior_strength  %||% "skeptical",
-        n_chains       = as.integer(input$surv_bayes_chains  %||% 4L),
-        n_warmup       = as.integer(input$surv_bayes_warmup  %||% 1000L),
-        n_iter         = as.integer(input$surv_bayes_iter    %||% 500L),
+        # R25.30: the inputs' own limits, kept on the server too.
+        n_chains       = clamp_count(input$surv_bayes_chains, 1, 8, 4),
+        n_warmup       = clamp_count(input$surv_bayes_warmup, 200, 5000, 1000),
+        n_iter         = clamp_count(input$surv_bayes_iter, 200, 5000, 500),
         backend        = "rstan",   # R23.3: no backend menu
         event_src      = event_src,
         death_events_added = n_death_events,

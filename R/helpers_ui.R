@@ -194,15 +194,16 @@ safe_analysis <- function(expr, module = "unknown") {
       elapsed <- proc.time()[["elapsed"]] - t0
       log_info(sprintf("analysis_complete | module=%s | elapsed_s=%.2f", module, round(elapsed, 2)))
       warns <- unique(warns)
-      for (w in warns) log_warn(sprintf("analysis_warning | module=%s | %s", module, w))
+      # R25.7: warnings quote arm and column names; the log keeps a fingerprint.
+      for (w in warns) log_warn(sprintf("analysis_warning | module=%s | id=%s", module, log_text_id(w)))
       if (length(warns) && is.list(result)) result$analysis_warnings <- warns
       result
     },
     error = function(e) {
       elapsed <- proc.time()[["elapsed"]] - t0
       raw_msg <- conditionMessage(e)
-      log_error(sprintf("analysis_failed | module=%s | elapsed_s=%.2f | error=%s",
-                        module, round(elapsed, 2), raw_msg))
+      log_error(sprintf("analysis_failed | module=%s | elapsed_s=%.2f | %s",
+                        module, round(elapsed, 2), log_condition(e)))
       list(error = TRUE, message = translate_error(raw_msg))
     }
   )
@@ -381,4 +382,22 @@ evaluability_note <- function(ev, day = NULL, arms_label = "all arms") {
       shiny::strong("Not evaluated: "),
       paste(sprintf("day %s (%s)", format(excl$Day), excl$Arms), collapse = "; "),
       "."))
+}
+
+#' A count from an input, within the input's own limits
+#'
+#' CODE_REVIEW.md R25.30: a numericInput's `min` and `max` are kept by the
+#' browser only. A value sent past them (a synergy bootstrap ten times its
+#' maximum, chains and iterations far above theirs) reached the analysis. Every
+#' count the server uses goes through this, with the limits the input shows.
+#'
+#' @param x The input's value.
+#' @param min,max The input's limits.
+#' @param default Used when `x` is missing or not a number.
+#' @return An integer in `[min, max]`.
+#' @keywords internal
+clamp_count <- function(x, min, max, default) {
+  x <- suppressWarnings(as.numeric(x))
+  if (length(x) != 1L || !is.finite(x)) x <- default
+  as.integer(round(base::min(base::max(x, min), max)))
 }

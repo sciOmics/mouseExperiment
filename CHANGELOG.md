@@ -5,6 +5,42 @@ All notable changes to the mouseExperiment package will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.69.0] - 2026-12-04
+
+The hosted app: privacy, limits and resilience (review items R25.7, R25.30 to R25.33).
+
+### Changed
+- **Compiled models are cached without the study they were fitted to.** A cached Bayesian model
+  kept the data (every row, with arm, day, animal and cage), the animal and cage names, and the
+  arm names in its priors; on a server the cache outlives deploys. It now keeps the compiled
+  model and the model's structure only; a later fit with the same structure reuses it with the
+  same draws. A server that kept models before this version should empty its cache once.
+- **The dashboard's logs** record a fingerprint of an uploaded file's name, and the type and a
+  fingerprint of each error or warning, not the name or the message (which quote arm and column
+  names).
+- **Privacy.** About has a Privacy section (what is kept, where, for how long; the session
+  cookie; the logs; usage counts), and the start-up window and the upload control say that the
+  file stays in the session and recommend `run_dashboard()` on your own computer for
+  confidential studies.
+- **Limits on the server.** Every count the dashboard takes from an input (bootstrap draws,
+  permutations, chains, warmup and draws, simulations) is kept within that input's limits on
+  the server, not only in the browser; manual prior values must be numbers. The background
+  queue takes at most 8 analyses at once (`mE.job_queue_cap`), and one analysis runs at most an
+  hour (`mE.job_max_secs`).
+- **Cancelling a Bayesian fit stops its chains,** which kept running (1.6 GB) after the worker
+  was stopped. A worker that dies mid-fit (out of memory) fails its job with a message, instead of
+  leaving it "running" and the queue stalled.
+- **Tumor Growth on the dashboard skips per-animal influence above 60 animals,** with a note: it
+  refits the model once per animal (46 s at 300 animals, 11 minutes at 1,200).
+  `tumor_growth_statistics()` has `influence_max_animals` (default `Inf`).
+- **Uploads above 100,000 rows or 200 columns are refused** (`mouseExperiment.max_rows`,
+  `mouseExperiment.max_cols`). The data preview is paged; growth delay's bootstrap computes the
+  Kaplan-Meier median in closed form (about 10 times faster, the same medians); run history is
+  written uncompressed and keeps the latest 20 runs per session.
+
+### Fixed
+- **A crafted file name could put text outside its comment in the R script.**
+
 ## [0.68.1] - 2026-12-03
 
 The public repository and the package no longer carry details of the hosted service's servers or

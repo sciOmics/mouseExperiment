@@ -220,6 +220,7 @@ launch_background_job <- function(kind, task, context = NULL,
     sid <- make_local_sid()
     rv$session_id <- sid
   }
+  if (job_queue_full()) return(invisible(notify_queue_full()))   # R25.30
   if (!is.null(busy <- active_job(sid))) {
     shiny::showNotification(sprintf(paste0(
       "%s from this browser is already %s. Wait for it, or cancel it from the ",
@@ -244,6 +245,6 @@ launch_background_job <- function(kind, task, context = NULL,
 #' A failed background job as `safe_analysis()` reports a failure
 #' @keywords internal
 background_failure <- function(err_msg, module) {
-  log_error(sprintf("analysis_failed | module=%s | error=%s", module, err_msg))
+  log_error(sprintf("analysis_failed | module=%s | %s", module, log_condition(err_msg)))   # R25.7
   list(error = TRUE, message = translate_error(err_msg %||% "unknown error"))
 }

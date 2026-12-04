@@ -22,5 +22,6 @@ test_that("link-preview tags come from MOUSEEXPERIMENT_PUBLIC_URL, and only then
 test_that("the help text describes the hosted dashboard without naming a site", {
   txt <- paste(html_of(g("helpUI")()), html_of(g("citationUI")()))
   expect_false(grepl("mouseexperiment.com", txt, fixed = TRUE))
-  expect_match(txt, "A dashboard run on your own computer records nothing", fixed = TRUE)
+  # R25.7 (0.69.0): the usage note is part of About's Privacy section.
+  expect_match(txt, "nothing is recorded or sent anywhere", fixed = TRUE)
 })

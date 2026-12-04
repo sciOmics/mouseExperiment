@@ -563,7 +563,7 @@ synergy_server <- function(id, rv) {
         id_column        = id_col_syn,
         cage_column      = cage_col_syn,
         endpoint_method  = input$syn_endpoint_method %||% "model",
-        n_boot           = as.integer(input$syn_n_boot %||% 2000L),
+        n_boot           = clamp_count(input$syn_n_boot, 0, 20000, 2000),   # R25.30
         seed             = 20260730L,
         verbose          = FALSE,
         volume_units     = backend_volume_units(rv)   # backend 0.33.0 zero floor
@@ -591,7 +591,7 @@ synergy_server <- function(id, rv) {
         endpoint_method  = input$syn_endpoint_method %||% "model",
         # Backend v0.7.0+: mouse-level bootstrap so the verdict carries an
         # interval instead of standing on a bare point estimate.
-        n_boot           = as.integer(input$syn_n_boot %||% 2000L),
+        n_boot           = clamp_count(input$syn_n_boot, 0, 20000, 2000),   # R25.30
         seed             = 20260730L,
         verbose          = FALSE,
         volume_units     = backend_volume_units(rv)   # backend 0.33.0 zero floor

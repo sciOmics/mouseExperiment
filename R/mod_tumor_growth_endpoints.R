@@ -155,9 +155,7 @@ tg_run_delay <- function(input, output, session, rv, data, col_names, ref, prep_
     rv$tg_running <- FALSE
     return(invisible(NULL))
   }
-  nb <- input$tg_delay_n_boot
-  nb <- if (is.numeric(nb) && length(nb) == 1L && is.finite(nb) && nb >= 0)
-    as.integer(min(nb, 10000)) else 1000L
+  nb <- clamp_count(input$tg_delay_n_boot, 0, 10000, 1000)   # R25.30
   pm <- input$tg_delay_p_adjust %||% "holm"
   args <- c(list(df = data, volume = v),
             col_names[c("time_column", "volume_column", "treatment_column", "id_column",

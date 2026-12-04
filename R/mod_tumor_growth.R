@@ -197,17 +197,24 @@ tumor_growth_server <- function(id, rv) {
       # Build manual prior strings from structured UI inputs if needed
       prior_str <- input$tg_prior_strength %||% "skeptical"
       bayes_manual_priors <- if (prior_str == "manual") {
+        # R25.30 (review 10.5): each value is a finite number before it goes
+        # into the prior string, which reaches the model code; a text value was
+        # queued verbatim and forced a fresh compile.
+        num <- function(x, default, positive = FALSE) {
+          x <- suppressWarnings(as.numeric(x))
+          if (length(x) != 1L || !is.finite(x) || (positive && x <= 0)) default else x
+        }
         build_fe_prior_string <- function(dist, mu, sd, df) {
           if (isTRUE(dist == "student_t"))
-            sprintf("student_t(%s, %s, %s)", df %||% 3, mu %||% 0, sd %||% 0.25)
+            sprintf("student_t(%s, %s, %s)", num(df, 3, TRUE), num(mu, 0), num(sd, 0.25, TRUE))
           else
-            sprintf("normal(%s, %s)", mu %||% 0, sd %||% 0.25)
+            sprintf("normal(%s, %s)", num(mu, 0), num(sd, 0.25, TRUE))
         }
         build_scale_prior_string <- function(dist, param) {
           if (isTRUE(dist == "half_normal"))
-            sprintf("normal(0, %s)", param %||% 0.5)
+            sprintf("normal(0, %s)", num(param, 0.5, TRUE))
           else
-            sprintf("exponential(%s)", param %||% 2)
+            sprintf("exponential(%s)", num(param, 2, TRUE))
         }
         list(
           prior_b         = build_fe_prior_string(
@@ -230,9 +237,10 @@ tumor_growth_server <- function(id, rv) {
         random_effects    = re_spec,
         prior_strength    = prior_str,
         manual_priors     = bayes_manual_priors,
-        n_chains          = as.integer(input$tg_bayes_chains  %||% 4L),
-        n_warmup          = as.integer(input$tg_bayes_warmup  %||% 1000L),
-        n_iter            = as.integer(input$tg_bayes_iter    %||% 500L),
+        # R25.30: the inputs' own limits, kept on the server too.
+        n_chains          = clamp_count(input$tg_bayes_chains, 1, 8, 4),
+        n_warmup          = clamp_count(input$tg_bayes_warmup, 200, 5000, 1000),
+        n_iter            = clamp_count(input$tg_bayes_iter, 200, 5000, 500),
         backend           = "rstan",   # R23.3: no backend menu
         extrap_pts        = as.integer(input$tg_extrapolation_points %||% 0L),
         dose_col          = rv$dose_col,
@@ -264,7 +272,8 @@ tumor_growth_server <- function(id, rv) {
     # Built as a call and evaluated, so the R script writes the same call
     # (R20-Z) instead of a deparsed perm_spec object.
     perm_call <- if (isTRUE(input$tg_run_perm)) {
-      tg_perm_call(rv$settings$randomisation_unit %||% "mouse", input$tg_perm_n %||% 999L,
+      tg_perm_call(rv$settings$randomisation_unit %||% "mouse",
+                   clamp_count(input$tg_perm_n, 99, 9999, 999),   # R25.30
                    by_arm = !isFALSE(input$tg_perm_by_arm))
     } else NULL
     perm <- if (!is.null(perm_call)) eval(perm_call, asNamespace("mouseExperiment")) else NULL
@@ -310,6 +319,7 @@ tumor_growth_server <- function(id, rv) {
         volume_units      = backend_volume_units(rv),   # backend R20.32 zero floor
         return_model = TRUE,
         include_diagnostics = TRUE,
+        influence_max_animals = 60,   # R25.32: one refit per animal
         plots = FALSE
       )
     result <- safe_analysis(module = "tumor_growth",

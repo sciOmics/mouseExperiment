@@ -66,16 +66,44 @@ log_session <- function(session, event = "start") {
                    event, session$token, ua %||% "unknown"))
 }
 
+#' A fingerprint of a user's text, for the logs
+#'
+#' CODE_REVIEW.md R25.7: the logs named the uploaded file and quoted error
+#' and warning messages, which name arms and columns. A fingerprint lets an
+#' operator match a user's report ("my upload of ... failed") to a log line
+#' without the log holding the text.
+#' @param x Text.
+#' @return Twelve hex characters, or "none".
+#' @keywords internal
+log_text_id <- function(x) {
+  x <- paste(as.character(x %||% ""), collapse = "\n")
+  if (!nzchar(x)) return("none")
+  substr(rlang::hash(x), 1L, 12L)
+}
+
+#' A condition for the logs: its class and a fingerprint of its message
+#' @param e A condition, or a message.
+#' @keywords internal
+log_condition <- function(e) {
+  msg <- if (inherits(e, "condition")) conditionMessage(e) else as.character(e %||% "")
+  cls <- if (inherits(e, "condition")) class(e)[1L] else "message"
+  sprintf("class=%s | id=%s", cls, log_text_id(msg))
+}
+
 #' Log a data-upload event
 #'
 #' @param session  Shiny session object.
-#' @param filename Uploaded filename.
+#' @param filename Uploaded filename (logged as a fingerprint, R25.7), or a
+#'   demo's label.
 #' @param nrow     Number of rows.
 #' @param ncol     Number of columns.
+#' @param demo     TRUE when `filename` is a demo's label, logged as it is.
 #' @keywords internal
-log_upload <- function(session, filename, nrow, ncol) {
-  log_info(sprintf("data_upload | session=%s | file=%s | rows=%d | cols=%d",
-                   session$token, filename, nrow, ncol))
+log_upload <- function(session, filename, nrow, ncol, demo = FALSE) {
+  log_info(sprintf("data_upload | session=%s | %s | rows=%d | cols=%d",
+                   session$token,
+                   if (isTRUE(demo)) paste0("demo=", filename) else paste0("file_id=", log_text_id(filename)),
+                   nrow, ncol))
 }
 
 
@@ -87,9 +115,9 @@ log_upload <- function(session, filename, nrow, ncol) {
 #' @param error   Condition object or character message.
 #' @keywords internal
 log_caught_error <- function(module, context, error) {
-  err <- if (inherits(error, "condition")) conditionMessage(error) else as.character(error)
-  log_error(sprintf("caught_error | module=%s | context=%s | error=%s",
-                    module, context, err))
+  # R25.7: the class and a fingerprint, not the message (it quotes names).
+  log_error(sprintf("caught_error | module=%s | context=%s | %s",
+                    module, context, log_condition(error)))
 }
 
 

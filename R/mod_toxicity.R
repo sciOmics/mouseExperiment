@@ -870,7 +870,7 @@ toxicity_server <- function(id, rv) {
       # bootstrap. Defaults are the statistically correct ones; "survivors"
       # exists only to reproduce pre-0.8.0 figures. CODE_REVIEW.md R3.D9.
       ep_method <- input$tox_endpoint_method %||% "model"
-      n_boot_tw <- as.integer(input$tox_n_boot %||% 2000L)
+      n_boot_tw <- clamp_count(input$tox_n_boot, 0, 20000, 2000)   # R25.30
       tol_thr   <- as.numeric(input$tox_tol_threshold %||% 20)
       if (length(tol_thr) != 1L || !is.finite(tol_thr) || tol_thr <= 1 || tol_thr >= 100) {
         output$tox_status_msg <- renderUI(status_alert(

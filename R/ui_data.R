@@ -43,6 +43,11 @@ dataUploadUI <- function(id) {
               )),
               fileInput(ns("data_file"), NULL,
                        accept = c(".csv", ".tsv", ".txt", ".xlsx", ".xls")),
+              # R25.7: what happens to the file.
+              tags$p(class = "text-muted", style = "font-size:12px; margin:2px 0 6px 0;",
+                icon("lock"), " The file stays in your session and is not saved on the server. ",
+                "For confidential studies, run the dashboard on your own computer: ",
+                tags$code("run_dashboard()"), "."),
               uiOutput(ns("file_validation_msg")),
               # F25.1, F25.2: the sheet, and the layout.
               uiOutput(ns("upload_options_ui")),
