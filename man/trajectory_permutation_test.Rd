@@ -51,7 +51,7 @@ test, on fewer animals; \code{perm_spec(by_arm = FALSE)} skips them.}
 A list with:
 \item{p_value}{Two-sided permutation p-value, \verb{(1 + #\{T* >= T\}) / (1 + n_perm)}
 so it is never exactly zero.}
-\item{observed_statistic}{The LRT statistic on the real labels.}
+\item{observed_statistic}{The F statistic on the real labels.}
 \item{perm_statistics}{The \code{n_perm} null-distribution values.}
 \item{unit, n_units, n_perm}{What was permuted and how many of them.}
 \item{exhaustive}{\code{TRUE} when every distinct assignment was enumerated, so
@@ -68,11 +68,10 @@ interpreting a null result as evidence of no effect.}
 \item{n_distinct_assignments}{Multinomial count of distinct labellings.}
 \item{n_distinct_statistics}{Distinct statistic values, i.e.
 \code{n_distinct_assignments} divided by the label symmetry.}
-\item{lrt_p_asymptotic}{The test statistic's chi-square p-value. It is
-not a valid p-value when animals grow at different rates (a random-
-intercept model; it rejected a true null 41-48 \% of the time in the
-review's simulations, CODE_REVIEW.md R25.28), so it is kept for
-diagnostics only and not shown beside \code{p_value}.}
+\item{n_animals_without_rate}{Animals measured on fewer than two days,
+left out of the statistic. (\code{lrt_p_asymptotic}, the old statistic's
+chi-square p-value, was removed in 0.72.0: it was not a valid p-value,
+CODE_REVIEW.md R25.28.)}
 \item{by_arm}{With \code{reference_group} and more than two arms, one row per
 other arm (R24.2): \code{Treatment}, \code{Reference}, \code{N_Arm} and \code{N_Reference}
 (the units permuted), \code{Statistic}, \code{P_Value} (that arm against the
@@ -116,12 +115,23 @@ discovered.
 
 \section{Test statistic}{
 
-The likelihood-ratio statistic comparing the full model
-(\code{response ~ treatment * time + (1 | id)}) against the reduced model without the
-interaction (\code{response ~ treatment + time + (1 | id)}), both fitted by ML. Large
-values indicate the trajectories diverge. The statistic is only used to rank
-permutations, so its own distributional properties do not matter — that is the
-point of the approach.
+Each animal's growth rate is the least-squares slope of its (transformed)
+volume on day. The statistic is the one-way analysis-of-variance F of those
+rates between the arms, so every animal counts equally, however long it was
+followed. Large values mean the arms grow at different rates. The statistic
+is only used to rank permutations, so its own distributional properties do
+not matter: that is the point of the approach. An animal measured on fewer
+than two days has no rate and is left out of the statistic (a warning says
+how many); with \code{unit = "cage"} its cage is still permuted.
+
+Before 0.72.0 the statistic was the likelihood ratio of two random-intercept
+models, with and without the treatment x time interaction. That weighted
+each animal by the spread of its measurement days, so animals removed early
+at the volume limit, usually the fast growers, counted less. The review's
+simulations (8 animals per arm, a 25 \% difference in rate, with removals)
+measured power 0.525 for it and 0.575 to 0.58 for statistics that weight
+animals equally; without removals they were equal. The rates are computed
+once, so a permutation costs no model fit.
 }
 
 \examples{

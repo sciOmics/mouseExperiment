@@ -273,7 +273,9 @@ tumor_growth_server <- function(id, rv) {
     # the randomisation test; when the test is requested, the same call with
     # it runs on the background worker (22 s at 999 permutations, 145 s at
     # 9,999, during which every session on the server used to freeze), and
-    # its result joins this run's when it arrives.
+    # its result joins this run's when it arrives. Since 0.72.0 the
+    # permutations refit no model and take well under a second; the worker
+    # path stays, for the model fit the same call repeats.
     # Built as a call and evaluated, so the R script writes the same call
     # (R20-Z) instead of a deparsed perm_spec object.
     perm_call <- if (isTRUE(input$tg_run_perm)) {

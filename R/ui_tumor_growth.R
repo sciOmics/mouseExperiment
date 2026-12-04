@@ -51,16 +51,17 @@ tumorGrowthUI <- function(id) {
             # with four options and exposed by the UI with none, so users got
             # whichever correction each code path happened to hardcode. The
             # backend now honours the argument (backend R3.1), so surface it.
-            # Backend H.3 -- opt-in because each permutation refits the model, and
-            # because the unit has to be a deliberate statement about the design
-            # rather than a default someone accepts without reading.
+            # Backend H.3 -- opt-in because the unit has to be a deliberate statement
+            # about the design rather than a default someone accepts without
+            # reading. (Since 0.72.0 a permutation refits no model.)
             checkboxInput(ns("tg_run_perm"),
                          tagList("Run randomisation test of treatment \u00d7 time", help_tip(paste(
                            "A permutation test of whether the arms' growth rates differ, which",
                            "needs neither the model's degrees-of-freedom approximation nor",
                            "normal random effects. With more than two arms, each arm can also",
-                           "be tested against the reference (Holm-adjusted). Each permutation",
-                           "refits the model, so it takes longer."))),
+                           "be tested against the reference (Holm-adjusted). It compares the",
+                           "arms' growth rates with each animal counted equally, however long",
+                           "it was followed."))),
                          value = FALSE),
             conditionalPanel(ns = ns, condition = "input.tg_run_perm == true",
               uiOutput(ns("tg_perm_unit_note")),
@@ -72,9 +73,7 @@ tumorGrowthUI <- function(id) {
                              "With more than two arms: the overall test says whether any arm",
                              "grows differently, not which. Each arm's test permutes only that",
                              "arm's and the reference's animals, and its p-value is corrected",
-                             "over the arms (Holm). Each arm's test refits the model as often",
-                             "as the overall test, so with many arms or large arms it adds",
-                             "most of the time; untick it for the overall test alone."))),
+                             "over the arms (Holm). Untick it for the overall test alone."))),
                            value = TRUE)
             ),
 
@@ -368,7 +367,9 @@ tumorGrowthUI <- function(id) {
                     h5(strong("Randomisation Test")),
                     p("An optional permutation test of the Treatment \u00d7 Day interaction that avoids both the ",
                       "denominator-degrees-of-freedom approximation and the assumption of normally distributed ",
-                      "random effects. Treatment labels are permuted and the model refitted; the p-value is the ",
+                      "random effects. Each animal's growth rate is the slope of its volume over time, and the ",
+                      "statistic is the F of those rates between the arms, each animal counted equally. Treatment ",
+                      "labels are permuted and the statistic recomputed; the p-value is the ",
                       "proportion of permutations giving a statistic at least as extreme as the observed one. It is ",
                       "exact when every relabelling is enumerated; otherwise it is estimated from the permutations drawn."),
                     div(class = "alert alert-warning", style = "font-size:0.9em;",

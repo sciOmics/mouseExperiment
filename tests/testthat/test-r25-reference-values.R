@@ -69,7 +69,6 @@ test_that("R25.41: Cox HRs, intervals and p-values are summary(coxph)'s, then ad
 # ---- The randomisation test on a design small enough to enumerate --------------
 
 test_that("R25.41: the exact randomisation p is the share of all 20 assignments", {
-  skip_if_not_installed("lme4")
   set.seed(5)
   days <- c(0, 3, 6, 9)
   df <- do.call(rbind, lapply(1:6, function(i) {
@@ -80,24 +79,17 @@ test_that("R25.41: the exact randomisation p is the share of all 20 assignments"
   res <- suppressWarnings(trajectory_permutation_test(
     df, cage_column = NULL, spec = perm_spec(unit = "mouse", seed = 1)))
   expect_true(res$exhaustive)
-  # The statistic, refitted for every split of the six animals into two arms
-  # of three.
-  ctrl <- lme4::lmerControl(check.nobs.vs.nlev = "ignore",
-                            check.nobs.vs.nRE = "ignore", calc.derivs = FALSE)
-  lrt <- function(trt) {
-    d <- data.frame(y = log(df$Volume), t = df$Day, mouse = factor(df$ID),
-                    trt = trt[df$ID])
-    full <- suppressMessages(suppressWarnings(
-      lme4::lmer(y ~ trt * t + (1 | mouse), data = d, REML = FALSE, control = ctrl)))
-    red <- suppressMessages(suppressWarnings(
-      lme4::lmer(y ~ trt + t + (1 | mouse), data = d, REML = FALSE, control = ctrl)))
-    as.numeric(2 * (stats::logLik(full) - stats::logLik(red)))
-  }
-  observed <- lrt(rep(c("Ctrl", "Trt"), each = 3))
+  # The statistic (0.72.0): the one-way ANOVA F of the animals' growth rates
+  # (each animal's least-squares slope of log volume on day), for every split
+  # of the six animals into two arms of three.
+  rate <- vapply(split(df, df$ID), function(s) unname(stats::coef(stats::lm(log(Volume) ~ Day, s))[2]),
+                 numeric(1))
+  f_of <- function(trt) unname(stats::oneway.test(rate ~ trt, var.equal = TRUE)$statistic)
+  observed <- f_of(rep(c("Ctrl", "Trt"), each = 3))
   stats_all <- apply(utils::combn(6, 3), 2, function(ctrl_ids) {
     lab <- rep("Trt", 6)
     lab[ctrl_ids] <- "Ctrl"
-    lrt(lab)
+    f_of(lab)
   })
   expect_equal(res$observed_statistic, observed, tolerance = 1e-6)
   expect_equal(res$p_value, mean(stats_all >= observed - 1e-9))

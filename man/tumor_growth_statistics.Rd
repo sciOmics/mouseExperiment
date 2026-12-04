@@ -20,7 +20,7 @@ tumor_growth_statistics(
     "never_include", "as_random_effect"),
   comparison_family = c("vs_reference", "all_pairs", "custom"),
   custom_contrasts = NULL,
-  p_adjust_method = c("bonferroni", "holm", "fdr", "dunnett", "tukey", "none"),
+  p_adjust_method = c("auto", "bonferroni", "holm", "fdr", "dunnett", "tukey", "none"),
   reference_group = NULL,
   return_model = TRUE,
   include_diagnostics = TRUE,
@@ -122,10 +122,14 @@ names label the comparisons in the output. Not supported for
 than fitting a joint model.}
 
 \item{p_adjust_method}{Multiplicity adjustment applied across the comparison
-family: "bonferroni" (default, conservative), "holm" (step-down, less
-conservative), "fdr" (Benjamini-Hochberg), "dunnett" (exact many-to-one
-via the multivariate-t; requires \code{comparison_family = "vs_reference"}),
-"tukey" (HSD; requires \code{comparison_family = "all_pairs"}), or "none".
+family: "auto" (default; see below), "bonferroni", "holm" (step-down,
+never more conservative than Bonferroni), "fdr" (Benjamini-Hochberg),
+"dunnett" (exact many-to-one via the multivariate-t; requires
+\code{comparison_family = "vs_reference"}), "tukey" (HSD; requires
+\code{comparison_family = "all_pairs"}), or "none". "auto" is Dunnett for
+\code{"vs_reference"} and Tukey for \code{"all_pairs"} on the
+\code{"lme4"} path, and Holm otherwise (the AUC path, custom contrasts);
+it was "bonferroni" before 0.72.0.
 "dunnett" and "tukey" need comparisons from a single fitted model and are
 therefore rejected for \code{model_type = "auc"}. The family and method
 actually applied are returned in \code{comparison_family} and

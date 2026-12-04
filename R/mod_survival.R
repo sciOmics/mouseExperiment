@@ -41,8 +41,16 @@ survivalUI <- function(id) {
                 "Diagnostics compares them and draws the fit against Kaplan-Meier."))),
               choices = c("Best by AIC" = "auto", "Weibull" = "weibull",
                           "Log-normal" = "lognormal", "Log-logistic" = "loglogistic"),
-              selected = "auto"),
-            selectInput(ns("surv_aft_p_adjust"), "Multiple-comparison correction",
+              selected = "auto")
+          ),
+          # 0.72.0: Cox has the choice too (it was Bonferroni, with no choice);
+          # Holm by default, as on every tab whose comparisons are not from one
+          # model (me_default_p_adjust()).
+          conditionalPanel(ns = ns, "input.surv_model_type != 'bayes'",
+            selectInput(ns("surv_p_adjust"),
+              tagList("Multiple-comparison correction", help_tip(paste(
+                "Over the comparisons of each arm with the control. Holm never",
+                "rejects less than Bonferroni."))),
               choices = c("Holm" = "holm", "Bonferroni" = "bonferroni",
                           "FDR (Benjamini-Hochberg)" = "fdr", "None" = "none"),
               selected = "holm")
@@ -888,7 +896,7 @@ survival_server <- function(id, rv) {
         treatment_column = tx_col_surv, id_column = id_col_surv, cage_column = cage_col_surv,
         dose_column = dose_col_surv, reference_group = ref_group,
         distribution = input$surv_aft_dist %||% "auto",
-        p_adjust_method = input$surv_aft_p_adjust %||% "holm",
+        p_adjust_method = input$surv_p_adjust %||% "holm",
         randomisation_unit = rand_unit)
     } else {
       surv_fun <- "survival_statistics"
@@ -903,6 +911,7 @@ survival_server <- function(id, rv) {
         dose_column = dose_col_surv,
         reference_group = ref_group,
         firth_correction = TRUE,
+        p_adjust_method = input$surv_p_adjust %||% "holm",
         verbose = FALSE
       )
     }
@@ -1288,7 +1297,7 @@ survival_server <- function(id, rv) {
     # unadjusted p-values with significance stars; it is labelled as such,
     # without the stars.
     m <- rv$surv_results$model
-    adj <- rv$surv_results$results$P_Adjust_Method[1] %||% "bonferroni"
+    adj <- rv$surv_results$results$P_Adjust_Method[1] %||% "holm"
     printed <- if (inherits(m, "coxph")) {
       utils::capture.output(print(summary(m), signif.stars = FALSE))
     } else utils::capture.output(summary(m))

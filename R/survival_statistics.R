@@ -44,8 +44,9 @@
 #'   "Untreated" and the like); an error when no arm, or more than one, does.
 #' @param firth_correction Whether to apply Firth's correction for separation issues. Default: TRUE
 #' @param p_adjust_method Multiplicity adjustment applied across the k-1
-#'   treatment-vs-reference comparisons: "bonferroni" (default), "holm", "fdr"
-#'   (Benjamini-Hochberg), or "none". The unadjusted values are retained in
+#'   treatment-vs-reference comparisons: "holm" (default; "bonferroni" before
+#'   0.72.0), "bonferroni", "fdr" (Benjamini-Hochberg), or "none". Holm rejects
+#'   everything Bonferroni rejects. The unadjusted values are retained in
 #'   `P_Value_Unadjusted` and the method used in `P_Adjust_Method`.
 #' @param permutation_logrank Logical. When the log-rank fallback is used (a
 #'   group has zero events, so the Cox partial likelihood is not estimable), use
@@ -140,7 +141,7 @@ survival_statistics <- function(df,
                               dose_column = NULL,
                               reference_group = NULL,
                               firth_correction = TRUE,
-                              p_adjust_method = c("bonferroni", "holm", "fdr", "none"),
+                              p_adjust_method = c("holm", "bonferroni", "fdr", "none"),
                               permutation_logrank = TRUE,
                               verbose = TRUE) {
 
@@ -760,7 +761,7 @@ check_separation <- function(df, treatment_column, censor_column, verbose = TRUE
 fit_survival_model <- function(df, surv_obj, cox_formula, treatment_column, treatment_groups,
                               reference_group, time_column, censor_column, separation_info,
                               firth_correction, verbose = TRUE,
-                              p_adjust_method = "bonferroni",
+                              p_adjust_method = "holm",
                               cage_column = NULL,
                               permutation_logrank = TRUE) {
   

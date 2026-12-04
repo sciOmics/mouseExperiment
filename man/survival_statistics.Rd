@@ -15,7 +15,7 @@ survival_statistics(
   dose_column = NULL,
   reference_group = NULL,
   firth_correction = TRUE,
-  p_adjust_method = c("bonferroni", "holm", "fdr", "none"),
+  p_adjust_method = c("holm", "bonferroni", "fdr", "none"),
   permutation_logrank = TRUE,
   verbose = TRUE
 )
@@ -66,8 +66,9 @@ the arm whose name marks it as a control ("Vehicle", "Control",
 \item{firth_correction}{Whether to apply Firth's correction for separation issues. Default: TRUE}
 
 \item{p_adjust_method}{Multiplicity adjustment applied across the k-1
-treatment-vs-reference comparisons: "bonferroni" (default), "holm", "fdr"
-(Benjamini-Hochberg), or "none". The unadjusted values are retained in
+treatment-vs-reference comparisons: "holm" (default; "bonferroni" before
+0.72.0), "bonferroni", "fdr" (Benjamini-Hochberg), or "none". Holm rejects
+everything Bonferroni rejects. The unadjusted values are retained in
 \code{P_Value_Unadjusted} and the method used in \code{P_Adjust_Method}.}
 
 \item{permutation_logrank}{Logical. When the log-rank fallback is used (a

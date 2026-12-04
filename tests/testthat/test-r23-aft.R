@@ -99,7 +99,7 @@ test_that("R23.11: the Survival tab fits AFT, shows and downloads it, and its R 
                     control_group = "Vehicle", volume_units = "mm3", randomisation_unit = "mouse"))
   shiny::isolate(g("ensure_preprocessed")(rv))
   suppressWarnings(shiny::testServer(g("survival_server"), args = list(rv = rv), {
-    session$setInputs(surv_model_type = "aft", surv_aft_dist = "auto", surv_aft_p_adjust = "bonferroni")
+    session$setInputs(surv_model_type = "aft", surv_aft_dist = "auto", surv_p_adjust = "bonferroni")
     session$setInputs(run_surv_analysis = 1)
     res <- rv$surv_results
     expect_false(isTRUE(res$error))
