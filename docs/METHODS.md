@@ -24,6 +24,11 @@ Synergy, the therapeutic window, dose-response and the AUC all read each arm's v
 
 - **Scale and curve:** log volume, with a natural spline in time (3 df) for each arm, or a straight line when an arm has fewer than 4 measured days.
 - **Random effects:** per-animal random slopes, falling back to uncorrelated slopes and then to a random intercept when a fit fails.
+- **Cages (v0.74.0, R25.17):** when each cage holds one arm and arms have two or more cages, the model adds a cage intercept, `(1 | cage)`.
+  - **Its df:** comparisons are then referred to t with Satterthwaite degrees of freedom, the smallest over the pairs of arms at the evaluation day. Without cages the df are animals − arms (v0.68.0, R25.24).
+  - **Why:** without the term, cages that differ in tumor size made the endpoint and AUC comparisons reject a true null in 12 to 24 % of simulated studies with 2 to 4 cages per arm. With it and these df the rate was 4.5 to 6.7 %, at 0 to 7 points of power when cages do not differ. With animals − arms df the term only halved the excess.
+  - **What it does not cover:** cages that differ in growth rate still inflate these comparisons (see the cage caveat under Tumor Growth).
+  - **Where it is reported:** `endpoint_model$cage_term` and `endpoint_model$df_method` on each result.
 - **Data:** fitted to every measurement of every animal, so animals removed at the volume limit still inform their arm. This is valid when removal depends on a measured volume (missing at random).
 - **Zero volumes:** those measured before a tumour was palpable are left out; a zero after a positive volume is set to the smallest positive volume.
 - **Reported mean:** each arm's geometric mean at the endpoint day, exp of its log-scale mean.

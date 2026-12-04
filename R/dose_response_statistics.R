@@ -144,6 +144,7 @@ dose_response_statistics <- function(df,
                       Day       = day_num[keep],
                       Volume    = vol_num[keep],
                       stringsAsFactors = FALSE)
+  if (has_cage) d_std$Cage <- as.character(df[[cage_column]])[keep]   # R25.17
   evaluability <- me_evaluability(d_std)
   eval_day <- me_resolve_eval_day(evaluability, endpoint_day)
 
@@ -157,7 +158,7 @@ dose_response_statistics <- function(df,
   # construction of the series (R20.16).
   ctrl_dose <- me_dose_label(0)
   endpoint_model <- me_endpoint_model(d_std, me_zero_floor(volume_units, zero_floor),
-                                      volume_units, "dose_response_statistics")
+                                      volume_units, "dose_response_statistics", df_day = eval_day)
   tgi_table <- if (!is.na(ctrl_dose) && !is.null(endpoint_model)) {
     me_add_tc(dr_tgi_table(endpoint_model, evaluability, eval_day, ctrl_dose))   # F3
   } else NULL

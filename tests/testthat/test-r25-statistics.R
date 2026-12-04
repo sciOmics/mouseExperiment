@@ -190,8 +190,10 @@ test_that("R25.24: the endpoint model carries animals - arms df, and AUC tests u
   em <- g("me_endpoint_model")(data.frame(MouseKey = paste(d$Treatment, d$ID), Treatment = d$Treatment,
                                           Day = d$Day, Volume = d$Volume))
   expect_identical(em$df, length(unique(paste(d$Treatment, d$ID))) - length(unique(d$Treatment)))
+  # Without cages (R25.17: with nested cages the df are Satterthwaite's,
+  # test-r25-endpoint-cage.R).
   tg <- quiet(tumor_growth_statistics(d, reference_group = "Vehicle", model_type = "auc",
-                                      plots = FALSE, include_diagnostics = FALSE))
+                                      cage_column = NULL, plots = FALSE, include_diagnostics = FALSE))
   expect_identical(tg$anova$Den_Df, em$df)
 })
 

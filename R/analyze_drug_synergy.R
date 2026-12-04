@@ -482,7 +482,7 @@ synergy_model_ci <- function(em, arms, t, point, n_draws = 2000L, seed = NULL) {
 #' @keywords internal
 synergy_model_tests <- function(em, t, combo, others) {
   xc <- me_endpoint_X(em, combo, t)
-  df <- em$df %||% Inf   # R25.24: a t reference, animals - arms df
+  df <- em$df %||% Inf   # R25.24: a t reference, the model's df (R25.17: Satterthwaite with cages)
   z <- stats::qt(0.975, df)
   do.call(rbind, lapply(others, function(g) {
     cv  <- xc - me_endpoint_X(em, g, t)

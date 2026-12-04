@@ -150,6 +150,8 @@ analyze_drug_synergy_over_time <- function(df,
     Day       = as.numeric(df[[time_column]]),
     Volume    = as.numeric(df[[volume_column]]),
     stringsAsFactors = FALSE)
+  if (!is.null(cage_column) && cage_column %in% names(df))
+    d_std$Cage <- as.character(df[[cage_column]])   # R25.17
   d_std <- d_std[is.finite(d_std$Day) & is.finite(d_std$Volume), , drop = FALSE]
   evaluability <- me_evaluability(d_std, arms)
   all_timepoints <- evaluability$days
@@ -170,7 +172,8 @@ analyze_drug_synergy_over_time <- function(df,
   # One endpoint model for every day, so the days are estimates from the same
   # fit rather than from a refit per day.
   endpoint_model <- if (endpoint_method == "model") {
-    me_endpoint_model(d_std, floor_value, volume_units, "analyze_drug_synergy_over_time")
+    me_endpoint_model(d_std, floor_value, volume_units, "analyze_drug_synergy_over_time",
+                      df_day = max(all_timepoints))
   } else NULL
 
   if (isTRUE(verbose)) {

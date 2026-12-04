@@ -98,6 +98,8 @@ endpoint_volumes <- function(df,
     Volume    = as.numeric(df[[volume_column]]),
     stringsAsFactors = FALSE
   )
+  # R25.17: the cage, for the endpoint model's cage intercept.
+  if (!is.null(cage_column) && cage_column %in% names(df)) d$Cage <- as.character(df[[cage_column]])
   d <- d[is.finite(d$Day) & is.finite(d$Volume), , drop = FALSE]
   if (nrow(d) == 0L) stop("No usable volume observations.", call. = FALSE)
 
@@ -139,7 +141,7 @@ endpoint_volumes <- function(df,
 
   if (endpoint_method == "model") {
     em <- if (!is.null(model)) model else
-      me_endpoint_model(d, zero_floor, volume_units, "endpoint_volumes")
+      me_endpoint_model(d, zero_floor, volume_units, "endpoint_volumes", df_day = ep_day)
     if (is.null(em)) {
       warning("Model-based endpoint means could not be fitted; falling back to ",
               "endpoint_method = 'last_obs'.", call. = FALSE)
@@ -224,16 +226,30 @@ endpoint_volumes <- function(df,
 #'
 #' It is evaluated only on evaluable days (see [evaluable_days()]).
 #'
-#' @param d Data frame with `MouseKey`, `Treatment`, `Day` and `Volume`.
+#' With a `Cage` column in which each cage holds one arm and arms have two or
+#' more cages, the model also has a cage intercept, `(1 | Cage)`, and its
+#' comparisons are referred to t with Satterthwaite degrees of freedom (the
+#' smallest of the arms' pairwise contrasts at `df_day`) instead of animals -
+#' arms (CODE_REVIEW.md R25.17, decided 2026-12-04). Without the term, cages
+#' that differ in size made the endpoint and AUC comparisons reject a true null
+#' in 12 to 24 % of simulated studies; with it and those df, 4.5 to 6.7 %, at 0
+#' to 7 points of power when cages do not differ. With animals - arms df the
+#' term only halved the excess.
+#'
+#' @param d Data frame with `MouseKey`, `Treatment`, `Day` and `Volume`, and
+#'   optionally `Cage`.
 #' @param zero_floor The volume a regression to zero takes before the log,
 #'   from `me_zero_floor()`.
 #' @param volume_units For the floor's warnings.
 #' @param fn Calling function, for messages.
+#' @param df_day With a cage term, the day at which the Satterthwaite df are
+#'   taken: the evaluation day. `NULL` is the last day on which every arm was
+#'   measured.
 #' @return An `me_endpoint_model` list, or `NULL` when no model can be fitted.
 #' @noRd
 #' @keywords internal
 me_endpoint_model <- function(d, zero_floor = 2, volume_units = "mm3",
-                              fn = "analysis") {
+                              fn = "analysis", df_day = NULL) {
   d <- d[is.finite(d$Day) & is.finite(d$Volume), , drop = FALSE]
   pos <- d$Volume > 0
   if (!any(pos)) return(NULL)
@@ -270,14 +286,25 @@ me_endpoint_model <- function(d, zero_floor = 2, volume_units = "mm3",
   re_terms <- c(correlated   = "(.day_c | MouseKey)",
                 uncorrelated = "(.day_c || MouseKey)",
                 intercept    = "(1 | MouseKey)")
+  # R25.17: a cage intercept where each cage holds one arm and arms have
+  # two or more cages.
+  cage_info <- if ("Cage" %in% names(fd)) tryCatch(
+    classify_cage_structure(fd, "Cage", "MouseKey", "Treatment"),
+    error = function(e) NULL)
+  cage_term <- if (me_cages_nested_replicated(cage_info)) " + (1 | Cage)" else ""
   ctrl <- lme4::lmerControl(check.nobs.vs.nlev = "ignore",
                             check.nobs.vs.nRE  = "ignore")
-  fit <- NULL; used <- NA_character_; fallback <- character(0)
-  for (nm in names(re_terms)) {
+  fit <- NULL; used <- NA_character_; fallback <- character(0); cage_used <- FALSE
+  tries <- c(paste0(names(re_terms), if (nzchar(cage_term)) "+cage"),
+             if (nzchar(cage_term)) names(re_terms))
+  for (try_nm in tries) {
+    nm <- sub("[+]cage$", "", try_nm)
+    with_cage <- grepl("[+]cage$", try_nm)
     msgs <- character(0)
     f <- tryCatch(
       withCallingHandlers(
-        lme4::lmer(stats::as.formula(paste(".logv ~", rhs_fixed, "+", re_terms[[nm]])),
+        lme4::lmer(stats::as.formula(paste(".logv ~", rhs_fixed, "+", re_terms[[nm]],
+                                           if (with_cage) cage_term else "")),
                    data = fd, REML = TRUE, control = ctrl),
         warning = function(w) {
           msgs <<- c(msgs, conditionMessage(w))
@@ -297,15 +324,31 @@ me_endpoint_model <- function(d, zero_floor = 2, volume_units = "mm3",
       any(grepl("failed to converge|unable to evaluate|unidentifiable|degenerate",
                 msgs, ignore.case = TRUE))
     if (!failed) {
-      fit <- f; used <- nm
+      fit <- f; used <- nm; cage_used <- with_cage
       break
     }
-    fallback <- c(fallback, sprintf("%s random effects: %s", nm,
+    fallback <- c(fallback, sprintf("%s random effects%s: %s", nm,
+                                    if (with_cage) " with a cage intercept" else "",
                                     if (length(msgs)) msgs[1L] else "failed"))
   }
   if (is.null(fit)) return(NULL)
 
   beta <- lme4::fixef(fit)
+  # R25.24: animals - arms; R25.17: with the cage term, Satterthwaite.
+  df_model <- max(length(unique(fd$MouseKey)) - length(lev), 1L)
+  df_method <- "animals - arms"
+  if (isTRUE(cage_used)) {
+    if (is.null(df_day)) df_day <- min(tapply(fd$Day, fd$Treatment, max))
+    sw <- me_endpoint_satterthwaite_df(fit, lev, basis, spline, cols, rhs_fixed, beta, df_day)
+    if (is.finite(sw)) {
+      df_model <- sw
+      df_method <- sprintf(paste0("Satterthwaite, the smallest over pairs of arms at day %s ",
+                                  "(the model has a cage intercept)"), format(df_day))
+    } else {
+      df_model <- max(length(unique(fd$Cage)) - length(lev), 1L)
+      df_method <- "cages - arms (the model has a cage intercept; Satterthwaite was not available)"
+    }
+  }
   structure(list(
     fit       = fit,
     rhs       = stats::as.formula(paste("~", rhs_fixed)),
@@ -316,6 +359,7 @@ me_endpoint_model <- function(d, zero_floor = 2, volume_units = "mm3",
     beta      = beta,
     V         = as.matrix(stats::vcov(fit))[names(beta), names(beta), drop = FALSE],
     structure = used,
+    cage_term = isTRUE(cage_used),
     fallback  = fallback,
     detection_limit = zero_floor,
     n_prepalpable   = sum(prepalp),
@@ -324,8 +368,35 @@ me_endpoint_model <- function(d, zero_floor = 2, volume_units = "mm3",
     day_mean        = day_mean,
     # R25.24: the reference distribution's df, animals - arms. Normal draws
     # gave 90 % coverage at 5 animals per arm; a t reference 94-96 %.
-    df              = max(length(unique(fd$MouseKey)) - length(lev), 1L)
+    # R25.17: Satterthwaite with the cage term.
+    df              = df_model,
+    df_method       = df_method
   ), class = "me_endpoint_model")
+}
+
+#' The smallest Satterthwaite df of the arms' pairwise log-mean contrasts
+#'
+#' CODE_REVIEW.md R25.17: with a cage intercept, the comparisons' df are about
+#' cages, not animals. One df serves every quantity drawn from the model (TGI,
+#' synergy, AUC); the smallest over the pairs of arms at the evaluation day held
+#' 5 % in simulation for the endpoint and the AUC.
+#' @return The df, or NA.
+#' @noRd
+#' @keywords internal
+me_endpoint_satterthwaite_df <- function(fit, lev, basis, spline, cols, rhs_fixed, beta, day) {
+  m <- tryCatch(lmerTest::as_lmerModLmerTest(fit), error = function(e) NULL)
+  if (is.null(m) || length(lev) < 2L) return(NA_real_)
+  em <- list(levels = lev, spline = spline, basis = basis, cols = cols,
+             rhs = stats::as.formula(paste("~", rhs_fixed)), beta = beta)
+  X <- lapply(stats::setNames(lev, lev), function(a) me_endpoint_X(em, a, day))
+  pairs <- utils::combn(lev, 2L, simplify = FALSE)
+  dfs <- vapply(pairs, function(pr) {
+    L <- matrix(as.numeric(X[[pr[1]]] - X[[pr[2]]]), nrow = 1L)
+    tryCatch(suppressMessages(suppressWarnings(
+      lmerTest::contest(m, L, joint = FALSE)$df)), error = function(e) NA_real_)
+  }, numeric(1L))
+  dfs <- dfs[is.finite(dfs) & dfs > 0]
+  if (!length(dfs)) NA_real_ else max(min(dfs), 1)
 }
 
 #' Fixed-effect design rows for one arm at the given days
@@ -446,7 +517,11 @@ me_endpoint_model_info <- function(em) {
                      switch(em$structure,
                             correlated   = "(day | animal)",
                             uncorrelated = "(day || animal)",
-                            intercept    = "(1 | animal)")),
+                            intercept    = "(1 | animal)"),
+                     if (isTRUE(em$cage_term)) " + (1 | cage)" else ""),
+    cage_term       = isTRUE(em$cage_term),
+    df              = em$df,
+    df_method       = em$df_method %||% "animals - arms",
     time_basis      = if (em$spline) "natural spline, 3 df" else "linear",
     random_effects  = em$structure,
     fallback        = em$fallback,
