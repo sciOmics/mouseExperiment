@@ -5,6 +5,16 @@ All notable changes to the mouseExperiment package will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- **The analytics tracker comes from the server's settings.** The package no longer holds an
+  analytics address or website id. The dashboard adds the Umami tracker only when
+  `MOUSEEXPERIMENT_ANALYTICS_SRC` and `MOUSEEXPERIMENT_ANALYTICS_ID` are set, limited to
+  `MOUSEEXPERIMENT_ANALYTICS_DOMAINS` when that is set too. `MOUSEEXPERIMENT_ANALYTICS=true` and
+  `options(mouseExperiment.analytics = TRUE)` no longer do anything: a server must set the new
+  variables before it deploys this version.
+
 ## [0.68.0] - 2026-12-03
 
 Statistics (`CODE_REVIEW.md` Round 25, R25-C: R25.2, R25.6, R25.8, R25.18 to R25.29).
