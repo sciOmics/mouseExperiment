@@ -72,7 +72,9 @@ test_that("R20.D22/D24/D25/D26/D61: values reach JS escaped; dead code and files
   expect_false(file.exists(file.path(src_dir, "global.R")))
   expect_false(file.exists(file.path(src_dir, "app_standalone.R")))
   ign <- readLines(file.path(src_dir, ".Rbuildignore"))
-  expect_true(all(c("^\\.waylog$", "^CODE_REVIEW\\.md$", "^docs$") %in% ign))
+  # CODE_REVIEW.md moved out of the repository in 0.68.1 (its .Rbuildignore
+  # line went with it; R22.18 requires every line to name a file).
+  expect_true(all(c("^\\.waylog$", "^docs$") %in% ign))
 })
 
 # ---- R20.D23: uploads ------------------------------------------------------------------
