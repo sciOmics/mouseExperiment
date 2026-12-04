@@ -245,11 +245,39 @@ jobs_ahead <- function(sid, job_id) {
 }
 
 #' Is a process alive? (Signal 0; TRUE where that cannot be asked)
+#'
+#' A process that has exited but that no parent has reaped (a zombie) still
+#' answers signal 0. In a container with no init process nothing reaps a
+#' worker or a chain process once its own parent is gone, so a dead worker
+#' counted as running and a cancelled job's chains as still there. Such a
+#' process counts as dead.
 #' @keywords internal
 .process_alive <- function(pid) {
   if (is.na(pid)) return(TRUE)
   if (.Platform$OS.type != "unix") return(TRUE)
-  isTRUE(suppressWarnings(tools::pskill(pid, 0L)))
+  if (!isTRUE(suppressWarnings(tools::pskill(pid, 0L)))) return(FALSE)
+  !(.process_state(pid) %in% c("Z", "X"))
+}
+
+#' A process's state letter (R, S, Z, ...), or NA if it cannot be read
+#'
+#' From `/proc/<pid>/stat` on Linux, from `ps` elsewhere.
+#' @keywords internal
+.process_state <- function(pid) {
+  stat <- file.path("/proc", pid, "stat")
+  line <- if (file.exists("/proc/self/stat")) {
+    tryCatch(readLines(stat, n = 1L, warn = FALSE),
+             error = function(e) character(0), warning = function(w) character(0))
+  } else {
+    tryCatch(suppressWarnings(system2("ps", c("-o", "stat=", "-p", as.integer(pid)),
+                                      stdout = TRUE, stderr = FALSE)),
+             error = function(e) character(0))
+  }
+  if (!length(line) || !nzchar(line[1L])) return(NA_character_)
+  # In /proc/<pid>/stat the command name, in parentheses, may hold spaces or
+  # ")": the state is the field after the last ")".
+  st <- trimws(sub("^.*\\)", "", line[1L]))
+  substr(st, 1L, 1L)
 }
 
 .free_workers <- function() {
@@ -371,10 +399,14 @@ jobs_ahead <- function(sid, job_id) {
   }
   out <- tryCatch(
     list(ok = TRUE, value = suppressWarnings(suppressMessages(future::value(f)))),
-    error = function(e) list(ok = FALSE, msg = conditionMessage(e)))
-  # R25.31: a worker that died (out of memory) says so in plain words.
+    error = function(e) list(ok = FALSE, msg = conditionMessage(e),
+                             interrupted = inherits(e, "FutureInterruptError")))
+  # R25.31: a worker that died (out of memory) says so in plain words. future
+  # reports a worker it lost as interrupted; a job cancelled here is no longer
+  # "running" and is left alone below.
   pid <- .job_worker_pid(job)
-  if (!isTRUE(out$ok) && !is.na(pid) && !.process_alive(pid)) {
+  if (!isTRUE(out$ok) &&
+      (isTRUE(out$interrupted) || (!is.na(pid) && !.process_alive(pid)))) {
     .kill_processes(.tagged_processes(job$id))
     out$msg <- paste0(
       "The background worker stopped before the analysis finished, probably ",
