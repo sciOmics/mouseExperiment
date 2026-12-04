@@ -144,6 +144,10 @@ translate_error <- function(msg) {
       "The server ran out of memory while building the Bayesian model, so the fit could not ",
       "start. Try again in a few minutes. If it keeps happening, use the frequentist model, ",
       "or run the dashboard on your own computer with mouseExperiment::run_dashboard()."))
+  # RcppEigen 0.5 and StanHeaders (me_brm()): the package's message names the
+  # cmdstanr backend, which the dashboard does not offer.
+  if (grepl("which rstan uses to compile every model", msg, fixed = TRUE))
+    return(stan_eigen_clash_message(dashboard = TRUE))
   if (grepl("not found in|not found$|object .* not found", msg, perl = TRUE))
     return("A required column was not found. Check your column mappings in Data Upload.")
   # R25.45 (review 5): internal errors a biologist could not act on.

@@ -956,14 +956,104 @@ me_brm <- function(formula, data, prior, stanvars = NULL, family = NULL,
     if (isTRUE(entry$from_disk)) unlink(file.path(me_model_cache_dir(), paste0(key, ".rds")))
   }
 
-  fit <- brms::brm(formula = formula, data = data, family = family,
-                   prior = prior, stanvars = stanvars, sample_prior = "yes",
-                   chains = chains, cores = me_brm_cores(chains), iter = iter,
-                   warmup = warmup, seed = seed, backend = backend,
-                   silent = silent, refresh = refresh, control = control)
+  fit <- tryCatch(
+    brms::brm(formula = formula, data = data, family = family,
+              prior = prior, stanvars = stanvars, sample_prior = "yes",
+              chains = chains, cores = me_brm_cores(chains), iter = iter,
+              warmup = warmup, seed = seed, backend = backend,
+              silent = silent, refresh = refresh, control = control),
+    error = function(e) {
+      # A compile that fails for a known clash of versions says what to do,
+      # not "invalid connection" or a page of compiler output.
+      if (identical(backend, "rstan") && is_stan_compile_error(e) && stan_eigen_clash())
+        stop(stan_eigen_clash_condition(e))
+      stop(e)
+    })
   if (!is.null(key)) me_model_cache_put(key, fit, disk = identical(backend, "rstan"))
   attr(fit, "me_model_reused") <- FALSE
   fit
+}
+
+#' Do the installed RcppEigen and StanHeaders break every rstan compile?
+#'
+#' RcppEigen 0.5.0.1-1 (CRAN, 2026-12-03) brings Eigen 5. With StanHeaders
+#' 2.32.10, no rstan model compiles: its Eigen plugins use the macro
+#' `EIGEN_EMPTY_STRUCT_CTOR`, which Eigen 5 removed. StanHeaders 2.39.1.1
+#' defines the macro. On Linux (x86_64, gcc: CI on 2026-12-04) it still fails,
+#' in Stan's sampler code (`dense_e_metric.hpp`); on an Apple silicon Mac it
+#' compiles. The check runs only after a compile has failed, so where the pair
+#' works it never fires. cmdstanr is not affected: CmdStan has its own Eigen.
+#'
+#' The upper bound is the newest StanHeaders known to fail, so a StanHeaders
+#' release turns the check off. If that release still fails, the compiler's
+#' error comes through as before; the bound is raised then.
+#' @param rcppeigen,stanheaders The installed versions, or NULL.
+#' @return TRUE when the two installed versions clash.
+#' @noRd
+#' @keywords internal
+stan_eigen_clash <- function(
+    rcppeigen = tryCatch(utils::packageVersion("RcppEigen"), error = function(e) NULL),
+    stanheaders = tryCatch(utils::packageVersion("StanHeaders"), error = function(e) NULL)) {
+  if (is.null(rcppeigen) || is.null(stanheaders)) return(FALSE)
+  package_version(rcppeigen) >= "0.5.0" && package_version(stanheaders) <= "2.39.1.1"
+}
+
+#' Did a brms fit fail while rstan compiled its model?
+#'
+#' rstan reports a failed compile in one of two ways: `compileCode()` with the
+#' compiler's output, or, when its output sink is closed while unwinding,
+#' `sink()`'s "invalid connection".
+#' @param e A condition.
+#' @noRd
+#' @keywords internal
+is_stan_compile_error <- function(e) {
+  txt <- paste(c(conditionMessage(e), deparse(conditionCall(e))), collapse = " ")
+  grepl("compil|invalid connection|EIGEN_", txt, ignore.case = TRUE)
+}
+
+#' The repository snapshot that has RcppEigen 0.3.4.0.2 for every platform
+#' (binaries for Windows and macOS, the source for Linux): the day before
+#' 0.5.0.1-1 was published.
+#' @noRd
+STAN_EIGEN_FIX_REPO <- "https://packagemanager.posit.co/cran/2026-12-02"
+
+#' What to do about the RcppEigen and StanHeaders clash, in plain words
+#'
+#' The package's form names the cmdstanr backend; the dashboard's form does not
+#' (the dashboard always uses rstan) and has no line breaks.
+#' @param dashboard TRUE for the dashboard's form.
+#' @noRd
+#' @keywords internal
+stan_eigen_clash_message <- function(dashboard = FALSE) {
+  ver <- function(p) tryCatch(as.character(utils::packageVersion(p)), error = function(e) "?")
+  install <- sprintf('install.packages("RcppEigen", repos = "%s")', STAN_EIGEN_FIX_REPO)
+  cause <- paste0(
+    "Your data are not the cause: on this computer, RcppEigen ", ver("RcppEigen"),
+    " does not work with StanHeaders ", ver("StanHeaders"),
+    ", which rstan uses to compile every model.")
+  if (isTRUE(dashboard))
+    return(paste0(
+      "The Bayesian model could not be compiled. ", cause,
+      " To fix it, install RcppEigen 0.3.4.0.2 (the release before 0.5): run ",
+      install, " in R, then restart R and the dashboard. ",
+      "The frequentist models are not affected."))
+  paste0(
+    "The Bayesian model could not be compiled. ", cause, "\n",
+    "To fix it, install RcppEigen 0.3.4.0.2 (the release before 0.5), then restart R:\n",
+    "  ", install, "\n",
+    "Or fit with backend = \"cmdstanr\", which has its own copy of Eigen. ",
+    "Frequentist analyses are not affected. Until a StanHeaders release fixes this, ",
+    "keep RcppEigen at 0.3.4.0.2 when you update packages.")
+}
+
+#' The error a failed compile becomes when the versions clash
+#' @param parent The original error.
+#' @noRd
+#' @keywords internal
+stan_eigen_clash_condition <- function(parent) {
+  structure(
+    class = c("mouseExperiment_stan_eigen_clash", "error", "condition"),
+    list(message = stan_eigen_clash_message(), call = NULL, parent = parent))
 }
 
 #' @noRd
