@@ -105,7 +105,7 @@ plot_auc <- function(auc_data,
     # Explicitly map TRUE to open circles (1) and FALSE to filled circles (16)
     p <- p + ggplot2::geom_jitter(
       ggplot2::aes(shape = .data[[extrapolated_column]]),
-      position = ggplot2::position_jitter(width = jitter_width, seed = 123),
+      position = ggplot2::position_jitter(width = jitter_width, height = 0, seed = 123),
       size = point_size,
       alpha = 0.8
     ) +
@@ -116,7 +116,7 @@ plot_auc <- function(auc_data,
       )
   } else {
     p <- p + ggplot2::geom_jitter(
-      position = ggplot2::position_jitter(width = jitter_width, seed = 123),
+      position = ggplot2::position_jitter(width = jitter_width, height = 0, seed = 123),
       size = point_size,
       alpha = 0.8
     )

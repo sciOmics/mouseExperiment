@@ -94,6 +94,13 @@ test_that("plot_tumor_growth returns a ggplot", {
   df <- make_tg_simple()
   p  <- plot_tumor_growth(df, treatment_column = "Treatment")
   expect_s3_class(p, "gg")
+  # R25.45 (review 12.2): what is drawn, not only the class. Every measured
+  # volume is a point, one line per animal, one colour per arm.
+  b <- ggplot2::ggplot_build(p)
+  pts <- b$data[[2]]
+  expect_equal(sort(pts$y), sort(df$Volume[is.finite(df$Volume)]))
+  expect_identical(length(unique(b$data[[1]]$group)), length(unique(paste(df$Treatment, df$ID))))
+  expect_identical(length(unique(pts$colour)), length(unique(df$Treatment)))
 })
 
 # ===========================================================================
@@ -108,6 +115,9 @@ test_that("plot_auc returns a ggplot", {
   )
   p <- plot_auc(auc_data)
   expect_s3_class(p, "gg")
+  # The points are the AUC values (R25.45, review 12.2).
+  b <- ggplot2::ggplot_build(p)
+  expect_equal(sort(b$data[[1]]$y), sort(auc_data$AUC))
 })
 
 test_that("plot_auc works with the tumour-growth AUC path result", {
@@ -139,6 +149,10 @@ test_that("plot_growth_rate returns a ggplot", {
   expect_gt(nrow(res$growth_rates), 0L)
   p <- plot_growth_rate(res$growth_rates)
   expect_s3_class(p, "gg")
+  # The points are the animals' growth rates (R25.45, review 12.2).
+  b <- ggplot2::ggplot_build(p)
+  gr <- res$growth_rates
+  expect_equal(sort(b$data[[1]]$y), sort(gr$growth_rate[is.finite(gr$growth_rate)]))
 })
 
 

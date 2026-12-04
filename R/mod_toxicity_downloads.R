@@ -61,29 +61,29 @@ add_tox_download_handlers <- function(input, output, session, rv, plots = list()
   output$download_tox_model <- downloadHandler("body_weight_model.csv", function(file) {
     req(rv$tox_results, rv$tox_results$mixed_model)
     if (isTRUE(rv$tox_results$mixed_model$error)) return()
-    utils::write.csv(rv$tox_results$mixed_model$fixed_effects, file, row.names = FALSE)
+    utils::write.csv(csv_safe(rv$tox_results$mixed_model$fixed_effects), file, row.names = FALSE)
   })
   output$download_tox_emmeans_csv <- downloadHandler("body_weight_rates.csv", function(file) {
     req(rv$tox_results, rv$tox_results$mixed_model)
     mm <- rv$tox_results$mixed_model
     if (isTRUE(mm$error) || is.null(mm$emmeans_table)) return()
-    utils::write.csv(as.data.frame(mm$emmeans_table), file, row.names = FALSE)
+    utils::write.csv(csv_safe(as.data.frame(mm$emmeans_table)), file, row.names = FALSE)
   })
   output$download_tox_rate_comparisons_csv <- downloadHandler("body_weight_rate_comparisons.csv", function(file) {
     req(rv$tox_results, rv$tox_results$mixed_model)
     mm <- rv$tox_results$mixed_model
     if (isTRUE(mm$error) || is.null(mm$pairwise_comparisons)) return()
-    utils::write.csv(as.data.frame(mm$pairwise_comparisons), file, row.names = FALSE)
+    utils::write.csv(csv_safe(as.data.frame(mm$pairwise_comparisons)), file, row.names = FALSE)
   })
   output$download_tox_events <- downloadHandler("weight_loss_events.csv", function(file) {
     req(rv$tox_results, rv$tox_results$weight_loss)
     if (isTRUE(rv$tox_results$weight_loss$error)) return()
-    utils::write.csv(rv$tox_results$weight_loss$event_data, file, row.names = FALSE)
+    utils::write.csv(csv_safe(rv$tox_results$weight_loss$event_data), file, row.names = FALSE)
   })
   output$download_et_twm_csv <- downloadHandler("therapeutic_window.csv", function(file) {
     req(rv$tox_results, rv$tox_results$twm)
     if (isTRUE(rv$tox_results$twm$error)) return()
-    utils::write.csv(rv$tox_results$twm$window_table, file, row.names = FALSE)
+    utils::write.csv(csv_safe(rv$tox_results$twm$window_table), file, row.names = FALSE)
   })
 
   # ---- "Download Results" (CODE_REVIEW.md R20-D.Y) ----

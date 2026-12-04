@@ -215,6 +215,11 @@ write_results_dir <- function(outdir, items, fmt = c("png", "pdf", "svg"),
   }
 
   readme <- c(header, "", "Files", listing)
+  if (any(grepl("[.]csv$", written)))
+    readme <- c(readme, "", paste(
+      "In the tables (.csv), a text cell that begins with =, +, - or @ (an arm named",
+      "\"+aPD1\", say) is written with a leading ' so that Excel shows it as text and",
+      "does not run it as a formula. The data files read by the R script are unchanged."))
   if (length(missing))
     readme <- c(readme, "", "Chosen but not available for this run",
                 paste0("  ", missing))
@@ -236,10 +241,13 @@ dl_write <- function(x, dir, fmt, size, opts = list()) {
   v <- x$value()
   if (is.null(v)) return(NULL)
   if (identical(x$kind, "table")) {
+    level <- attr(v, "conf_level")
     v <- as.data.frame(v)
     if (!nrow(v)) return(NULL)
+    # R23.23 in the CSV too (R25.45, review 6.6): "Lower 95% CI", not lower.CL.
+    names(v) <- interval_col_labels(names(v), if (is.null(level)) 0.95 else level)
     f <- paste0(x$file, ".csv")
-    utils::write.csv(v, file.path(dir, f), row.names = x$row_names)
+    utils::write.csv(csv_safe(v), file.path(dir, f), row.names = x$row_names)
     return(f)
   }
   f <- paste0(x$file, ".", fmt)
@@ -374,3 +382,27 @@ run_seed <- function(recs) {
   character(0)
 }
 
+#' Text cells that spreadsheet programs would read as formulas, neutralized
+#'
+#' R25.45 (review 10.5): Excel runs a cell that begins with `=`, `+`, `-` or
+#' `@` as a formula, so an arm named "+aPD1" was misread, and a crafted name
+#' could run one. Such text cells get a leading `'`. Numbers are not text and
+#' are left alone, as is text like "-0.5".
+#' @param df A data frame.
+#' @return The data frame, with text columns made safe.
+#' @keywords internal
+csv_safe <- function(df) {
+  risky <- function(x) !is.na(x) & grepl("^[=+@\t\r]|^-[^0-9.]", x)
+  for (nm in names(df)) {
+    col <- df[[nm]]
+    if (is.factor(col)) col <- as.character(col)
+    if (is.character(col)) {
+      bad <- risky(col)
+      if (any(bad)) {
+        col[bad] <- paste0("'", col[bad])
+        df[[nm]] <- col
+      }
+    }
+  }
+  df
+}
