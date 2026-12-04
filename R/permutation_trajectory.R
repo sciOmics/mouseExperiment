@@ -166,12 +166,23 @@ enumerate_label_perms <- function(labels) {
 #' discovered.
 #'
 #' @section Test statistic:
-#' The likelihood-ratio statistic comparing the full model
-#' (`response ~ treatment * time + (1 | id)`) against the reduced model without the
-#' interaction (`response ~ treatment + time + (1 | id)`), both fitted by ML. Large
-#' values indicate the trajectories diverge. The statistic is only used to rank
-#' permutations, so its own distributional properties do not matter — that is the
-#' point of the approach.
+#' Each animal's growth rate is the least-squares slope of its (transformed)
+#' volume on day. The statistic is the one-way analysis-of-variance F of those
+#' rates between the arms, so every animal counts equally, however long it was
+#' followed. Large values mean the arms grow at different rates. The statistic
+#' is only used to rank permutations, so its own distributional properties do
+#' not matter: that is the point of the approach. An animal measured on fewer
+#' than two days has no rate and is left out of the statistic (a warning says
+#' how many); with `unit = "cage"` its cage is still permuted.
+#'
+#' Before 0.72.0 the statistic was the likelihood ratio of two random-intercept
+#' models, with and without the treatment x time interaction. That weighted
+#' each animal by the spread of its measurement days, so animals removed early
+#' at the volume limit, usually the fast growers, counted less. The review's
+#' simulations (8 animals per arm, a 25 % difference in rate, with removals)
+#' measured power 0.525 for it and 0.575 to 0.58 for statistics that weight
+#' animals equally; without removals they were equal. The rates are computed
+#' once, so a permutation costs no model fit.
 #'
 #' @param df Long data frame, one row per observation.
 #' @param time_column,volume_column,treatment_column,id_column Column names.
@@ -196,7 +207,7 @@ enumerate_label_perms <- function(labels) {
 #' @return A list with:
 #'   \item{p_value}{Two-sided permutation p-value, `(1 + #{T* >= T}) / (1 + n_perm)`
 #'     so it is never exactly zero.}
-#'   \item{observed_statistic}{The LRT statistic on the real labels.}
+#'   \item{observed_statistic}{The F statistic on the real labels.}
 #'   \item{perm_statistics}{The `n_perm` null-distribution values.}
 #'   \item{unit, n_units, n_perm}{What was permuted and how many of them.}
 #'   \item{exhaustive}{`TRUE` when every distinct assignment was enumerated, so
@@ -213,11 +224,10 @@ enumerate_label_perms <- function(labels) {
 #'   \item{n_distinct_assignments}{Multinomial count of distinct labellings.}
 #'   \item{n_distinct_statistics}{Distinct statistic values, i.e.
 #'     `n_distinct_assignments` divided by the label symmetry.}
-#'   \item{lrt_p_asymptotic}{The test statistic's chi-square p-value. It is
-#'     not a valid p-value when animals grow at different rates (a random-
-#'     intercept model; it rejected a true null 41-48 % of the time in the
-#'     review's simulations, CODE_REVIEW.md R25.28), so it is kept for
-#'     diagnostics only and not shown beside `p_value`.}
+#'   \item{n_animals_without_rate}{Animals measured on fewer than two days,
+#'     left out of the statistic. (`lrt_p_asymptotic`, the old statistic's
+#'     chi-square p-value, was removed in 0.72.0: it was not a valid p-value,
+#'     CODE_REVIEW.md R25.28.)}
 #'   \item{by_arm}{With `reference_group` and more than two arms, one row per
 #'     other arm (R24.2): `Treatment`, `Reference`, `N_Arm` and `N_Reference`
 #'     (the units permuted), `Statistic`, `P_Value` (that arm against the
@@ -384,30 +394,27 @@ trajectory_permutation_test <- function(df,
       else ""), call. = FALSE)
   }
 
-  # ── Test statistic: ML likelihood-ratio for the interaction ─────────────────
-  ctrl <- lme4::lmerControl(check.nobs.vs.nlev = "ignore",
-                            check.nobs.vs.nRE = "ignore",
-                            calc.derivs = FALSE)
-  lrt_stat <- function(dat) {
-    fit_full <- tryCatch(
-      suppressMessages(suppressWarnings(lme4::lmer(
-        .y ~ .trt * .t + (1 | .mouse), data = dat, REML = FALSE, control = ctrl))),
-      error = function(e) NULL)
-    fit_red <- tryCatch(
-      suppressMessages(suppressWarnings(lme4::lmer(
-        .y ~ .trt + .t + (1 | .mouse), data = dat, REML = FALSE, control = ctrl))),
-      error = function(e) NULL)
-    if (is.null(fit_full) || is.null(fit_red)) return(NA_real_)
-    as.numeric(2 * (stats::logLik(fit_full) - stats::logLik(fit_red)))
+  # ── Test statistic: the F of the animals' growth rates ──────────────────────
+  # 0.72.0 (Round 25 proposal, decided 2026-12-04): each animal counts equally.
+  # The likelihood ratio of two random-intercept models it replaces weighted
+  # animals by the spread of their days (see Test statistic above).
+  rates <- me_animal_rates(d)
+  n_no_rate <- sum(!is.finite(rates))
+  rate_unit <- unit_of[match(names(rates), d$.mouse)]
+  rate_unit <- rate_unit[is.finite(rates)]
+  rates <- rates[is.finite(rates)]
+  if (n_no_rate > 0L) {
+    warning(n_no_rate, " animal(s) measured on fewer than two days have no growth rate ",
+            "and are left out of the randomisation test's statistic.", call. = FALSE)
   }
+  rate_stat <- function(labels) me_rate_f(rates, unname(labels[rate_unit]))
 
-  observed <- lrt_stat(d)
+  observed <- rate_stat(unit_labels)
   if (!is.finite(observed)) {
-    stop("The full or reduced model could not be fitted on the observed data, ",
-         "so there is no statistic to permute.", call. = FALSE)
+    stop("The arms' growth rates could not be compared on the observed data (an arm ",
+         "has no animal measured on two or more days, or every animal in each arm ",
+         "grows at the same rate), so there is no statistic to permute.", call. = FALSE)
   }
-  df_lrt <- (length(grp_sizes) - 1L)      # interaction df for a linear time term
-  lrt_p_asym <- stats::pchisq(observed, df = df_lrt, lower.tail = FALSE)
 
   # ── Permute ────────────────────────────────────────────────────────────────
   me_local_seed(spec$seed)   # R22.1; R25.45: the caller's state comes back
@@ -436,14 +443,8 @@ trajectory_permutation_test <- function(df,
             " at the ", spec$unit, " level (", n_units, " units)...")
   }
 
-  perm_stats <- rep(NA_real_, n_draw)
-  for (b in seq_len(n_draw)) {
-    shuffled <- stats::setNames(assignments[[b]], unit_names)
-    dp <- d
-    dp$.trt <- unname(shuffled[unit_of])
-    perm_stats[b] <- lrt_stat(dp)
-    if (isTRUE(verbose) && b %% 100L == 0L) message("  ", b, "/", n_draw)
-  }
+  perm_stats <- vapply(assignments, function(a) rate_stat(stats::setNames(a, unit_names)),
+                       numeric(1L))
 
   ok <- is.finite(perm_stats)
   n_ok <- sum(ok)
@@ -498,20 +499,53 @@ trajectory_permutation_test <- function(df,
     n_distinct_assignments = n_assign,
     n_distinct_statistics  = n_distinct_stats,
     min_attainable_p       = min_p,
-    lrt_p_asymptotic       = lrt_p_asym,
+    n_animals_without_rate = n_no_rate,
     by_arm                 = by_arm,
     reference_group        = reference_group,
     p_adjust_method        = "holm",
     transform_used         = transform,
     method = paste0(
-      "Randomisation test of the treatment x time interaction; ML ",
-      "likelihood-ratio statistic, ",
+      "Randomisation test of the treatment x time interaction; F statistic of the ",
+      "animals' growth rates (each animal's least-squares slope, weighted equally), ",
       if (exhaustive) paste0("exhaustive enumeration of all ", n_draw,
                              " distinct partitions of the units (relabelling ",
                              "arms of equal size gives the same statistic)")
       else paste0(n_draw, " sampled permutations"),
       " of treatment labels at the ", spec$unit, " level")
   ), "me_permutation")
+}
+
+#' Each animal's growth rate: the least-squares slope of `.y` on `.t`
+#' @param d The test's data, with `.mouse`, `.t` and `.y`.
+#' @return A named numeric vector, NA for an animal measured on fewer than two
+#'   days.
+#' @noRd
+#' @keywords internal
+me_animal_rates <- function(d) {
+  vapply(split(d[c(".t", ".y")], d$.mouse), function(s) {
+    tc <- s$.t - mean(s$.t)
+    sxx <- sum(tc^2)
+    if (!is.finite(sxx) || sxx <= 0) return(NA_real_)
+    sum(tc * (s$.y - mean(s$.y))) / sxx
+  }, numeric(1L))
+}
+
+#' The one-way ANOVA F of growth rates between arms
+#' @param rates The animals' rates.
+#' @param labels Each animal's arm.
+#' @return The F statistic, or NA when it is not defined.
+#' @noRd
+#' @keywords internal
+me_rate_f <- function(rates, labels) {
+  g <- factor(labels)
+  k <- nlevels(g)
+  n <- length(rates)
+  if (k < 2L || n - k < 1L) return(NA_real_)
+  m_g <- vapply(split(rates, g), mean, numeric(1L))
+  ssb <- sum(tabulate(g, k) * (m_g - mean(rates))^2)
+  ssw <- sum((rates - m_g[as.integer(g)])^2)
+  if (!is.finite(ssw) || ssw <= 0) return(NA_real_)
+  (ssb / (k - 1L)) / (ssw / (n - k))
 }
 
 #' Each arm against the reference -- CODE_REVIEW.md R24.2

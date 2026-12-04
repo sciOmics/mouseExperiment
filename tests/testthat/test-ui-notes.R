@@ -11,10 +11,8 @@ html <- function(x) paste(as.character(x), collapse = "\n")
 test_that("the About tab sends bug reports and feature requests to GitHub Issues", {
   ui <- html(g("citationUI")())
   expect_match(ui, 'href="https://github.com/sciOmics/mouseExperiment/issues"', fixed = TRUE)
-  # 0.40.0 sent reports to Issues only. 0.70.0 (R25.46) adds an email address,
-  # for testers without a GitHub account; it is the only mailto link.
-  links <- regmatches(ui, gregexpr('href="mailto:[^"]+"', ui))[[1]]
-  expect_true(all(startsWith(links, 'href="mailto:david@sciomics.bio')))
+  # 0.40.0: not by email. (0.70.0 added an address; 0.72.0 withdrew it.)
+  expect_false(grepl("mailto:", ui, fixed = TRUE))
 })
 
 test_that("the Survival model menu says Cox Proportional Hazards", {

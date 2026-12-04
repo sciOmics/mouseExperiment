@@ -30,9 +30,11 @@
 #'   family.
 #' @param custom_contrasts Named list of contrast coefficient vectors over the
 #'   treatment levels; required when \code{comparison_family = "custom"}.
-#' @param p_adjust_method Multiplicity adjustment: "bonferroni" (default),
+#' @param p_adjust_method Multiplicity adjustment: "auto" (default), "bonferroni",
 #'   "holm", "fdr", "dunnett" (exact many-to-one, requires "vs_reference"),
-#'   "tukey" (requires "all_pairs"), or "none".
+#'   "tukey" (requires "all_pairs"), or "none". "auto" is Dunnett for
+#'   "vs_reference", Tukey for "all_pairs" and Holm for custom contrasts, as in
+#'   \code{tumor_growth_statistics()}; it was "bonferroni" before 0.72.0.
 #' @param reference_group Name of the control/reference group. NULL auto-selects.
 #' @return A list with components: model, fixed_effects, random_effects,
 #'   emmeans_table (group marginal means at the mean study day),
@@ -60,7 +62,7 @@ analyze_body_weight <- function(df,
                                 estimation       = c("REML", "ML"),
                                 comparison_family = c("vs_reference", "all_pairs", "custom"),
                                 custom_contrasts = NULL,
-                                p_adjust_method  = c("bonferroni", "holm", "fdr",
+                                p_adjust_method  = c("auto", "bonferroni", "holm", "fdr",
                                                      "dunnett", "tukey", "none"),
                                 reference_group  = NULL) {
 
@@ -70,6 +72,8 @@ analyze_body_weight <- function(df,
   estimation <- match.arg(estimation)
   comparison_family <- match.arg(comparison_family)
   p_adjust_method   <- match.arg(p_adjust_method)
+  if (p_adjust_method == "auto")   # 0.72.0: one rule (me_default_p_adjust())
+    p_adjust_method <- me_default_p_adjust(comparison_family, joint = TRUE)
 
   # CODE_REVIEW.md R3.12 / G.1 — same comparison-family contract as
   # tumor_growth_statistics(); both paths here fit a joint model, so Tukey and

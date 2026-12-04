@@ -623,10 +623,14 @@ tgs_compute_auc <- function(auc_df, id_column, treatment_column, cage_column,
 #'   \code{model_type = "auc"}, which runs independent Welch t-tests rather
 #'   than fitting a joint model.
 #' @param p_adjust_method Multiplicity adjustment applied across the comparison
-#'   family: "bonferroni" (default, conservative), "holm" (step-down, less
-#'   conservative), "fdr" (Benjamini-Hochberg), "dunnett" (exact many-to-one
-#'   via the multivariate-t; requires \code{comparison_family = "vs_reference"}),
-#'   "tukey" (HSD; requires \code{comparison_family = "all_pairs"}), or "none".
+#'   family: "auto" (default; see below), "bonferroni", "holm" (step-down,
+#'   never more conservative than Bonferroni), "fdr" (Benjamini-Hochberg),
+#'   "dunnett" (exact many-to-one via the multivariate-t; requires
+#'   \code{comparison_family = "vs_reference"}), "tukey" (HSD; requires
+#'   \code{comparison_family = "all_pairs"}), or "none". "auto" is Dunnett for
+#'   \code{"vs_reference"} and Tukey for \code{"all_pairs"} on the
+#'   \code{"lme4"} path, and Holm otherwise (the AUC path, custom contrasts);
+#'   it was "bonferroni" before 0.72.0.
 #'   "dunnett" and "tukey" need comparisons from a single fitted model and are
 #'   therefore rejected for \code{model_type = "auc"}. The family and method
 #'   actually applied are returned in \code{comparison_family} and
@@ -775,7 +779,7 @@ tumor_growth_statistics <- function(df,
                                                           "as_random_effect"),
                                   comparison_family = c("vs_reference", "all_pairs", "custom"),
                                   custom_contrasts = NULL,
-                                  p_adjust_method = c("bonferroni", "holm", "fdr",
+                                  p_adjust_method = c("auto", "bonferroni", "holm", "fdr",
                                                       "dunnett", "tukey", "none"),
                                   reference_group = NULL,
                                   return_model = TRUE,
@@ -798,6 +802,8 @@ tumor_growth_statistics <- function(df,
   handle_cage_effects <- match.arg(handle_cage_effects)
   comparison_family <- match.arg(comparison_family)
   p_adjust_method <- match.arg(p_adjust_method)
+  if (p_adjust_method == "auto")   # 0.72.0: one rule (me_default_p_adjust())
+    p_adjust_method <- me_default_p_adjust(comparison_family, joint = model_type == "lme4")
   necrotic_handling <- match.arg(necrotic_handling)
   volume_units <- match.arg(volume_units)
   floor_value  <- me_zero_floor(volume_units, zero_floor)     # R20.32

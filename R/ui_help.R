@@ -235,7 +235,11 @@ helpUI <- function() {
               "small by chance. An adjusted p-value (Dunnett, Tukey, Holm, Bonferroni or FDR) accounts ",
               "for the whole family of comparisons shown, and adjusted intervals do the same for ",
               "intervals. Report adjusted values when several arms are compared; an unadjusted value ",
-              "suits only a single planned comparison."),
+              "suits only a single planned comparison. The default follows one rule on every tab: ",
+              "comparisons from one model (Tumor Growth's mixed model, body weight) use Dunnett for ",
+              "each arm against the control, or Tukey for all pairs, which allow for the comparisons ",
+              "sharing data; every other analysis (AUC, survival, growth delay) uses Holm. ",
+              "Bonferroni is offered but never the default, because Holm finds everything it finds."),
       tags$dt("Confidence and credible intervals"),
       tags$dd("A 95 % confidence interval (frequentist) comes from a procedure that covers the true ",
               "value in 95 % of repeated studies. A 95 % credible interval (Bayesian) contains the ",
@@ -262,7 +266,7 @@ helpUI <- function() {
       tags$dt("Bayesian LMM (brms)"),
       tags$dd("The LME4 model fitted via MCMC (Stan). Returns posterior distributions for treatment effects with credible intervals, plus convergence diagnostics (Rhat, ESS, trace and rank plots) and PSIS-LOO influence measures. Requires the brms package."),
       tags$dt("Randomisation test (optional, any frequentist mode)"),
-      tags$dd("Permutes treatment labels and refits, giving a p-value for the Treatment \u00d7 Day interaction that assumes neither a denominator-df approximation nor normal random effects: exact when every relabelling is enumerated (small designs), otherwise from 999 sampled relabellings by default. It asks whether any arm grows differently, not which; with more than two arms, a table under it repeats the test for each arm against the reference, relabelling only those two arms' animals, with Holm-adjusted p-values (untick \u201cAlso test each arm against the reference\u201d for the overall test alone, which is faster). The unit permuted, individual animals or whole cages, is the unit of randomisation declared under Study Design on the Data tab \u2014 the test is only valid if that matches how the experiment was actually run. With few units there are few distinct relabellings, so the smallest attainable p-value can exceed 0.05 whatever the effect; the table says so for each arm, also after Holm's correction. At the cage level, testing each arm against the reference needs 5 or more cages per arm."),
+      tags$dd("Permutes treatment labels and compares the arms' growth rates again (each animal's slope, counted equally), giving a p-value for the Treatment \u00d7 Day interaction that assumes neither a denominator-df approximation nor normal random effects: exact when every relabelling is enumerated (small designs), otherwise from 999 sampled relabellings by default. It asks whether any arm grows differently, not which; with more than two arms, a table under it repeats the test for each arm against the reference, relabelling only those two arms' animals, with Holm-adjusted p-values (untick \u201cAlso test each arm against the reference\u201d for the overall test alone, which is faster). The unit permuted, individual animals or whole cages, is the unit of randomisation declared under Study Design on the Data tab \u2014 the test is only valid if that matches how the experiment was actually run. With few units there are few distinct relabellings, so the smallest attainable p-value can exceed 0.05 whatever the effect; the table says so for each arm, also after Holm's correction. At the cage level, testing each arm against the reference needs 5 or more cages per arm."),
       tags$dt("Growth delay (time to volume)"),
       tags$dd("A Statistical Model choice, run with Run Analysis, that fits no model: T \u2212 C, ",
               "the median time for an arm's tumours to reach a volume you set in the sidebar, minus ",
@@ -414,14 +418,13 @@ citationUI <- function() {
       column(12,
         wellPanel(
           h4(icon("envelope"), " Contact"),
-          # R25.46: a route that needs no GitHub account.
-          p("Report bugs, request features and ask questions by email to ",
-            tags$a("david@sciomics.bio", href = "mailto:david@sciomics.bio?subject=mouseExperiment"),
-            ", or on ",
+          # 0.40.0: GitHub Issues only (the email address of 0.70.0 was withdrawn
+          # in 0.72.0).
+          p("Report bugs, request features and ask questions on ",
             tags$a("GitHub Issues", href = "https://github.com/sciOmics/mouseExperiment/issues",
                    target = "_blank", rel = "noopener"),
-            " if you have a GitHub account (issues are public). Please don't send unpublished ",
-            "study data: a few made-up rows, or a demo dataset, that show the problem are enough.")
+            ". Issues are public, so please don't attach unpublished study data: a few ",
+            "made-up rows, or a demo dataset, that show the problem are enough.")
         )
       )
     ),

@@ -333,13 +333,14 @@ dashboard_app <- function() {
           " ", shiny::code("run_dashboard()"), "; nothing then leaves your computer.",
           " Privacy under About gives the detail."
         ),
-        # R25.46: what to report, and where, without a GitHub account.
+        # R25.46: what to report, and where. GitHub Issues only (0.40.0; the
+        # email address of 0.70.0 was withdrawn in 0.72.0).
         shiny::p(
           shiny::strong("Feedback."), " Tell us what does not work, what is unclear and what",
-          " is missing: email ",
-          shiny::tags$a("david@sciomics.bio",
-                        href = "mailto:david@sciomics.bio?subject=mouseExperiment%20beta"),
-          ", or open an issue on GitHub. Please show a problem with a demo dataset or a few",
+          " is missing on ",
+          shiny::tags$a("GitHub Issues", href = "https://github.com/sciOmics/mouseExperiment/issues",
+                        target = "_blank", rel = "noopener"),
+          ". Issues are public, so please show a problem with a demo dataset or a few",
           " made-up rows, not with unpublished study data."
         ),
         shiny::p(

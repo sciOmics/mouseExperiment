@@ -8,6 +8,16 @@ For the Bayesian-specific diagnostics surface (Rhat, ESS, NUTS, LOO, Bayes R², 
 
 ---
 
+## Multiple comparisons: one rule (v0.72.0)
+
+Every analysis that compares several arms adjusts its p-values over the comparisons it reports, and its default follows one rule:
+
+- **Comparisons from one fitted model** use the adjustment that allows for their correlation: Dunnett for each arm against the reference, Tukey for all pairs. These are `tumor_growth_statistics()` on the lme4 path and `analyze_body_weight()` (`p_adjust_method = "auto"`), and `apriori_power_analysis()`, which powers the same comparisons.
+- **Every other analysis** uses Holm: the AUC path and custom contrasts (`"auto"`), `survival_statistics()`, `aft_survival()`, `growth_delay()`, and the per-arm randomization tests.
+- **Bonferroni** is offered everywhere but is never the default: Holm rejects everything Bonferroni rejects. It was the default of `tumor_growth_statistics()`, `analyze_body_weight()`, `survival_statistics()` and `apriori_power_analysis()` before v0.72.0.
+
+The power functions that offer Bonferroni and not Holm (`apriori_survival_power()`, `apriori_power_simulation()`) keep it: for the comparison with the smallest p-value, Holm's threshold is Bonferroni's, so a study powered at Bonferroni has at least that power under Holm.
+
 ## Endpoint TGI and evaluable days
 
 Synergy, the therapeutic window, dose-response and the AUC all read each arm's volume at an endpoint from one model, the endpoint model (v0.26.0, `CODE_REVIEW.md` R20.1, R20.29):
@@ -337,13 +347,13 @@ Function family: `apriori_power_analysis()`, `apriori_survival_power()`, `aprior
 
 ### Analytic (`apriori_power_analysis()`)
 
-Two-sample t-test power via `stats::power.t.test`, for one treated-vs-control comparison. With k ≥ 3 groups the study is analysed as k − 1 such comparisons, so k enters only through the per-comparison alpha: `alpha / n_comparisons` under the default Bonferroni correction (`p_adjust_method = "bonferroni"`, `n_comparisons = k − 1`). `dropout_rate` converts the analysable N into the number to enrol (`Enroll_N`). Fast (< 1 second). Use when:
+Two-sample t-test power via `stats::power.t.test`, for one treated-vs-control comparison. With k ≥ 3 groups the study is analysed as k − 1 such comparisons, so k enters only through the per-comparison alpha: Dunnett's by default (below), or `alpha / n_comparisons` under Bonferroni (`p_adjust_method = "bonferroni"`, `n_comparisons = k − 1`; the default before v0.72.0). `dropout_rate` converts the analysable N into the number to enrol (`Enroll_N`). Fast (< 1 second). Use when:
 - You have an effect-size estimate (Cohen's d, treated arm vs control) from a prior study
 - You're sketching the study design — first-pass numbers
 
 Before v0.24.0 the k ≥ 3 path powered a one-way ANOVA with f = d/√2 (CODE_REVIEW.md R20.7). The conversion for its own configuration is d/√(2k), and sample sizes came out 2.6–4× too small.
 
-**Dunnett** (`p_adjust_method = "dunnett"`, v0.44.0; the dashboard's default, matching Tumor Growth's).
+**Dunnett** (`p_adjust_method = "dunnett"`, v0.44.0; the default since v0.72.0, matching Tumor Growth's).
 - **How.** Each comparison is powered at Dunnett's per-comparison alpha. That is the two-sided critical value for k − 1 comparisons with a shared control (equal arms, correlation 0.5) on the pooled error df k(n − 1), so the alpha depends on n and is solved for with it.
 - **The critical values.** Computed with `mvtnorm` at the classic tables' df and interpolated in 1/df; they agree with the published tables to 0.005.
 - **The result.** The N lies between the unadjusted and the Bonferroni ones.

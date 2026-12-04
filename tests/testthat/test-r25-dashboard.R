@@ -233,11 +233,14 @@ test_that("R25.36, R25.37: plots fit their card; text contrast; the dark-mode sw
 
 # ---- R25.46: feedback without a GitHub account -----------------------------------
 
-test_that("R25.46: About and the start-up window give an email address and ask for made-up data", {
+test_that("R25.46: About and the start-up window send feedback to Issues and ask for made-up data", {
+  # 0.72.0: GitHub Issues only, as in 0.40.0; no email address.
   about <- html_of(g("citationUI")())
-  expect_match(about, "mailto:david@sciomics.bio", fixed = TRUE)
+  expect_match(about, "github.com/sciOmics/mouseExperiment/issues", fixed = TRUE)
   expect_match(about, "made-up rows", fixed = TRUE)
+  expect_false(grepl("mailto:", about, fixed = TRUE))
   src <- paste(deparse(g("dashboard_app")), collapse = "\n")
-  expect_match(src, "mailto:david@sciomics.bio", fixed = TRUE)
+  expect_match(src, "github.com/sciOmics/mouseExperiment/issues", fixed = TRUE)
   expect_match(src, "made-up rows", fixed = TRUE)
+  expect_false(grepl("mailto:", src, fixed = TRUE))
 })

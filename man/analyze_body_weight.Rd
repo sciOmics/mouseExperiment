@@ -20,7 +20,7 @@ analyze_body_weight(
   estimation = c("REML", "ML"),
   comparison_family = c("vs_reference", "all_pairs", "custom"),
   custom_contrasts = NULL,
-  p_adjust_method = c("bonferroni", "holm", "fdr", "dunnett", "tukey", "none"),
+  p_adjust_method = c("auto", "bonferroni", "holm", "fdr", "dunnett", "tukey", "none"),
   reference_group = NULL
 )
 }
@@ -66,9 +66,11 @@ family.}
 \item{custom_contrasts}{Named list of contrast coefficient vectors over the
 treatment levels; required when \code{comparison_family = "custom"}.}
 
-\item{p_adjust_method}{Multiplicity adjustment: "bonferroni" (default),
+\item{p_adjust_method}{Multiplicity adjustment: "auto" (default), "bonferroni",
 "holm", "fdr", "dunnett" (exact many-to-one, requires "vs_reference"),
-"tukey" (requires "all_pairs"), or "none".}
+"tukey" (requires "all_pairs"), or "none". "auto" is Dunnett for
+"vs_reference", Tukey for "all_pairs" and Holm for custom contrasts, as in
+\code{tumor_growth_statistics()}; it was "bonferroni" before 0.72.0.}
 
 \item{reference_group}{Name of the control/reference group. NULL auto-selects.}
 }

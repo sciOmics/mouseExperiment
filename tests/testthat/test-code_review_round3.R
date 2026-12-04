@@ -949,10 +949,9 @@ test_that("H.3: the randomisation unit changes the answer, as it must", {
   expect_equal(rc_$n_units, 6L)
   expect_gt(rc_$p_value, rm_$p_value)
 
-  # Both are dramatically more conservative than the asymptotic chi-square LRT,
-  # which is the point of running them at all.
-  expect_lt(rm_$lrt_p_asymptotic, rm_$p_value)
-  expect_lt(rm_$lrt_p_asymptotic, 1e-10)
+  # 0.72.0: the old statistic's chi-square p (not a valid p-value, R25.28)
+  # is no longer returned.
+  expect_null(rm_$lrt_p_asymptotic)
 })
 
 test_that("H.3: resolution limits are reported, not left to be discovered", {
@@ -1061,7 +1060,9 @@ test_that("B7.1: every frequentist path reports canonical provenance", {
     expect_identical(m$model_type_used, mt)
     # Multiplicity provenance travels with the result.
     expect_identical(m$comparison_family, "vs_reference")
-    expect_identical(m$p_adjust_method, "bonferroni")
+    # 0.72.0: the default follows one rule, Dunnett on the model path and Holm
+    # on the AUC path (it was Bonferroni on both).
+    expect_identical(m$p_adjust_method, if (mt == "lme4") "dunnett" else "holm")
   }
 })
 

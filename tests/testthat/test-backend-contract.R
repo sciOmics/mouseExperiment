@@ -139,7 +139,7 @@ test_that("contract: permutation result carries every field the panel reads", {
   expect_false(is.null(pt))
   # tg_perm_test_ui reads each of these by name.
   for (f in c("p_value", "unit", "n_units", "n_perm_converged", "exhaustive",
-              "lrt_p_asymptotic", "min_attainable_p", "n_distinct_statistics",
+              "n_animals_without_rate", "min_attainable_p", "n_distinct_statistics",
               "method")) {
     expect_true(f %in% names(pt), info = paste("missing field:", f))
   }

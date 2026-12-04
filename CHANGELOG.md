@@ -5,6 +5,50 @@ All notable changes to the mouseExperiment package will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.72.0] - 2026-12-04
+
+Three of the Round 25 decisions (2026-12-04): one rule for multiple comparisons, a randomization
+statistic that counts every animal equally, and feedback through GitHub Issues only.
+
+### Changed
+- **One rule for the default multiple-comparison correction.**
+  - Before, the defaults differed by function and tab: Dunnett for Tumor Growth in the dashboard,
+    but Bonferroni in `tumor_growth_statistics()`; Bonferroni for Cox, with no choice in the
+    dashboard; Bonferroni for body weight; Holm for growth delay and AFT.
+  - **The rule:**
+    - Comparisons from one fitted model use the correction that allows for their correlation:
+      Dunnett for each arm against the reference, Tukey for all pairs.
+    - Every other analysis uses Holm.
+    - Bonferroni is still offered but is never the default: Holm rejects everything it rejects.
+  - **The changes:**
+    - `tumor_growth_statistics()` and `analyze_body_weight()` take `p_adjust_method = "auto"` by
+      default. It gives Dunnett, Tukey, or Holm on the AUC path and for custom contrasts.
+    - `survival_statistics()` defaults to Holm.
+    - `apriori_power_analysis()` defaults to Dunnett, which matches the analysis it powers.
+    - The Survival tab offers the correction for Cox, with Holm selected.
+    - Help and `docs/METHODS.md` state the rule.
+  - Adjusted p-values change only where the default changed. Cox and body weight never get larger
+    p-values than before. Under Dunnett, the lme4 path's p-values are at most Bonferroni's.
+- **The randomization test counts every animal equally.**
+  - **The new statistic:** each animal's growth rate is the least-squares slope of its
+    (transformed) volume on day. The statistic is the one-way F of those rates between the arms.
+  - **Why:** the old statistic was the likelihood ratio of two random-intercept models. It
+    weighted each animal by the spread of its measurement days, so animals removed early at the
+    volume limit, usually the fast growers, counted less. In the review's simulations (8 per arm,
+    a 25 % rate difference, with removals), power was 0.525 for the old statistic and 0.575 to
+    0.58 for ones that count animals equally. Without removals they were equal.
+  - **Still exact:** the test holds its level as before, because the permutation, not the
+    statistic, gives the reference distribution.
+  - **Faster:** a permutation refits no model. 999 permutations of the demo study take 0.05 s,
+    where they took about 22 s.
+  - **An animal measured on fewer than two days** has no rate. It is left out of the statistic,
+    with a warning, and `n_animals_without_rate` counts such animals.
+  - **`lrt_p_asymptotic` is gone.** It was the old statistic's chi-square p-value, not a valid
+    p-value (R25.28), and was shown nowhere.
+- **Feedback goes to GitHub Issues only, as in 0.40.0.** The email address that 0.70.0 added to
+  About and the start-up window is withdrawn. Both places link to Issues and ask for a demo
+  dataset or a few made-up rows, not unpublished data.
+
 ## [0.71.1] - 2026-12-04
 
 ### Fixed
