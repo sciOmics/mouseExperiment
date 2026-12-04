@@ -5,9 +5,10 @@
 # ---- R20.7 ------------------------------------------------------------------
 
 test_that("R20.7: k >= 3 powers each treated-vs-control comparison", {
+  # Bonferroni, explicitly: the default is Dunnett since 0.72.0.
   n_for <- function(k, d) {
     apriori_power_analysis(effect_size = d, n_groups = k, alpha = 0.05,
-                           target_power = 0.8)$scenario_table$Required_N
+                           target_power = 0.8, p_adjust_method = "bonferroni")$scenario_table$Required_N
   }
   # power.t.test at alpha / (k - 1), the reference column in R20.7. The old
   # omnibus path returned 27, 8, 10 and 7.
@@ -20,7 +21,8 @@ test_that("R20.7: k >= 3 powers each treated-vs-control comparison", {
   # a third of the intended power; a 20,000-study simulation of Bonferroni
   # t-tests against control gave 0.338.
   fp <- apriori_power_analysis(effect_size = 1, n_groups = 3, alpha = 0.05,
-                               n_per_group = 8, mode = "find_power")
+                               n_per_group = 8, mode = "find_power",
+                               p_adjust_method = "bonferroni")
   expect_equal(fp$scenario_table$Achieved_Power, 0.338, tolerance = 0.005)
   expect_equal(fp$scenario_table$Alpha_Per_Comparison, 0.025)
   expect_match(fp$method_note, "treated-vs-control comparison")
@@ -31,13 +33,13 @@ test_that("R20.7: the default correction changes nothing with two groups", {
                               target_power = 0.8)
   b <- apriori_power_analysis(effect_size = 0.8, n_groups = 2, alpha = 0.05,
                               target_power = 0.8, p_adjust_method = "none")
-  expect_identical(a$scenario_table$Required_N, b$scenario_table$Required_N)
+  expect_equal(a$scenario_table$Required_N, b$scenario_table$Required_N)
   expect_null(a$method_note)
 })
 
 test_that("R20.7: the SD sensitivity table uses the per-comparison alpha", {
   r <- apriori_power_analysis(delta = 0.5, pooled_sd = 0.5, n_groups = 4,
-                              alpha = 0.05, target_power = 0.8)
+                              alpha = 0.05, target_power = 0.8, p_adjust_method = "bonferroni")
   mid <- r$sensitivity_table[r$sensitivity_table$SD_Change == "0%", ]
   # d = 1 at the assumed SD, so the middle row must match the scenario table.
   expect_equal(mid$Required_N, r$scenario_table$Required_N[1])
