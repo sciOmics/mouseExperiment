@@ -5,6 +5,34 @@ All notable changes to the mouseExperiment package will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.74.0] - 2026-12-04
+
+The rest of R25.17, and the EC50 near the top dose, as decided on 2026-12-04.
+
+### Changed
+- **The endpoint model has a cage intercept when each cage holds one arm and arms have two or
+  more cages.** This is the model behind AUC, TGI, synergy, dose response and the therapeutic
+  window.
+  - **The term:** `(1 | cage)`.
+  - **Its df:** comparisons are referred to t with Satterthwaite degrees of freedom, the smallest
+    over the pairs of arms at the evaluation day, instead of animals − arms. Without cages nothing
+    changes.
+  - **Why:** in simulation with 2 to 4 cages per arm, cages that differed in tumor size made the
+    endpoint and AUC comparisons reject a true null in 12 to 24 % of studies. With the term and
+    these df the rate was 4.5 to 6.7 %, at 0 to 7 points of power when cages do not differ. The
+    term with animals − arms df only halved the excess.
+  - **Reported:** `endpoint_model$cage_term` and `endpoint_model$df_method` on every result. The
+    AUC's method text names the df.
+- **The EC50's 95 % interval takes its upper end from the profile likelihood too.**
+  - **The new upper end:** the larger of the delta-method bound and the 4PL's profile-likelihood
+    bound. `ec50_interval_method` says which was used.
+  - **Why:** near the top dose, intervals marked determined held the true EC50 in only 69 to
+    72 % of simulated studies (22 % when it lay beyond the top dose). They now hold it in 98 to
+    100 %, and elsewhere coverage is 92 to 100 %.
+  - **The 5-parameter curve:** its EC50 counts as determined only if the 4-parameter curve's
+    does, with the profile bound.
+  - **Cost:** the profile refits add about 0.2 s to a fit.
+
 ## [0.73.0] - 2026-12-04
 
 R25-G: cages that differ in growth rate (CODE_REVIEW.md R25.17), as decided on 2026-12-03 and

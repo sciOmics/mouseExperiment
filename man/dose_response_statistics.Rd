@@ -81,7 +81,11 @@ its fixed effects. \code{NULL} when the model cannot be fitted.}
 \item{statistics}{Among others, the EC50 of the fitted log-logistic curve:
 \code{ec50} is the dose giving half of the fitted response range
 (\code{drc::ED(model, 50)}), with \code{ec50_ci}, a 95 \% interval
-computed on log dose so it stays positive. \code{ec50_determined} is
+computed on log dose so it stays positive. Its upper end is the larger
+of that and the 4-parameter curve's profile-likelihood bound (v0.74.0;
+\code{ec50_interval_method} says which), because near the top dose the
+delta method alone held the true EC50 in only 69-72 \% of simulated
+studies. \code{ec50_determined} is
 FALSE when that interval spans more than a 1,000-fold range of doses or
 reaches more than 10-fold beyond the tested doses (CODE_REVIEW.md
 R25.29); \code{ec50_in_range} is FALSE when the EC50 or its interval
