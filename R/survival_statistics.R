@@ -244,6 +244,8 @@ survival_statistics <- function(df,
   treatment_groups <- unique(df[[treatment_column]])
   reference_group <- me_resolve_reference(treatment_groups, reference_group,
                                           "survival_statistics")
+  # R25.45 (review 1.10): one arm gave survival's "There is only 1 group".
+  me_check_arm_sizes(df, treatment_column, fn = "survival_statistics", min_animals = 1L)
   
   # Check cage distribution
   check_cage_distribution(df, treatment_column, cage_column, verbose = verbose)

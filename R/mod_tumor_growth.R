@@ -1215,7 +1215,7 @@ tumor_growth_server <- function(id, rv) {
           tags$li(strong("Fold_Change"), " (if shown; log-transform models only) \u2014 exp(estimate): the multiplicative ratio of group geometric means on the original volume scale. Values below 1.0 indicate the treatment group has lower volume than reference. Fold_Change_Lower / Fold_Change_Upper give the back-transformed CI bounds."),
           tags$li(strong("t.ratio"), " \u2014 t-statistic (estimate \u00f7 SE). Large absolute values indicate a larger difference relative to its uncertainty."),
           tags$li(strong("p.value"), " \u2014 ", p_value_help(res)),
-          tags$li(strong("Lower / Upper 95% CrI"), " (Bayesian path only) \u2014 2.5\u202f% and 97.5\u202f% bounds of the posterior distribution of the contrast on the model scale."),
+          tags$li(strong("Lower / Upper 95% CrI"), " (Bayesian path only) \u2014 the 95\u202f% highest-posterior-density interval of the contrast on the model scale: the narrowest interval that holds 95\u202f% of the posterior."),
           tags$li(strong("P_direction"), " (Bayesian path only) \u2014 posterior probability that the contrast is in its dominant direction, > 0.5 by construction. P_direction = 0.97 means 97\u202f% of posterior mass agrees on the sign of the effect; equivalent to a one-sided posterior probability and replaces the frequentist \u2018does the CrI exclude zero?\u2019 dichotomy.")
         )
       )

@@ -1242,9 +1242,12 @@ survival_server <- function(id, rv) {
           inplot_tl = c("left","top"),  inplot_tr = c("right","top"),
           inplot_bl = c("left","bottom"), inplot_br = c("right","bottom"),
           c("center","center"))
+        # "inside" with its own coordinates: a numeric legend.position is
+        # deprecated since ggplot2 3.5.0 (R25.45).
         km_obj$plot <- km_obj$plot +
           ggplot2::theme(
-            legend.position      = coord,
+            legend.position      = "inside",
+            legend.position.inside = coord,
             legend.justification = just,
             legend.background    = ggplot2::element_rect(
               fill = scales::alpha("white", 0.8), colour = NA))

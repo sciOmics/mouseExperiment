@@ -366,10 +366,11 @@ tumorGrowthUI <- function(id) {
 
                     hr(),
                     h5(strong("Randomisation Test")),
-                    p("An optional exact test of the Treatment \u00d7 Day interaction that avoids both the ",
+                    p("An optional permutation test of the Treatment \u00d7 Day interaction that avoids both the ",
                       "denominator-degrees-of-freedom approximation and the assumption of normally distributed ",
                       "random effects. Treatment labels are permuted and the model refitted; the p-value is the ",
-                      "proportion of permutations giving a statistic at least as extreme as the observed one."),
+                      "proportion of permutations giving a statistic at least as extreme as the observed one. It is ",
+                      "exact when every relabelling is enumerated; otherwise it is estimated from the permutations drawn."),
                     div(class = "alert alert-warning", style = "font-size:0.9em;",
                       icon("triangle-exclamation"), " ",
                       strong("You must state the unit that was randomised."), " If animals were assigned to arms ",
