@@ -17,10 +17,12 @@ tg_priors(
 "informative", "diffuse", "manual". See each Bayesian function's
 \code{prior_strength} docs for what each mode does.}
 
-\item{b, intercept, sd, sigma}{Optional manual \code{brmsprior} objects or
-string specifications, matching the \code{prior_b}, \code{prior_intercept},
+\item{b, intercept, sd, sigma}{brms prior strings, such as
+\code{"normal(0, 1)"}, matching the \code{prior_b}, \code{prior_intercept},
 \code{prior_sd}, \code{prior_sigma} arguments on \code{bayesian_tumor_growth()} et
-al. \code{NULL} (default) means "use the strength-derived default".}
+al. They are used only with \code{strength = "manual"}, which needs all
+four; with another strength they are ignored, with a warning (since
+0.71.0; before, silently).}
 }
 \value{
 An object of class \code{tg_priors} (a tagged list).
@@ -39,13 +41,16 @@ prefer the helper:
 
 \preformatted{
 fit <- bayesian_tumor_growth(df,
-  priors = tg_priors(strength = "weakly_informative", sd = 1),
+  priors = tg_priors(strength = "weakly_informative"),
   mcmc   = tg_mcmc(chains = 4, iter = 800))
 }
 }
 \examples{
 tg_priors()
-tg_priors(strength = "weakly_informative", sd = 1)
+tg_priors(strength = "weakly_informative")
+# Every prior set by hand
+tg_priors(strength = "manual", b = "normal(0, 1)", intercept = "normal(5, 2)",
+          sd = "student_t(3, 0, 1)", sigma = "student_t(3, 0, 1)")
 }
 \seealso{
 \code{\link[=tg_mcmc]{tg_mcmc()}}

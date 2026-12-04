@@ -132,8 +132,18 @@ test_that("R20.38 / R20.74: the shape prior does not pull the hazard ratio towar
   # R20.74: the metadata reports the priors used, with the shape prior.
   expect_identical(r$summary$methods$prior_aux, "lognormal(1, 1)")
   expect_false(grepl("^normal\\(0,", r$summary$methods$prior_intercept))
-  # R20.74: coverage counts uncensored times only.
-  expect_equal(r$ppc_coverage$n_obs, sum(d$Event))
+  # R20.74 counted uncensored times only; R25.45: with any censoring the
+  # coverage (and Bayes R-squared) is left out, with a note, as it is biased.
+  expect_true(any(d$Event == 0L))
+  expect_null(r$ppc_coverage)
+  expect_null(r$bayes_R2)
+  expect_match(r$fit_checks_note, "censored")
+  # R25.45: the hazard ratio has its interval, from the same draws.
+  te <- r$treatment_effects
+  drug <- te[te$Group == "Drug", ]
+  expect_true(drug$HR_Lower < drug$HR && drug$HR < drug$HR_Upper)
+  # R25.45: the shape is among the parameters checked for convergence.
+  expect_true("shape" %in% r$mcmc_diagnostics$Parameter)
 })
 
 test_that("R20.39: bayesian_survival() refuses longitudinal data", {

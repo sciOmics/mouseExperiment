@@ -504,8 +504,10 @@ bayesian_tumor_growth <- function(
   posterior_summary <- bayes_fixed_summary(model, levels(analysis_df[[treatment_column]]))
 
   # ── MCMC diagnostics ───────────────────────────────────────────────────────
-  mcmc_diagnostics <- make_mcmc_diagnostics(posterior_summary,
-                                            total_draws = n_chains * n_iter)
+  # R25.45: the group-level SDs and sigma are checked too.
+  mcmc_diagnostics <- make_mcmc_diagnostics(
+    bayes_diagnostic_summary(model, levels(analysis_df[[treatment_column]])),
+    total_draws = n_chains * n_iter)
   nuts_diagnostics <- make_nuts_diagnostics(model)
   # R23.6: each observation's animal, day and volume, for the influential-
   # observation table. The model's data holds the rows it fitted, in order.

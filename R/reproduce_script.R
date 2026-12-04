@@ -103,6 +103,9 @@ script_prep_lines <- function(prep, var) {
     # outside this comment; control characters are dropped.
     sprintf("# uploaded (%s), which is %s here.",
             gsub("[[:cntrl:]]", "", prep$source$name), path),
+    sprintf('if (!file.exists("%s"))', path),
+    sprintf('  stop("Cannot find %s. Run this script from the folder the ZIP was unzipped into.",', path),
+    '       call. = FALSE)',
     if (!is.null(prep$source$sheet)) {
       sprintf('prepared <- read_study_excel("%s", sheet = %s)', path,
               script_value(prep$source$sheet))
@@ -231,6 +234,8 @@ script_header <- function(title, when, data_files, from_upload = FALSE, draws_pl
       "# order); the plots in this ZIP are the ones the dashboard drew."),
     "",
     "library(mouseExperiment)",
+    # R25.45 (review 3.4): Rscript analysis.R wrote the plots to Rplots.pdf.
+    "if (!interactive()) grDevices::pdf(NULL)   # with Rscript, plots go nowhere: no Rplots.pdf",
     sprintf('if (as.character(packageVersion("mouseExperiment")) != "%s")', ver),
     sprintf('  warning("This script was written by mouseExperiment %s; this is ",', ver),
     '          packageVersion("mouseExperiment"), ". Results may differ.")',
@@ -260,6 +265,10 @@ script_bundle <- function(title, steps, notes = character(0), prep = NULL) {
     c("# The .rds holds the data exactly; the .csv is the fallback.",
       "read_analysed <- function(path) {",
       '  if (file.exists(paste0(path, ".rds"))) return(readRDS(paste0(path, ".rds")))',
+      # R25.45 (review 3.4): base R's "cannot open file" did not say why.
+      '  if (!file.exists(paste0(path, ".csv")))',
+      '    stop("Cannot find ", path, ".rds or .csv. Run this script from the folder the ",',
+      '         "ZIP was unzipped into (setwd() there first).", call. = FALSE)',
       '  utils::read.csv(paste0(path, ".csv"), check.names = FALSE, encoding = "UTF-8")',
       "}",
       sprintf('%s <- read_analysed("%s")', vapply(files, function(f) first_for(f)$data_var, ""), files),
@@ -388,6 +397,8 @@ tg_script_bundle <- function(res, include_upload = FALSE, extra = list()) {
   shown <- c(anova = "The model's ANOVA table",
              pairwise_comparisons = "Comparisons between arms, with the correction selected",
              growth_rate_estimates = "Each arm's growth rate",
+             # R25.45 (review 3.4): growth_rates.csv, rebuilt.
+             growth_rates = "Each animal's growth rate (growth_rates.csv)",
              level_comparisons = "Volume at the mean study day against the reference",
              treatment_effects = "Estimated effects by arm",
              posterior_summary = "Posterior summaries of the parameters",
@@ -411,7 +422,9 @@ tg_script_bundle <- function(res, include_upload = FALSE, extra = list()) {
                                 "print(perm$by_arm)"))))
   steps <- c(steps, extra)
   notes <- c(
-    if (bayes) c("MCMC: the seed is the package default (42), so the same version on the",
+    # R25-E passes the study's seed; older runs used the default, 42.
+    if (bayes) c(sprintf("MCMC: the seed is %s, so the same version on the",
+                         if (!is.null(rec$args[["seed"]])) "in the call" else "the package default (42)"),
                  "same platform draws the same chains; another compiler or Stan version can",
                  "move the draws slightly."),
     if (!is.null(prec) && is.null(res$permutation_test))
@@ -482,7 +495,8 @@ surv_script_bundle <- function(res, include_upload = FALSE) {
     if (isTRUE(res$death_events_added > 0))
       c(sprintf("%d deaths from other causes were counted as events, from the removal", res$death_events_added),
         "reasons; the event column in the data already includes them."),
-    if (bayes) c("MCMC: the seed is the package default, so the same version on the same",
+    if (bayes) c(sprintf("MCMC: the seed is %s, so the same version on the same",
+                         if (!is.null(rec$args[["seed"]])) "in the call" else "the package default (42)"),
                  "platform draws the same chains; another compiler or Stan version can",
                  "move the draws slightly."))
   # R22.2: a Bayesian AFT run reports treatment_effects (time ratios), not results.
@@ -490,7 +504,18 @@ surv_script_bundle <- function(res, include_upload = FALSE) {
            else if (aft) c(time_ratios = "Each arm's time ratio against the reference, with the correction selected",
                            distribution_comparison = "The distributions compared by AIC")
            else c(results = "Each arm against the reference, with the correction selected")
-  script_bundle(title, list(script_step(rec, "result", prints = shown)), notes,
+  # R25.45 (review 3.4): risk_table.csv, rebuilt from the analysed data.
+  a <- rec$args
+  risk <- if (!is.null(a[["time_column"]]) && !is.null(a[["event_column"]])) c(
+    "# The risk table (risk_table.csv): at risk, events and censored by arm and day",
+    sprintf("km <- survival::survfit(survival::Surv(df[[%s]], df[[%s]]) ~ df[[%s]])",
+            script_value(a[["time_column"]]), script_value(a[["event_column"]]),
+            script_value(a[["treatment_column"]] %||% "Treatment")),
+    "km_s <- summary(km)",
+    paste0("print(data.frame(Group = sub(\"^[^=]*=\", \"\", as.character(km_s$strata)), ",
+           "Time = km_s$time, N_Risk = km_s$n.risk, N_Events = km_s$n.event, ",
+           "N_Censored = km_s$n.censor, Survival = round(km_s$surv, 4)))"))
+  script_bundle(title, list(script_step(rec, "result", prints = shown, after = risk)), notes,
                 prep = script_prep(res, include_upload))
 }
 
