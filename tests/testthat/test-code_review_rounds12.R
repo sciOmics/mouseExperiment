@@ -160,7 +160,9 @@ test_that("R2-A.1: survival_statistics returns a proportional-hazards check", {
   sdf <- data.frame(
     ID = 1:24, Cage = rep(1:6, each = 4),
     Treatment = rep(c("Control", "DrugA"), each = 12),
-    Day = c(stats::rnorm(12, 16, 3), stats::rnorm(12, 26, 4)),
+    # Overlapping times: every control event before every treated one is a
+    # monotone likelihood, which goes to Firth since R25.2.
+    Day = c(stats::rnorm(12, 18, 4), stats::rnorm(12, 22, 4)),
     Survival_Censor = c(rep(1L, 11), 0L, rep(1L, 11), 0L),
     stringsAsFactors = FALSE)
 

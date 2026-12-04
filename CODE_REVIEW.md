@@ -7833,9 +7833,12 @@ The overnight review's usage limit stopped three calibration checks. A second Fa
 | Item | Severity | Status |
 |---|---|---|
 | R25.1, R25.3, R25.4, R25.5 | Blocker for beta | ✅ Fixed v0.66.0 (R25-A) |
-| R25.2, R25.6–R25.8 | Blocker for beta | Open |
+| R25.2, R25.6, R25.8 | Blocker for beta | ✅ Fixed v0.68.0 (R25-C) |
+| R25.7 | Blocker for beta | Open (R25-D) |
 | R25.9–R25.16 | Important | ✅ Fixed v0.66.0 (R25-A) |
-| R25.17–R25.41 | Important | Open; questions 1, 2, 4 and 5 answered (2026-12-03) |
+| R25.17 | Important | Open (R25-G) |
+| R25.18–R25.29 | Important | ✅ Fixed v0.68.0 (R25-C) |
+| R25.30–R25.41 | Important | Open; question 5 answered (2026-12-03) |
 | R25.42–R25.44 | Blocker for CRAN | Open |
 | R25.45 | Minor | Open |
 | R25.46 | Before the beta | Open |
@@ -8050,3 +8053,120 @@ Those two files, `test-r25-data-in.R` and the reading, detection and demo tests 
   - the Long sheet shows no layout option.
 
 **Suite** (`NOT_CRAN=true devtools::test()`, ggplot2 3.5.2, readxl 1.6.0 on the library path): no failures. `test-r25-excel-wide.R` and `test-reproduce-upload.R` also pass under ggplot2 4.0.4. Without readxl, the workbook tests skip.
+
+## R25-C Implementation log — v0.68.0: statistics (R25.2, R25.6, R25.8, R25.18–R25.29, 2026-12-03)
+
+**R25.2, Cox under a monotone likelihood.** `cox_monotone()` reads a coxph fit as separated when it warns "Loglik converged before variable" or "Ran out of iterations", when a coefficient exceeds ±10, or when an interval reaches 0 or infinity.
+- **`survival_statistics()`** keeps coxph's warnings (other warnings are passed on). On separation it takes the Firth path, as for an arm with no events.
+- **Firth's reason** is in `firth_reason`, shown on the Survival tab.
+- **The flag** reaches the result through both of `fit_survival_model()`'s returns. The Firth branch returns from inside a `tryCatch()`, so the flag had to be added there too; the first version missed it.
+- **`weight_loss_threshold()`** does the same.
+- **The review's fixture** now gives HR 0.022 [0.0002, 0.18], p = 2e-05. coxph gave 4.9e-10, p = 0.998.
+- **Help** (Survival tab and Help) says when Firth is used.
+
+**R25.6, the Bayesian day origin.** `bayesian_tumor_growth()` fits on Day − first study day (`day_offset` in the result). The treatment main effects, and their normal(0, sd) prior, then refer to the first study day, when the randomised arms are alike.
+- **Reported on study days:** the mean day of the comparisons, the residual plot and the influential-observation table add the offset back.
+- **The returned model** is on the shifted days; its documentation says so.
+- **Checked on `master_synthetic_data`** with cage, at Day + 0, 7 and 14:
+  - Drug_A High − Vehicle is −2.42 for all three, with 0 divergences;
+  - the review had −2.41, −3.68 and −5.16;
+  - lmer gives −2.40.
+- **`clean`** is FALSE when more than 10 % of iterations hit the maximum treedepth (`make_nuts_diagnostics()`).
+
+**R25.8, dose labels.** `me_dose_label()` formats each dose on its own, never in scientific notation. The control's label is `me_dose_label(0)`. Doses 0, 0.5, 1, 10, 100, 1000 now run.
+
+**R25.18, AFT at small N.** A t reference with df = events − arms, the standard error × √(events / (events − arms)), for the p-value and the interval; `df` is in the result.
+- **With no df left** (events = arms) there are no p-values, with a warning.
+- **Simulated here**, 400 null studies each with Weibull times and censoring at day 30: rejection 0.055 (n = 5), 0.060 (8), 0.068 (12). The Wald z gave 0.149, 0.100 and 0.086 in the review.
+- **Docs:** METHODS.md and the Survival tab's column help.
+
+**R25.19, growth-rate differences** (question 2, with F25.3). In the lme4 path, `pairwise_comparisons` is now the `emtrends` contrast of the Treatment × Day slopes, with the family and correction requested.
+- **Against the reference** it adds `Growth_Inhibition_Pct` = 100 × (1 − arm rate / reference rate), with an unadjusted 95 % delta-method interval (`tgs_rate_inhibition()`; NA when the reference does not grow).
+- **`growth_rate_estimates`** gives each arm's rate.
+- **`level_comparisons`** is the former table (volume at the mean day), with `Ratio` = exp(estimate) under the log transform and `Day`.
+- **`posthoc$method` and `posthoc$level_method`** describe each.
+- **On the dashboard:**
+  - the Comparisons tab's info describes growth-rate differences;
+  - the table shows the inhibition columns, and no Fold_Change for them;
+  - "Volume at the mean study day (day X)" sits below it;
+  - the forest plot shows the rate differences without back-transforming, its axis fitted to values below 1 (`ceiling()` had squeezed them);
+  - the downloads gain "Growth rate by arm" and "Volume at the mean day";
+  - the report and the R script name the new tables.
+- **Docs:** METHODS.md, Help and the README.
+
+**R25.20, the body-weight fallback.** When the full model (`(1 + Day | Animal) + (1 | Cage)`) is singular or fails, `(1 + Day | Animal)` is tried next.
+- **Only after that** does the animal slope go (`(1 | Animal) + (1 | Cage)`), with a warning that, if animals differ in rate, the p-values are too small. `model_info$random_effects` records the structure used.
+- **On `master_synthetic_data`** the animal slope is genuinely absent (SD 0.0005), so the intercept-only model and the warning remain there.
+
+**R25.21, synergy over time.**
+- **`peak_bliss_synergy`** is taken among days whose interval for the Bliss difference lies above zero; a 0-row frame when none does.
+- **`per_day_note`** says that each day's verdict is uncorrected.
+- **The summary** names the peak with its interval, or says no day shows synergy beyond chance.
+- **The plot's shading** follows each day's verdict (the interval above or below zero), not the sign of the difference.
+
+**R25.22, the tolerability flag.** `twm_wl_interval()`, a t interval of the arm's mean worst loss, replaces the percentile bootstrap. "Tolerated" also needs no animal at or over the threshold; otherwise "Unclear". The rule text, the Toxicity tab and METHODS.md say so.
+
+**R25.23, floors after the correction.**
+- **The randomisation test's `by_arm`** gains `Min_Attainable_P_Adjusted` (Holm over the arms, every arm at its floor). When an arm can reach 0.05 only before the correction, its Note says so and the function warns, with the advice of 5 or more cages per arm at the cage level.
+- **`survival_statistics()` under cage randomisation** does the same for `cage_permutation`, with the selected correction. The Survival tab shows the column.
+- **Help's randomisation-test entry** says the p-value is exact only when every relabelling is enumerated (999 sampled by default), and gives the floor and the five-cage advice.
+
+**R25.24, t reference for the endpoint model.**
+- **`me_endpoint_model()`** records df = animals − arms.
+- **`me_beta_draws()`** draws a multivariate t with that df, so every draw-based interval (TGI, AUC, synergy, therapeutic window, dose-response TGI) is a t interval.
+- **The AUC pairwise tests** use the t distribution, with the draws' SD rescaled to the standard error by √((df − 2) / df).
+- **The AUC omnibus test** is an F test (`Den_Df`).
+- **The synergy model tests** are t tests, and so are the endpoint group means' intervals.
+
+**R25.25, power wording.** "N per group needed" gives the range across the scenarios, each end with its effect size (or hazard ratio), and says that the N depends mostly on the effect size assumed.
+
+**R25.26, Bayesian survival without events.**
+- **An arm with no events** has its time ratio, interval, hazard ratio and median blanked, with a note.
+- **A reference arm with no events** keeps its ratios of 1 and loses only its median, with a warning that every ratio against it leans on the prior.
+- **With no event at all** the function stops before fitting.
+
+**R25.27, Bayesian defaults.**
+- **`control`** (default `list(adapt_delta = 0.95)`) is passed by `me_brm()` to both `brm()` and the cached-model `update()`. It is exposed in `bayesian_tumor_growth()` and `bayesian_survival()`, so BAYESIAN.md's advice now works.
+- **The README example** is now the whole master data with cage and the default prior: 0 divergences, clean. The two-arm subset with the weakly informative prior still gave 26 divergences at 0.95 and 1 at 0.99, with 269 treedepth hits.
+- **Not done:** an automatic refit at a higher `adapt_delta`. The fixed 0.95 removed the divergences on the demos tried.
+
+**R25.28, the chi-square p.** `Model_P` is gone from `$by_arm` and `me_perm_table()`. The Tumor Growth tab shows the randomisation p alone, without R24.1's comparison warning. `lrt_p_asymptotic` stays in the result for diagnostics, documented as invalid when growth rates vary.
+
+**R25.29, the EC50.**
+- **`dr_fit_ll4()`:** the bounded 4PL first; when it fails, the unbounded fit, kept if its lower asymptote is ≥ 0. It is used for the main curve and for the 4PL in the model comparison.
+- **`ec50_determined`** is FALSE when the interval spans more than 1,000-fold, or reaches more than 10-fold beyond the tested doses. The tab and the note then say "not determined by the data".
+- **`ec50_in_range`** also needs the interval within the doses.
+- **The note** says when the EC50 comes from the log-logistic curve while the comparison selected a model with no EC50 (Linear), or one whose EC50 is more than 2-fold away.
+- **An EC50 outside the tested doses** keeps its own note, beside "not determined" when both apply.
+
+**Tests** (`test-r25-statistics.R`):
+- **R25.2:** the review's fixture through Firth; the detector; ordinary data stay with Cox.
+- **R25.8:** the log dose series.
+- **R25.18:** the t-based p and interval against a hand calculation.
+- **R25.19:** rate differences equal to the difference of `growth_rate_estimates`; the inhibition by hand; the verified −2.398 level contrast now in `level_comparisons`.
+- **R25.20:** simulated weights with cage keep `(1 + Day | Animal)`.
+- **R25.21:** the peak only on a day with its interval above zero; the caveat.
+- **R25.22:** the t interval; no "Tolerated" arm with an animal over the threshold.
+- **R25.23:** the warning for cage-randomised survival with 3 arms × 4 cages; Holm on the per-arm floors.
+- **R25.24:** df = animals − arms and the AUC F test's denominator.
+- **R25.25:** the wording.
+- **R25.26:** the stop.
+- **R25.29:** the determined and in-range rules, the note, the fallback fit.
+- **R25.6 and R25.27:** two Bayesian fits, Day and Day + 7, with identical contrasts, offsets 7 apart, and adapt_delta 0.95 in the fit.
+
+**Updated tests:**
+- R24.1's warning test, the per-arm table tests (no `Model_P`), and the Weight demo test (R24.13);
+- R16.1's documentation check, for saturation now counting;
+- the Bayesian survival median test, where the reference arm has no events and its median is now NA;
+- three fixtures that were themselves monotone likelihoods and so now go to Firth. R3.27's "all events" arm had every event after the others', and R2-A.1's two arms did not overlap. Their times now overlap, so they still test what they were written for (Cox on an all-events arm; the PH check and C-index on the Cox path);
+- R23.11's AFT test (t reference);
+- R20.D60's power summary wording;
+- R22.3's cage-reuse comparison, which reads `level_comparisons` now.
+
+**`mod_synergy.R`:** with no evaluable day, the summary still says "No Bliss peak: no timepoint was evaluable" (R20.8). Only with evaluable days does it say that no interval lies above zero.
+
+**Suite** (`NOT_CRAN=true devtools::test()`, ggplot2 3.5.2, readxl on the library path): no failures, after the test updates above. The first two runs stopped at testthat's default of 10 reported failures, so the last ran with `testthat.summary.max_reports` raised. The new tests, and the plot, per-arm and y-axis tests, also pass under ggplot2 4.0.4. A `testServer()` smoke of Tumor Growth (LME4, Dunnett, log) confirmed the dashboard side:
+- the Comparisons tab's info;
+- the inhibition columns, and no Fold_Change;
+- the table of volume at the mean day;
+- the forest plot's axis.

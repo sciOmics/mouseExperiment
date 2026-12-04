@@ -109,8 +109,8 @@ toxicityUI <- function(id) {
               numericInput(ns("tox_tol_threshold"),
                 tagList("Tolerability threshold (% weight loss)", help_tip(paste(
                   "An arm is Tolerated when the 95% interval for its mean worst weight",
-                  "loss lies below this threshold, Not tolerated when it lies at or above",
-                  "it, and Unclear when it contains it."))),
+                  "loss lies below this threshold and no animal reached it, Not tolerated",
+                  "when the interval lies at or above it, and Unclear otherwise."))),
                 value = 20, min = 5, max = 50, step = 1)
             ),
 
@@ -227,15 +227,14 @@ toxicityUI <- function(id) {
                     h5(strong("Tolerability")),
                     p("Each animal's worst weight loss is its largest drop below its own first weighing, in percent, ",
                       "over its whole record (weight gain counts as no loss). The arm's ", strong("worst weight loss"),
-                      " is the mean over its animals, with a 95% interval from resampling animals. ",
+                      " is the mean over its animals, with a 95% t interval. ",
                       strong("Over threshold"), " counts the animals whose own worst loss reached the threshold."),
                     tags$dl(class = "dl-horizontal",
-                      tags$dt("Tolerated"), tags$dd("the interval lies below the tolerability threshold"),
+                      tags$dt("Tolerated"), tags$dd("the interval lies below the tolerability threshold, and no animal reached it"),
                       tags$dt("Not tolerated"), tags$dd("the interval lies at or above it"),
-                      tags$dt("Unclear"), tags$dd("the interval contains it")
+                      tags$dt("Unclear"), tags$dd("the interval contains it, or some animals reached the threshold although the mean is below it")
                     ),
-                    p("The flag describes the arm's average animal, so a Tolerated arm can still have an animal over ",
-                      "the threshold; read the two columns together. Weighings between calliper days count: for the ",
+                    p("Read the flag with the Over threshold column. Weighings between calliper days count: for the ",
                       "tumour-mass correction, each animal's volume is interpolated between its calliper readings."),
 
                     hr(),
@@ -247,8 +246,8 @@ toxicityUI <- function(id) {
                     tags$dl(class = "dl-horizontal",
                       tags$dt("Intervals"),
                       tags$dd("Under the model estimand, TGI intervals come from draws of the fitted model; under ",
-                              "the observed estimands, from resampling animals. Weight-loss intervals always come ",
-                              "from resampling animals."),
+                              "the observed estimands, from resampling animals. Weight-loss intervals are t intervals ",
+                              "of each arm's mean."),
                       tags$dt("Interval draws"),
                       tags$dd("Number of draws or resamples behind those intervals. Set to 0 to skip, which returns ",
                               "point estimates with no interval."),

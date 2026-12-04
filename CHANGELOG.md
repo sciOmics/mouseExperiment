@@ -5,6 +5,63 @@ All notable changes to the mouseExperiment package will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.68.0] - 2026-12-03
+
+Statistics (`CODE_REVIEW.md` Round 25, R25-C: R25.2, R25.6, R25.8, R25.18 to R25.29).
+
+### Changed
+- **Tumor Growth (LME4) compares the arms' growth rates.** `pairwise_comparisons` holds each
+  arm's growth rate (the Treatment x Day slope) against the reference's, the question the
+  Treatment x Day test answers, with `Growth_Inhibition_Pct`: how much slower the arm grows,
+  100 x (1 - arm rate / reference rate). The comparison of volume at the mean study day, which
+  this table held, is `level_comparisons`, with the ratio of geometric means; with a true
+  difference in growth rate it found it in 41 % of simulated studies where the growth-rate test
+  found it in 78 %. Each arm's growth rate is in `growth_rate_estimates`. The Comparisons tab
+  shows both tables, and the forest plot the growth-rate differences.
+- **The Bayesian tumor-growth model counts days from the first study day.** Its treatment
+  effects, and their prior, referred to Day 0, so counting days from implantation changed the
+  result (an arm difference of -2.41 became -3.68 with the first measurement on day 7, and -5.16
+  on day 14, with clean diagnostics). The contrasts no longer depend on where days start. The
+  result's `day_offset` is the shift.
+- **Bayesian fits sample with `adapt_delta = 0.95`** (brms's default is 0.8), and
+  `bayesian_tumor_growth()` and `bayesian_survival()` take `control`, passed to Stan. `clean` is
+  FALSE when more than 10 % of iterations hit the maximum treedepth.
+- **AFT p-values and intervals use a t reference** with events - arms degrees of freedom and a
+  small-sample correction of the standard error. The Wald z test rejected a true null 10-15 % of
+  the time at 5-8 animals per arm; this gives about 5 %.
+- **AUC, TGI, synergy and therapeutic-window intervals use a t reference** with animals - arms
+  degrees of freedom (normal draws covered 90 % at 5 animals per arm); the AUC omnibus test is an
+  F test.
+- **The tolerability flag** uses a t interval of the mean worst weight loss (the bootstrap
+  covered 80-88 %), and is not "Tolerated" while any animal reached the threshold.
+- **Synergy over time** headlines a peak only on a day whose interval for the Bliss difference
+  lies above zero, says that each day's verdict is uncorrected over the days, and shades the plot
+  by each day's verdict.
+- **The randomisation test no longer shows the chi-square p-value** beside its own: it rejected a
+  true null 41-48 % of the time when animals grow at different rates.
+- **The power summary** gives the N per group needed across the scenarios, each end with its
+  effect size, instead of a "recommended N" that was the N for the largest effect offered.
+
+### Fixed
+- **Cox gave p near 1 when one arm's events all came before the other's** (HR 4.9e-10, interval
+  [0, Inf], p = 0.998 against a log-rank p of 4e-05). That case now uses Firth's correction, in
+  `survival_statistics()` and `weight_loss_threshold()`, and the Survival tab says why.
+- **Dose response stopped with "subscript out of bounds"** when the doses were a log series
+  (0, 0.5, 1, 10, 100, 1000), which R writes in scientific notation.
+- **The EC50.** When the bounded 4-parameter fit fails, the unbounded one is used if its lower
+  asymptote is 0 or more (the bounded fit failed in 10-42 % of simulated studies). An EC50 whose
+  interval spans more than a 1,000-fold range of doses is reported as not determined by the
+  data; `ec50_in_range` needs the interval within the doses; the note says when the EC50 comes
+  from the log-logistic curve while the model comparison prefers another model.
+- **The body-weight model's fallback** drops the cage term before the animals' own rates of weight
+  change; dropping the rates gave 11.7 % false positives. When the rates must go, it warns.
+- **Bayesian survival** blanks the time ratio, hazard ratio and median of an arm with no events
+  (they came from the prior: a median of 32 to 144 days in a 26-day study), with a note, and stops
+  when no animal has an event.
+- **"p < 0.05 cannot be reached"** is checked after the multiplicity correction, for the
+  randomisation test's per-arm tests (Holm) and cage-randomised survival: with 4 cages per arm the
+  per-arm tests could never reject, without a warning.
+
 ## [0.67.0] - 2026-12-03
 
 Excel workbooks and sheets with a column per day (`CODE_REVIEW.md` Round 25, R25-B: F25.1, F25.2).

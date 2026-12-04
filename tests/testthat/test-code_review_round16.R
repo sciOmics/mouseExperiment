@@ -65,5 +65,6 @@ test_that("R16.1: clean reflects validity, not efficiency", {
   doc <- paste(readLines(pkg_source_files("utils_bayes.R"),
                          warn = FALSE), collapse = "\n")
   expect_false(grepl("iff all three pass", doc, fixed = TRUE))
-  expect_match(doc, "deliberately excluded", fixed = TRUE)
+  # R25.6: saturation (more than 10 % of iterations at the limit) now counts.
+  expect_match(doc, "at most 10 % of iterations hit the maximum treedepth", fixed = TRUE)
 })

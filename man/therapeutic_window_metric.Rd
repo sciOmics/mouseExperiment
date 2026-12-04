@@ -79,9 +79,10 @@ biases TGI downward — it warns when animals were lost.}
 \item{n_boot}{Integer >= 0. Draws behind the 95\% intervals. Under the model
 estimand the TGI intervals come from draws of the endpoint model's fixed
 effects; under the per-animal estimands, from a bootstrap of animals
-(control included). Weight-loss intervals always come from a bootstrap of
-animals within arm (CODE_REVIEW.md R3.6 / R3.7, R20.2). Default 2000; 0
-skips the intervals, and with them the tolerability flag.}
+(control included). Weight-loss intervals are t intervals of the arm's
+mean worst loss (CODE_REVIEW.md R25.22: a percentile bootstrap covered
+80-88 \% for these skewed losses). Default 2000; 0 skips the intervals,
+and with them the tolerability flag.}
 
 \item{seed}{Optional integer seed for reproducible resampling.}
 
@@ -133,12 +134,12 @@ efficacy and toxicity.
 
 The two axes are read separately; the table is not a ranking.
 \code{Tolerability} is "Tolerated" when the upper bound of the arm's mean
-worst loss is below the threshold, "Not tolerated" when the lower bound is
-at or above it, and "Unclear" when the interval contains it; it is
-\code{NA} when there is no interval (\code{n_boot = 0}, or fewer than two
-animals). The flag describes the arm's average animal:
-\code{N_Over_Threshold} counts the animals that crossed the threshold on
-their own, which can happen in a "Tolerated" arm. Worst loss is taken over
+worst loss is below the threshold and no animal reached it, "Not tolerated"
+when the lower bound is at or above it, and "Unclear" otherwise: when the
+interval contains the threshold, or when some animals reached it although
+the mean is below it (R25.22). It is \code{NA} when there is no interval
+(\code{n_boot = 0}, or fewer than two animals). \code{N_Over_Threshold}
+counts the animals that crossed the threshold. Worst loss is taken over
 each animal's whole record, not only up to the evaluation day, because
 toxicity after that day still counts.
 }

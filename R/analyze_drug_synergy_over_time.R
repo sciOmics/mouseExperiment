@@ -42,8 +42,13 @@
 #'     study are analysed; the others are listed in \code{excluded} with the
 #'     arms that failed (CODE_REVIEW.md R20.1, R20-K).}
 #'   \item{peak_bliss_synergy}{The row of \code{synergy_summary} with the largest
-#'     Bliss difference among evaluable days; a 0-row data frame when no day is
-#'     evaluable (a single agent never inhibited growth).}
+#'     Bliss difference among the days whose 95 % interval for it lies above
+#'     zero (CODE_REVIEW.md R25.21); a 0-row data frame when there is no such
+#'     day. Without intervals, the largest Bliss difference among evaluable
+#'     days, as before.}
+#'   \item{per_day_note}{Each day's verdict is its own test, not corrected over
+#'     the days: on exactly additive data some day showed synergy or
+#'     antagonism in 10-14 % of simulated studies.}
 #'   \item{drug_a_name, drug_b_name, combo_name}{Names of treatment groups for plotting}
 #' }
 #'
@@ -260,6 +265,12 @@ analyze_drug_synergy_over_time <- function(df,
   # cannot be the peak. With no evaluable day there is no peak: a 0-row frame.
   evaluable_days <- synergy_summary[is.finite(synergy_summary$Bliss_Difference), ,
                                     drop = FALSE]
+  # R25.21: the peak is a day whose interval lies above zero. The dashboard
+  # headlined "peak synergy" on a day whose interval was [-67, 312].
+  lo <- evaluable_days$Bliss_Difference_Lower
+  if (!is.null(lo) && any(is.finite(lo))) {
+    evaluable_days <- evaluable_days[is.finite(lo) & lo > 0, , drop = FALSE]
+  }
   peak_bliss_synergy <- evaluable_days[which.max(evaluable_days$Bliss_Difference), ,
                                        drop = FALSE]
   
@@ -289,6 +300,11 @@ analyze_drug_synergy_over_time <- function(df,
     timepoint_results = timepoint_results,
     synergy_summary = synergy_summary,
     peak_bliss_synergy = peak_bliss_synergy,
+    per_day_note = paste0(
+      "Each day's verdict is its own test, not corrected over the ", nrow(synergy_summary),
+      " days: on exactly additive data some day shows synergy or antagonism in about ",
+      "one study in ten. Read a single day's verdict with that in mind; the ",
+      "Holm-adjusted p-value columns are corrected over the days."),
     # The rule, the evaluable days and the days it excluded, with the arms
     # that failed it (R20-K).
     evaluability = evaluability,

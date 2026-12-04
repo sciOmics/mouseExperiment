@@ -55,11 +55,11 @@ make_mcmc_diagnostics <- function(posterior_summary_df, total_draws = NULL) {
 #'     is struggling to explore the typical set.
 #' }
 #'
-#' \code{clean = TRUE} iff there are no divergences and E-BFMI \eqn{\ge} 0.3.
-#' Max-treedepth hits are reported but deliberately excluded: hitting the limit
-#' makes sampling slow, not wrong, so a run that is merely inefficient should not
-#' be flagged as untrustworthy. (The documentation previously claimed all three
-#' were required, which the code has never done — R16.1.)
+#' \code{clean = TRUE} iff there are no divergences, E-BFMI \eqn{\ge} 0.3, and
+#' at most 10 % of iterations hit the maximum treedepth. A few hits make
+#' sampling slow, not wrong; saturation (1,210 and 1,998 of 2,000 iterations
+#' in CODE_REVIEW.md R25.6, with Rhat 1.57 and an effective sample size of 7
+#' in the second) means the sampler did not explore the posterior.
 #'
 #' Returns a one-row data frame so it can be displayed in a dashboard table
 #' alongside the per-parameter diagnostics.
@@ -136,8 +136,9 @@ make_nuts_diagnostics <- function(model) {
     }
   }, error = function(e) NA_real_)
 
+  saturated <- is.finite(n_maxtd) && length(td) > 0 && n_maxtd > 0.1 * length(td)   # R25.6
   clean_flag <- isTRUE(n_div == 0L) &&
-                isTRUE(is.finite(ebfmi) && ebfmi >= 0.3)
+                isTRUE(is.finite(ebfmi) && ebfmi >= 0.3) && !saturated
 
   data.frame(
     n_divergent     = n_div,
@@ -902,7 +903,8 @@ me_model_cache_write <- function(key, template) {
 #' @keywords internal
 me_brm <- function(formula, data, prior, stanvars = NULL, family = NULL,
                    chains = 4L, iter = 1500L, warmup = 1000L, seed = 42L,
-                   backend = "rstan", silent = 2L, refresh = 0L) {
+                   backend = "rstan", silent = 2L, refresh = 0L,
+                   control = list(adapt_delta = 0.95)) {
   family  <- if (is.null(family)) stats::gaussian() else family
   caching <- isTRUE(getOption("mouseExperiment.cache_compiled_models", TRUE))
   key <- if (caching) tryCatch({
@@ -921,7 +923,8 @@ me_brm <- function(formula, data, prior, stanvars = NULL, family = NULL,
     fit <- tryCatch(suppressMessages(stats::update(
       template, newdata = data, prior = prior, stanvars = stanvars,
       recompile = FALSE, chains = chains, cores = chains, iter = iter,
-      warmup = warmup, seed = seed, silent = silent, refresh = refresh)),
+      warmup = warmup, seed = seed, silent = silent, refresh = refresh,
+      control = control)),
       error = function(e) NULL)
     if (inherits(fit, "brmsfit")) {
       attr(fit, "me_model_reused") <- TRUE
@@ -936,7 +939,7 @@ me_brm <- function(formula, data, prior, stanvars = NULL, family = NULL,
                    prior = prior, stanvars = stanvars, sample_prior = "yes",
                    chains = chains, cores = chains, iter = iter,
                    warmup = warmup, seed = seed, backend = backend,
-                   silent = silent, refresh = refresh)
+                   silent = silent, refresh = refresh, control = control)
   if (!is.null(key)) me_model_cache_put(key, fit, disk = identical(backend, "rstan"))
   attr(fit, "me_model_reused") <- FALSE
   fit

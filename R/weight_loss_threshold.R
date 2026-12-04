@@ -307,7 +307,22 @@ weight_loss_threshold <- function(df,
 
     # Under separation standard Cox does not converge, so it is fitted only
     # when Firth is unavailable or fails, and then with its warning.
-    if (!has_separation) cox_model <- fit_cox()
+    if (!has_separation) {
+      # R25.2: a monotone likelihood (a toxic arm's events all before the
+      # reference's: HR 4.9e9, p = 0.999, against a log-rank p of 0.0009) is
+      # separation too, and goes to Firth.
+      cox_warn <- character(0)
+      cox_model <- withCallingHandlers(fit_cox(), warning = function(w) {
+        cox_warn <<- c(cox_warn, conditionMessage(w))
+        invokeRestart("muffleWarning")
+      })
+      if (cox_monotone(cox_model, cox_warn)) {
+        has_separation <- TRUE
+        cox_model <- NULL
+      } else {
+        for (w in cox_warn) warning(w, call. = FALSE)
+      }
+    }
     if (is.null(cox_model) && requireNamespace("coxphf", quietly = TRUE)) {
       # R22.4: the settings survival_statistics() has used since R20-X. With
       # coxphf's defaults (maxit = 50, maxstep = 0.5) the profile-likelihood

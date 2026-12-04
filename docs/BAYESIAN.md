@@ -57,7 +57,7 @@ Run through this list every time. The package surfaces each piece via a result f
 
 ### 3. NUTS sampler diagnostics
 
-**Threshold:** zero divergent transitions; zero max_treedepth hits; E-BFMI ≥ 0.3.
+**Threshold:** zero divergent transitions; E-BFMI ≥ 0.3; at most 10 % of iterations at the maximum treedepth (`clean` is FALSE otherwise, R25.6).
 
 **What they measure:**
 - **Divergences** — the sampler couldn't follow the posterior's geometry. Even one divergence in a small / moderate fit usually means the posterior estimates are biased.
@@ -67,7 +67,7 @@ Run through this list every time. The package surfaces each piece via a result f
 **Found in:** `result$nuts_diagnostics` (one row per chain: `chain_id`, `n_divergent`, `n_max_treedepth`, `ebfmi`, etc.).
 
 **If divergences are present:**
-- Raise `adapt_delta` (pass to `brms::brm()` directly via `control = list(adapt_delta = 0.95)`; default is 0.8)
+- Raise `adapt_delta` further with the `control` argument of `bayesian_tumor_growth()` or `bayesian_survival()`: `control = list(adapt_delta = 0.99)`. Their default is 0.95 (brms's is 0.8), since R25.27: at 0.8, 77-80 % of default fits at 5 animals per arm, and every fit with a cage term, had divergent transitions.
 - For random-effects models, switch to a non-centered parameterization
 - Tighten the prior (a too-diffuse prior on variance components is the most common cause)
 - As a last resort, reduce model complexity (drop a random slope, etc.)

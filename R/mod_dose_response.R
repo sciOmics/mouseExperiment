@@ -758,7 +758,9 @@ dose_response_server <- function(id, rv) {
       ci <- stats$ec50_ci
       lines <- c(lines,
         "-- Non-linear Dose-Response Model --",
-        sprintf("  EC50:         %.4g  (95%% interval %s, on log dose)", stats$ec50,
+        sprintf("  EC50:         %s%.4g  (95%% interval %s, on log dose)",
+                if (isFALSE(stats$ec50_determined)) "not determined by the data; the fit gives " else "",
+                stats$ec50,
                 if (!is.null(ci)) sprintf("%.4g to %.4g", ci[["lower"]], ci[["upper"]])
                 else "not available"),
         if (nzchar(stats$ec50_note %||% "")) paste("  Note:        ", stats$ec50_note),
@@ -984,7 +986,9 @@ dose_response_server <- function(id, rv) {
       if (!is.null(stats$ec50)) {
         cat("\n=== EC50 (ED50 of the fitted curve) ===\n")
         ci <- stats$ec50_ci
-        cat(sprintf("  EC50: %.4g;  95%% interval on log dose: %s\n", stats$ec50,
+        cat(sprintf("  EC50: %s%.4g;  95%% interval on log dose: %s\n",
+                    if (isFALSE(stats$ec50_determined)) "not determined by the data; the fit gives " else "",
+                    stats$ec50,
                     if (!is.null(ci)) sprintf("%.4g to %.4g", ci[["lower"]], ci[["upper"]])
                     else "not available"))
         cat(sprintf("  Curve: %s, %s parameters for %s dose levels\n",

@@ -77,7 +77,7 @@ test_that("R24.3: the Weight demo's tumours start near 100 mm3 and reach about 1
 
 # ---- R24.1: the randomisation test's warning ---------------------------------------------------
 
-test_that("R24.1: a large gap between the p-values is explained in plain words", {
+test_that("R24.1, R25.28: the randomisation p is shown alone, without the chi-square p", {
   rv <- shiny::reactiveValues(
     uploaded_data = NULL, data_valid = TRUE,
     settings = list(col_id = "ID", col_treatment = "Treatment", col_day = "Day",
@@ -91,9 +91,11 @@ test_that("R24.1: a large gap between the p-values is explained in plain words",
   shiny::testServer(g("tumor_growth_server"), args = list(rv = rv), {
     txt <- html_of(output$tg_perm_test_ui)
     expect_match(txt, "Randomisation p = 0.0476", fixed = TRUE)
-    expect_match(txt, "The model's p-value for the same question", fixed = TRUE)
-    expect_match(txt, "differ by more than a factor of 100", fixed = TRUE)
-    expect_match(txt, "report it", fixed = TRUE)
+    # R25.28: the chi-square p rejected a true null 41-48 % of the time when
+    # animals grow at different rates; it, and R24.1's warning about the gap
+    # between the two, are no longer shown.
+    expect_false(grepl("The model's p-value for the same question", txt, fixed = TRUE))
+    expect_false(grepl("factor of 100", txt, fixed = TRUE))
     expect_false(grepl("asymptotic", txt, ignore.case = TRUE))
   })
 })

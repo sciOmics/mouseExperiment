@@ -260,19 +260,46 @@ analyze_body_weight <- function(df,
   } else if (any(grepl("converge", full$warnings, ignore.case = TRUE))) {
     "the random-slope model did not converge"
   } else NULL
+  random_effects <- re_full
   if (is.null(simplify_reason)) {
     model <- full$model
     for (w in full$warnings) warning(w, call. = FALSE)
   } else {
-    formula_simple <- stats::as.formula(paste(response_col, "~", fixed_terms, "+", re_simple))
-    simple <- fit_lmer(formula_simple)
-    if (is.null(simple$model)) {
-      # R24.12: not always a convergence failure; say what lmer() said.
-      stop("The mixed model could not be fitted: ", paste(simple$warnings, collapse = "; "),
-           call. = FALSE)
+    # R25.20: the cage term goes first. With a cage column, (1 | Cage) made
+    # the random-slope fit singular in 28 % of null studies, the fallback then
+    # dropped the animal slope, and the slope contrast was tested on residual
+    # df: 11.7 % false positives across arms (5.8 % without the cage column).
+    if (has_cage) {
+      no_cage <- fit_lmer(stats::as.formula(paste(response_col, "~", fixed_terms,
+                                                  "+ (1 + Day | Animal)")))
+      if (!is.null(no_cage$model) && !lme4::isSingular(no_cage$model) &&
+          !any(grepl("converge", no_cage$warnings, ignore.case = TRUE))) {
+        model <- no_cage$model
+        model_simplified <- TRUE
+        random_effects <- "(1 + Day | Animal)"
+        simplify_reason <- paste0(simplify_reason, "; the cage term was dropped, and ",
+                                  "each animal keeps its own rate")
+        for (w in no_cage$warnings) warning(w, call. = FALSE)
+      }
     }
-    model <- simple$model
-    model_simplified <- TRUE
+    if (is.null(model)) {
+      formula_simple <- stats::as.formula(paste(response_col, "~", fixed_terms, "+", re_simple))
+      simple <- fit_lmer(formula_simple)
+      if (is.null(simple$model)) {
+        # R24.12: not always a convergence failure; say what lmer() said.
+        stop("The mixed model could not be fitted: ", paste(simple$warnings, collapse = "; "),
+             call. = FALSE)
+      }
+      model <- simple$model
+      model_simplified <- TRUE
+      random_effects <- re_simple
+      simplify_reason <- paste0(simplify_reason, "; without a per-animal rate, the ",
+                                "comparison of weight-change rates treats the weighings as ",
+                                "independent, so if animals do differ in rate its p-values ",
+                                "are too small")
+      warning("analyze_body_weight(): the model has no per-animal rate of weight change (",
+              simplify_reason, ").", call. = FALSE)
+    }
   }
 
   # --- Extract results ---
@@ -320,7 +347,7 @@ analyze_body_weight <- function(df,
     "",
     sprintf("Response: %s", if (adjust_tumor_weight && has_volume) "Net Weight (body - tumor)" else "Body Weight"),
     sprintf("Estimation: %s", estimation),
-    sprintf("Random effects: %s", if (model_simplified) "(1 | Animal) [simplified]" else "(1 + Day | Animal)"),
+    sprintf("Random effects: %s%s", random_effects, if (model_simplified) " [simplified]" else ""),
     sprintf("Fixed effects: %s", fixed_terms),
     sprintf("Observations: %d  |  Subjects: %d  |  Groups: %d",
             n_obs_model, n_subj_model, length(levels(wd$Treatment))),
@@ -330,7 +357,7 @@ analyze_body_weight <- function(df,
 
   if (model_simplified) {
     lines <- c(lines,
-      paste0("NOTE: random intercept only, because ", simplify_reason, "."),
+      paste0("NOTE: simplified, because ", simplify_reason, "."),
       "")
   }
 
@@ -371,6 +398,7 @@ analyze_body_weight <- function(df,
       fixed_formula    = fixed_terms,
       model_simplified = model_simplified,
       simplify_reason  = if (model_simplified) simplify_reason else NA_character_,
+      random_effects   = random_effects,   # R25.20
       convergence_note = full$note,   # R20-T: how a gradient warning was checked
       adjust_tumor     = adjust_tumor_weight && has_volume,
       tumor_density    = tumor_density,

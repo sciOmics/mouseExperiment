@@ -58,7 +58,8 @@ test_that("R24.2: each arm is tested against the reference with only those two a
                                        cage_column = NULL, spec = spec()))
   expect_equal(ba$P_Value[2], two$p_value)
   expect_equal(ba$Statistic[2], two$observed_statistic)
-  expect_equal(ba$Model_P[2], two$lrt_p_asymptotic)
+  expect_false("Model_P" %in% names(ba))   # R25.28
+  expect_equal(ba$Min_Attainable_P_Adjusted, stats::p.adjust(ba$Min_Attainable_P, "holm"))
   expect_null(two$by_arm)
   # The overall test is unchanged by the reference.
   all3 <- q(trajectory_permutation_test(d, cage_column = NULL, spec = spec()))
@@ -140,7 +141,7 @@ perm_fixture <- function(by_arm = TRUE) {
   if (by_arm) pt$by_arm <- data.frame(
     Treatment = c("Drug A", "Drug B"), Reference = "DMSO", N_Arm = 5L, N_Reference = 5L,
     Statistic = c(0.3, 56), P_Value = c(0.3968, 0.0079), P_Adjusted = c(0.3968, 0.0159),
-    Model_P = c(0.6, 6e-14), Min_Attainable_P = 0.0079, Exact = TRUE, Note = "",
+    Min_Attainable_P = 0.0079, Min_Attainable_P_Adjusted = 0.0158, Exact = TRUE, Note = "",
     stringsAsFactors = FALSE)
   pt
 }

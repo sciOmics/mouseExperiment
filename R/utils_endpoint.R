@@ -146,7 +146,7 @@ endpoint_volumes <- function(df,
       endpoint_method <- "last_obs"
     } else {
       lm_ <- me_endpoint_logmeans(em, arms, ep_day)
-      z <- stats::qnorm(0.975)
+      z <- stats::qt(0.975, em$df %||% Inf)   # R25.24
       group_means <- data.frame(
         Treatment   = arms,
         # exp() of a log-scale mean is a geometric mean -- the right centre
@@ -321,7 +321,10 @@ me_endpoint_model <- function(d, zero_floor = 2, volume_units = "mm3",
     n_prepalpable   = sum(prepalp),
     n_floored       = n_floored,
     day_range       = range(fd$Day),
-    day_mean        = day_mean
+    day_mean        = day_mean,
+    # R25.24: the reference distribution's df, animals - arms. Normal draws
+    # gave 90 % coverage at 5 animals per arm; a t reference 94-96 %.
+    df              = max(length(unique(fd$MouseKey)) - length(lev), 1L)
   ), class = "me_endpoint_model")
 }
 
@@ -356,7 +359,8 @@ me_endpoint_logmeans <- function(em, arms, t) {
 #' Draws of the endpoint model's fixed effects
 #'
 #' Parametric draws from the estimated sampling distribution of the fixed
-#' effects, beta ~ N(beta-hat, V). Any function of the arms' means, such as
+#' effects: a multivariate t with the model's df (animals - arms, R25.24)
+#' around beta-hat with scale V; normal for a model without df. Any function of the arms' means, such as
 #' TGI, the Bliss excess or an AUC, gets its interval by evaluating it on each
 #' draw. The interval then describes the reported estimate itself, which the
 #' previous bootstrap of last observations did not (R20.2), and needs no
@@ -377,6 +381,8 @@ me_beta_draws <- function(em, n, seed = NULL) {
       L <- t(eg$vectors %*% diag(sqrt(pmax(eg$values, 0)), p))
     }
     Z <- matrix(stats::rnorm(n * p), n, p)
+    df <- em$df %||% Inf
+    if (is.finite(df)) Z <- Z / sqrt(stats::rchisq(n, df) / df)
     sweep(Z %*% L, 2L, em$beta, "+")
   })
 }

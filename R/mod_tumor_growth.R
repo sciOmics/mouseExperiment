@@ -1164,6 +1164,21 @@ tumor_growth_server <- function(id, rv) {
         ),
         em("Intervals and p-values come from draws of the fitted model's coefficients.")
       )
+    } else if (identical(model_type, "lme4") && is.data.frame(res$growth_rate_estimates)) {
+      # R25.19: the growth-rate differences are the primary comparisons.
+      tab_info(
+        strong("Growth-rate differences "), "between arms: each arm's rate of tumor growth (the Treatment \u00d7 Day slope, per day on the analysis scale) against the reference's, the question the Treatment \u00d7 Day row of the ANOVA tests. Use the Analysis Parameters dropdown to switch between comparison types.",
+        tags$ul(
+          tags$li(strong("contrast"), " \u2014 the two groups being compared (\u2018Treatment \u2212 Reference\u2019 for Dunnett, \u2018A \u2212 B\u2019 for Tukey)."),
+          tags$li(strong("estimate"), " \u2014 the difference in growth rate, per day, on the analysis scale (log volume per day with the log transform). Negative values mean the first group grows more slowly."),
+          tags$li(strong("Lower / Upper 95% CI"), " \u2014 its interval, adjusted like the p-values (", em("CI_Adjustment"), " says how)."),
+          tags$li(strong("df, SE, t.ratio"), " \u2014 Satterthwaite or Kenward\u2013Roger degrees of freedom, the standard error and the t statistic."),
+          tags$li(strong("p.value"), " \u2014 ", p_value_help(res)),
+          tags$li(strong("Growth_Inhibition_Pct"), " \u2014 how much slower the arm grows than the reference, 100 \u00d7 (1 \u2212 arm rate / reference rate), on the scale of a TGI; above 100 means the tumors shrink. Its Lower / Upper bounds are an unadjusted 95% interval.")
+        ),
+        tags$p("Each arm's own growth rate is in the download (Growth rate by arm). Below the table: each arm's ",
+               strong("volume at the mean study day"), " against the reference, the comparison this table showed before version 0.68.0.")
+      )
     } else {
       tab_info(
         strong("Post-hoc pairwise contrasts "), "between treatment groups, computed from estimated marginal means (emmeans). Use the Analysis Parameters dropdown to switch between comparison types.",
@@ -1316,23 +1331,15 @@ tumor_growth_server <- function(id, rv) {
       p("It asks one question: does any arm's tumour growth differ from the others'? ",
         "A small p-value says at least one does; it does not say which.",
         if (!is.null(by_arm)) " The table below tests each arm against the reference."),
+      # R25.28: the randomisation p alone. The chi-square p shown beside it
+      # (R24.1) rejected a true null 41-48 % of the time when animals grow at
+      # different rates; the warning about the gap is gone with it.
       status_alert(sprintf(
-        "Randomisation p = %.4f (%s). The model's p-value for the same question (likelihood-ratio test) = %.3g.",
+        "Randomisation p = %.4f (%s).",
         pt$p_value,
         if (isTRUE(pt$exhaustive)) "exact \u2014 every assignment enumerated"
-        else paste0(pt$n_perm_converged, " permutations"),
-        pt$lrt_p_asymptotic),
+        else paste0(pt$n_perm_converged, " permutations")),
         if (pt$p_value < 0.05) "success" else "info"),
-      # R24.1: what the gap means, in plain words.
-      if (is.finite(pt$lrt_p_asymptotic) && pt$lrt_p_asymptotic > 0 &&
-          pt$p_value / pt$lrt_p_asymptotic > 100) {
-        status_alert(paste0(
-          "The two p-values differ by more than a factor of 100. The model's ",
-          "p-value rests on an approximation that holds only with many animals ",
-          "per arm; with groups this small it comes out too small. The ",
-          "randomisation p-value makes no such approximation: report it."),
-          "warning")
-      },
       floor_note,
       by_arm,
       p(class = "text-muted",
@@ -1393,10 +1400,12 @@ tumor_growth_server <- function(id, rv) {
                             "those comparisons.")
     }
 
-    # Add fold-change back-transform for LME4 log-scale models
+    # Add fold-change back-transform for LME4 log-scale models. R25.19: not
+    # for growth-rate differences, which carry their own inhibition columns.
     transform_used   <- rv$tg_results$transform_used  %||% "none"
     model_type_used  <- rv$tg_results$model_type_used %||% "lme4"
-    if (model_type_used == "lme4" && transform_used == "log") {
+    rate_table <- "Growth_Inhibition_Pct" %in% colnames(comp_df)
+    if (model_type_used == "lme4" && transform_used == "log" && !rate_table) {
       est_col <- intersect(c("estimate", "Estimate"), colnames(comp_df))[1]
       ic_c    <- resolve_interval_cols(comp_df, rv$tg_results)
       lo_col  <- ic_c$lower
@@ -1422,11 +1431,14 @@ tumor_growth_server <- function(id, rv) {
                          "t.ratio", "z.ratio",
                          "p.value",
                          "P_direction",
+                         "Growth_Inhibition_Pct", "Growth_Inhibition_Lower",
+                         "Growth_Inhibition_Upper",
                          "Fold_Change", "Fold_Change_Lower", "Fold_Change_Upper")
     ordered_cols <- intersect(preferred_order, colnames(comp_df))
     rest_cols    <- setdiff(colnames(comp_df), ordered_cols)
     comp_df      <- comp_df[, c(ordered_cols, rest_cols), drop = FALSE]
 
+    comp_df <- comp_df[, setdiff(colnames(comp_df), "Estimand"), drop = FALSE]
     comp_df <- format_df_for_display(comp_df)
     # R20.D44: comparisons_title() was computed and never shown.
     dt_table(comp_df, options = list(scrollX = TRUE, paging = FALSE, searching = FALSE),
@@ -1435,6 +1447,34 @@ tumor_growth_server <- function(id, rv) {
                 table_title))
   })
   
+  # R25.19: the comparison of volume at the mean study day, below the
+  # growth-rate differences (lme4).
+  output$tg_level_comparisons_ui <- renderUI({
+    res <- rv$tg_results
+    if (is.null(res) || isTRUE(res$error) || !is.data.frame(res$level_comparisons) ||
+        !nrow(res$level_comparisons)) return(NULL)
+    day <- res$level_comparisons$Day[1]
+    tagList(
+      tags$hr(),
+      h5(strong(sprintf("Volume at the mean study day (day %s)", format(round(day, 1))))),
+      p(class = "text-muted", style = "font-size:12px;",
+        "Each arm's model-predicted volume at that day against the reference",
+        if (identical(res$transform_used, "log"))
+          ": Ratio is the ratio of geometric means (below 1, smaller tumours), with its interval."
+        else ", on the analysis scale.",
+        " It answers a narrower question than the growth-rate differences above, and with ",
+        "few cages per arm has much less power."),
+      DT::DTOutput(session$ns("tg_level_comparisons_table")))
+  })
+  output$tg_level_comparisons_table <- DT::renderDT({
+    lc <- rv$tg_results$level_comparisons
+    req(is.data.frame(lc))
+    keep <- intersect(c("contrast", "Ratio", "Ratio_Lower", "Ratio_Upper", "estimate",
+                        "lower.CL", "upper.CL", "SE", "df", "t.ratio", "p.value"), names(lc))
+    dt_table(format_df_for_display(as.data.frame(lc)[, keep, drop = FALSE]),
+             options = list(scrollX = TRUE, paging = FALSE, searching = FALSE, dom = "t"))
+  })
+
   # Treatment effects table
   output$tg_effects_table <- DT::renderDT({
     req(rv$tg_results)
@@ -1800,7 +1840,7 @@ tg_perm_by_arm_ui <- function(pt) {
   fp <- function(x) if (is.na(x)) "" else format_pval(x)
   units <- if (identical(pt$unit, "cage")) "cages" else "animals"
   has_note <- any(nzchar(ba$Note))
-  head_cells <- c("Arm", "Randomisation p", "Holm-adjusted p", "Model p (likelihood ratio)",
+  head_cells <- c("Arm", "Randomisation p", "Holm-adjusted p",
                   "Smallest attainable p", paste(if (identical(pt$unit, "cage")) "Cages" else "Animals", "(arm + reference)"),
                   if (has_note) "Note")
   tagList(
@@ -1818,7 +1858,6 @@ tg_perm_by_arm_ui <- function(pt) {
           tags$td(ba$Treatment[i]),
           tags$td(fp(ba$P_Value[i])),
           tags$td(if (!is.na(adj) && adj < 0.05) strong(fp(adj)) else fp(adj)),
-          tags$td(fp(ba$Model_P[i])),
           tags$td(fp(ba$Min_Attainable_P[i])),
           tags$td(if (is.na(ba$N_Arm[i])) "" else paste(ba$N_Arm[i], "+", ba$N_Reference[i])),
           if (has_note) tags$td(ba$Note[i]))

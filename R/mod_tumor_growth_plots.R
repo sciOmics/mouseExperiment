@@ -664,7 +664,9 @@ add_tg_plots <- function(input, output, session, rv, ordered_tg_grps) {
     # Sqrt back-transform of a difference of sqrt(volume) has no clean
     # biological interpretation, so we deliberately skip it.
     transform_used <- rv$tg_results$transform_used %||% "none"
-    do_back        <- isTRUE(input$tg_opt_backtransform) && transform_used == "log"
+    # R25.19: growth-rate differences are not back-transformed to a fold change.
+    rate_diff      <- "Growth_Inhibition_Pct" %in% colnames(pc_df)
+    do_back        <- isTRUE(input$tg_opt_backtransform) && transform_used == "log" && !rate_diff
 
     if (do_back) {
       forest_df$Estimate <- exp(forest_df$Estimate)
@@ -721,13 +723,19 @@ add_tg_plots <- function(input, output, session, rv, ordered_tg_grps) {
                    else "Fold Change"
     } else {
       all_vals  <- c(non_ref$Estimate, non_ref$Lower, non_ref$Upper)
-      max_abs   <- ceiling(max(abs(all_vals), na.rm = TRUE))
+      # R25.19: growth-rate differences are fractions of a unit; ceiling() put
+      # them in a quarter of the plot.
+      max_raw   <- max(abs(all_vals), na.rm = TRUE)
+      max_abs   <- if (max_raw >= 1) ceiling(max_raw) else max(pretty(c(0, max_raw)))
       # Widen right margin when annotations are shown so text is not clipped
       x_lim     <- c(-max_abs, max_abs * if (any_ann) 1.55 else 1.20)
       x_breaks  <- pretty(c(-max_abs, max_abs), n = 6)
       x_breaks  <- x_breaks[x_breaks >= -max_abs & x_breaks <= max_abs]
       scale_tag <- scale_suffix(transform_used)
-      x_lab     <- if (isTRUE(using_dunnett))
+      x_lab     <- if (rate_diff) {
+                     paste0("Growth-rate difference per day",
+                            if (isTRUE(using_dunnett)) " (treatment \u2212 reference)", scale_tag)
+                   } else if (isTRUE(using_dunnett))
                      paste0("Mean Difference (treatment \u2212 reference)", scale_tag)
                    else paste0("Mean Difference", scale_tag)
     }

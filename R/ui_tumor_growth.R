@@ -680,7 +680,9 @@ tumorGrowthUI <- function(id) {
             shinycssloaders::withSpinner(
               DT::DTOutput(ns("tg_comparisons_table"))
             ),
-            downloadButton(ns("download_tg_comparisons"), "Download Comparisons")
+            downloadButton(ns("download_tg_comparisons"), "Download Comparisons"),
+            # R25.19: volume at the mean day, below the growth-rate differences.
+            uiOutput(ns("tg_level_comparisons_ui"))
           ),
           
           tabPanel("Treatment Effects",

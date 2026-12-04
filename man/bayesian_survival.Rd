@@ -30,7 +30,8 @@ bayesian_survival(
   verbose = FALSE,
   backend = c("rstan", "cmdstanr"),
   priors = NULL,
-  mcmc = NULL
+  mcmc = NULL,
+  control = list(adapt_delta = 0.95)
 )
 }
 \arguments{
@@ -138,6 +139,8 @@ override \code{prior_strength} and the \code{prior_*} arguments
 \item{mcmc}{Optional \code{\link{tg_mcmc}()} object overriding
 \code{n_chains}, \code{n_warmup}, \code{n_iter}, \code{seed} and
 \code{backend}.}
+
+\item{control}{Passed to Stan's sampler; see \code{\link[=bayesian_tumor_growth]{bayesian_tumor_growth()}}.}
 }
 \value{
 A named list:
