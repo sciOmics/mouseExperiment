@@ -2,13 +2,19 @@
 % Please edit documentation in R/app.R
 \name{dashboard_analytics}
 \alias{dashboard_analytics}
-\title{Whether this server records usage analytics}
+\title{The usage-analytics tracker this server asks for}
 \usage{
 dashboard_analytics()
 }
+\value{
+The tracker's \verb{<script>} tag, or \code{NULL}.
+}
 \description{
-Off unless the server asks for it (\code{MOUSEEXPERIMENT_ANALYTICS=true}, as on
-mouseexperiment.com, or \code{options(mouseExperiment.analytics = TRUE)}). A
-local run then loads nothing from the analytics server.
+The package names no analytics server. A server that records usage with
+Umami sets \code{MOUSEEXPERIMENT_ANALYTICS_SRC} to the URL of the tracker script
+and \code{MOUSEEXPERIMENT_ANALYTICS_ID} to the website id.
+\code{MOUSEEXPERIMENT_ANALYTICS_DOMAINS} (optional, comma-separated host names)
+limits counting to pages served under those names. Unless the first two are
+set, as on any local run, the dashboard loads no tracker.
 }
 \keyword{internal}

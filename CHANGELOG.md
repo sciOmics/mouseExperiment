@@ -11,6 +11,12 @@ The public repository and the package no longer carry details of the hosted serv
 internal working notes.
 
 ### Changed
+- **The analytics tracker comes from the server's settings.** The package no longer holds an
+  analytics address or website id. The dashboard adds the Umami tracker only when
+  `MOUSEEXPERIMENT_ANALYTICS_SRC` and `MOUSEEXPERIMENT_ANALYTICS_ID` are set, limited to
+  `MOUSEEXPERIMENT_ANALYTICS_DOMAINS` when that is set too. `MOUSEEXPERIMENT_ANALYTICS=true` and
+  `options(mouseExperiment.analytics = TRUE)` no longer do anything: a server must set the new
+  variables before it deploys this version.
 - **Link-preview tags** (Open Graph and Twitter) come from the server: the dashboard adds them only
   when `MOUSEEXPERIMENT_PUBLIC_URL` gives its public address. The package no longer names the
   hosted site in them.
