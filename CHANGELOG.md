@@ -29,7 +29,8 @@ The hosted app: privacy, limits and resilience (review items R25.7, R25.30 to R2
   hour (`mE.job_max_secs`).
 - **Cancelling a Bayesian fit stops its chains,** which kept running (1.6 GB) after the worker
   was stopped. A worker that dies mid-fit (out of memory) fails its job with a message, instead of
-  leaving it "running" and the queue stalled.
+  leaving it "running" and the queue stalled. A process that has exited counts as stopped even
+  when nothing has reaped it, as in a container started without an init process.
 - **Tumor Growth on the dashboard skips per-animal influence above 60 animals,** with a note: it
   refits the model once per animal (46 s at 300 animals, 11 minutes at 1,200).
   `tumor_growth_statistics()` has `influence_max_animals` (default `Inf`).

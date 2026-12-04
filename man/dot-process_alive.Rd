@@ -7,6 +7,10 @@
 .process_alive(pid)
 }
 \description{
-Is a process alive? (Signal 0; TRUE where that cannot be asked)
+A process that has exited but that no parent has reaped (a zombie) still
+answers signal 0. In a container with no init process nothing reaps a
+worker or a chain process once its own parent is gone, so a dead worker
+counted as running and a cancelled job's chains as still there. Such a
+process counts as dead.
 }
 \keyword{internal}

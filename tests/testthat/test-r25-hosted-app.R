@@ -149,6 +149,26 @@ test_that("R25.31, R25.30: a real worker: cancel, death and the time limit", {
   expect_match(j$error, "limit for one analysis")
 })
 
+test_that("R25.31: a process that has exited but was never reaped counts as dead", {
+  # In a container with no init process (CI's docker run), a killed worker
+  # stays a zombie, which still answers signal 0.
+  skip_on_cran()
+  skip_on_os("windows")
+  f <- tempfile()
+  system2("sh", c("-c", shQuote(paste0("sleep 0 & echo $! > ", f, "; exec sleep 5"))),
+          wait = FALSE)
+  for (i in 1:50) {
+    if (file.exists(f) && length(readLines(f, warn = FALSE))) break
+    Sys.sleep(0.1)
+  }
+  pid <- as.integer(readLines(f, warn = FALSE))
+  Sys.sleep(0.5)
+  skip_if_not(isTRUE(tools::pskill(pid, 0L)), "the child was reaped")
+  expect_identical(g(".process_state")(pid), "Z")
+  expect_false(g(".process_alive")(pid))
+  expect_true(g(".process_alive")(Sys.getpid()))
+})
+
 # ---- R25.32: influence above 60 animals ----------------------------------------
 
 test_that("R25.32: per-animal influence is left out above the limit, with a note", {
