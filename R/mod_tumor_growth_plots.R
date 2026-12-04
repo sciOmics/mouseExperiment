@@ -901,7 +901,8 @@ add_tg_plots <- function(input, output, session, rv, ordered_tg_grps) {
     !is.null(rv$tg_results) &&
       !isTRUE(rv$tg_results$error) &&
       (!is.null(rv$tg_results$diag_cooks_distance) ||
-       !is.null(rv$tg_results$diag_dfbetas))
+       !is.null(rv$tg_results$diag_dfbetas) ||
+       !is.null(rv$tg_results$influence_note))   # R25.32
   })
   shiny::outputOptions(output, "tg_show_influence", suspendWhenHidden = FALSE)
 
@@ -909,7 +910,8 @@ add_tg_plots <- function(input, output, session, rv, ordered_tg_grps) {
     req(rv$tg_results)
     cd <- rv$tg_results$diag_cooks_distance
     if (is.null(cd) || nrow(cd) == 0L)
-      return(dt_table(data.frame(Message = "Cook's distance not available")))
+      return(dt_table(data.frame(Message = rv$tg_results$influence_note %||%
+                                   "Cook's distance not available")))
     dt_table(format_df_for_display(as.data.frame(cd)),
               options = list(scrollX = TRUE, pageLength = 10),
               rownames = FALSE)

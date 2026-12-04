@@ -11,6 +11,10 @@ launch_surv_bayes_job <- function(sid, bayes_params,
     sid <- make_local_sid()
     rv$session_id <- sid
   }
+  if (job_queue_full()) {   # R25.30
+    rv$surv_running <- FALSE
+    return(invisible(notify_queue_full()))
+  }
   # R20.D7: one Bayesian fit per browser at a time.
   if (!is.null(busy <- active_job(sid))) {
     rv$surv_running <- FALSE

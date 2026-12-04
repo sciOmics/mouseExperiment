@@ -635,6 +635,11 @@ tgs_compute_auc <- function(auc_df, id_column, treatment_column, cage_column,
 #'        for statistical comparisons. If NULL, the first treatment group alphabetically will be used.
 #' @param return_model Boolean. Should the full fitted model be returned? Default is TRUE.
 #' @param include_diagnostics Boolean. Should model diagnostic information be included? Default is TRUE.
+#' @param influence_max_animals With `include_diagnostics`, the most animals
+#'   for which the per-animal influence measures (Cook's distance, DFBETAS)
+#'   are computed: each needs a refit. Above it they are left out, and
+#'   `influence_note` says so. Default `Inf`; the dashboard uses 60
+#'   (CODE_REVIEW.md R25.32).
 #' @param plots Boolean. Should standard plots be generated and returned? Default is TRUE.
 #' @param verbose Boolean. Should detailed information be printed during analysis? Default is FALSE.
 #' @param necrotic_column Optional. Name of a column flagging necrotic
@@ -778,7 +783,8 @@ tumor_growth_statistics <- function(df,
                                   seed = NULL,
                                   permutation_test = NULL,
                                   volume_units = c("mm3", "cm3"),
-                                  zero_floor = NULL) {
+                                  zero_floor = NULL,
+                                  influence_max_animals = Inf) {
   # Check for required packages
   
   # Match arguments
@@ -1296,7 +1302,19 @@ tumor_growth_statistics <- function(df,
     # CODE_REVIEW.md DIAGNOSTICS gap (13) — LMM influence diagnostics
     # (Cook's distance + DFBETAS). Refits the model leaving each observation
     # out; can be slow on large designs, so gated on include_diagnostics.
-    lmm_infl <- if (include_diagnostics) build_lmm_influence(model, groups = id_column) else NULL
+    # R25.32: one refit per animal: 46 s at 300 animals and 11 min at 1,200 in
+    # the dashboard's Shiny process. Above `influence_max_animals` it is left out
+    # with a note.
+    n_animals_fit <- tryCatch(as.integer(lme4::ngrps(model)[[id_column]]),
+                              error = function(e) NA_integer_)
+    skip_influence <- isTRUE(n_animals_fit > influence_max_animals)
+    lmm_infl <- if (include_diagnostics && !skip_influence) {
+      build_lmm_influence(model, groups = id_column)
+    } else NULL
+    influence_note <- if (include_diagnostics && skip_influence) sprintf(paste0(
+      "Influence (Cook's distance, DFBETAS) was not computed: it refits the model once ",
+      "per animal, and this study has %d animals (the limit is %s). Run ",
+      "tumor_growth_statistics() in R for it."), n_animals_fit, format(influence_max_animals))
 
     # CODE_REVIEW.md R3.17 / G.2 — report the cage-level intraclass correlation
     # so the reader can see how much the clustering mattered. The design effect
@@ -1399,6 +1417,7 @@ tumor_growth_statistics <- function(df,
       diag_re_qq_plot          = diag_re_qq_plot,
       diag_cooks_distance      = if (!is.null(lmm_infl)) lmm_infl$cooks_distance,
       diag_dfbetas             = if (!is.null(lmm_infl)) lmm_infl$dfbetas,
+      influence_note           = influence_note,   # R25.32
       data_summary = data_summary,
       plots = plots_list,
       permutation_test = perm_result,

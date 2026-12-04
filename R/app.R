@@ -316,6 +316,15 @@ dashboard_app <- function() {
           " All results must be independently validated before use in publications, reports,",
           " regulatory submissions, clinical decisions, or any other application."
         ),
+        # R25.7: what happens to uploaded data, and the private alternative.
+        shiny::p(
+          shiny::strong("Your data."), " An uploaded file stays in your session: it is",
+          " not saved on the server, it is not shared with other users, and it goes when",
+          " the session ends. For unpublished or confidential studies, run the dashboard on",
+          " your own computer instead: install the mouseExperiment R package and run",
+          " ", shiny::code("run_dashboard()"), "; nothing then leaves your computer.",
+          " Privacy under About gives the detail."
+        ),
         shiny::p(
           "By clicking ", shiny::strong("I Understand"),
           ", you acknowledge that you have read this disclaimer and accept full responsibility",

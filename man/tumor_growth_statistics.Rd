@@ -31,7 +31,8 @@ tumor_growth_statistics(
   seed = NULL,
   permutation_test = NULL,
   volume_units = c("mm3", "cm3"),
-  zero_floor = NULL
+  zero_floor = NULL,
+  influence_max_animals = Inf
 )
 }
 \arguments{
@@ -176,6 +177,12 @@ negative) volume, in the volume column's units. Default \code{NULL}: 2 mm3
 reported as \code{zero_floor} in the result. Until v0.30.0 zeros became
 half the smallest positive volume in the data, so one small reading in one
 arm changed another arm's estimate (CODE_REVIEW.md R20.32).}
+
+\item{influence_max_animals}{With \code{include_diagnostics}, the most animals
+for which the per-animal influence measures (Cook's distance, DFBETAS)
+are computed: each needs a refit. Above it they are left out, and
+\code{influence_note} says so. Default \code{Inf}; the dashboard uses 60
+(CODE_REVIEW.md R25.32).}
 }
 \value{
 A list containing the following components:

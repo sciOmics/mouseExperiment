@@ -149,7 +149,7 @@ data_upload_server <- function(id, rv) {
                else earliest_study_date(result$data, rv$detected_cols$date),
       column = rv$detected_cols$date))
 
-    log_upload(session, chosen$label, nrow(result$data), ncol(result$data))
+    log_upload(session, chosen$label, nrow(result$data), ncol(result$data), demo = TRUE)
 
     # Track demo data loading with Umami
     shinyjs::runjs(sprintf("window.trackDemoDataLoaded(%s); window.trackDataUpload('csv', %d, %d);",
@@ -431,7 +431,7 @@ data_upload_server <- function(id, rv) {
         date_calc_error(NULL)
         date_calc_info(sd[c("layout", "reason", "notes")])
       }, error = function(e) {
-        message("[TG Preview] Date calculation failed: ", conditionMessage(e))
+        message("[TG Preview] Date calculation failed (", log_condition(e), ")")
         date_calc_error(conditionMessage(e))
         date_calc_info(NULL)
       })
@@ -454,7 +454,7 @@ data_upload_server <- function(id, rv) {
           formula       = input$volume_formula
         )
       }, error = function(e) {
-        message("[TG Preview] Volume calculation failed: ", conditionMessage(e))
+        message("[TG Preview] Volume calculation failed (", log_condition(e), ")")
       })
     }
 
@@ -711,19 +711,25 @@ data_upload_server <- function(id, rv) {
   output$data_table <- DT::renderDT({
     req(rv$data_valid)
     tr   <- transposed_rows()
-    opts <- list(scrollX = TRUE, scrollY = "600px", paging = FALSE, dom = "ti")
+    d    <- preview_data()
+    # R25.33: paged, so a large file is not sent to the browser whole. The
+    # swapped rows are marked by a hidden column, since a page's row index is
+    # no longer the row's index in the data.
+    opts <- list(scrollX = TRUE, paging = TRUE, pageLength = 25, dom = "tip")
     if (length(tr) > 0) {
-      js_idx <- paste(tr - 1L, collapse = ",")
+      d$.Swapped <- seq_len(nrow(d)) %in% tr
+      hidden <- ncol(d) - 1L + as.integer(isTRUE(me_named_rows(d)))
+      opts$columnDefs <- list(list(visible = FALSE, targets = hidden))
       opts$rowCallback <- DT::JS(sprintf(
-        "function(row, data, displayNum, displayIndex, dataIndex) {
-           if ([%s].indexOf(dataIndex) >= 0) {
+        "function(row, data) {
+           if (data[%d] === true) {
              $(row).css({'background-color': '#fff3cd', 'font-weight': 'bold'});
              $(row).attr('title',
                'Auto-corrected: width exceeded length \\u2014 dimensions were swapped before volume calculation');
            }
-         }", js_idx))
+         }", hidden))
     }
-    dt_table(preview_data(), options = opts)
+    dt_table(d, options = opts)
   })
   
   output$download_preview_data <- downloadHandler(

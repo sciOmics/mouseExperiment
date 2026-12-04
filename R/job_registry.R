@@ -178,12 +178,106 @@ jobs_ahead <- function(sid, job_id) {
 # Interrupt a running future and release its worker. future counts a
 # cancelled future's worker as busy until the future is queried, so it is
 # queried here; otherwise the next fit waited for the cancelled one anyway.
-.cancel_future <- function(f) {
+# R25.31: and the processes the job started. Cancelling a 4-chain fit
+# killed the worker but left its chain processes running (1.6 GB, minutes
+# later): rstan starts its chains as separate R processes that are not the
+# worker's children once launched, so the job marks its environment
+# (MOUSEEXPERIMENT_JOB), which they inherit, and they are found by that.
+.cancel_future <- function(f, tag = NULL) {
   if (!inherits(f, "Future")) return(invisible(NULL))
+  started <- .tagged_processes(tag)
   tryCatch(future::cancel(f, interrupt = TRUE), error = function(e) NULL)
+  .kill_processes(unique(c(started, .tagged_processes(tag))))
   tryCatch(future::resolved(f), error = function(e) NULL)
   tryCatch(future::value(f), error = function(e) NULL)
   invisible(NULL)
+}
+
+#' The worker process that runs a job, from the file it wrote at the start
+#' @param job A registry entry.
+#' @return The PID, or NA (not started, sequential plan, or unreadable).
+#' @keywords internal
+.job_worker_pid <- function(job) {
+  f <- job$pidfile
+  if (is.null(f) || !file.exists(f)) return(NA_integer_)
+  pid <- suppressWarnings(as.integer(readLines(f, n = 1L, warn = FALSE)))
+  if (!length(pid) || is.na(pid) || pid == Sys.getpid()) NA_integer_ else pid
+}
+
+#' The processes a job started, by the mark in their environment
+#'
+#' On Linux from `/proc/<pid>/environ`; on macOS from `ps -E`. Only
+#' processes started after the job set the mark carry it, so the worker
+#' itself is not among them.
+#' @param tag The job's mark (its id), or NULL.
+#' @return Integer PIDs (empty on Windows, or with none).
+#' @keywords internal
+.tagged_processes <- function(tag) {
+  if (is.null(tag) || !nzchar(tag) || .Platform$OS.type != "unix") return(integer(0))
+  needle <- paste0("MOUSEEXPERIMENT_JOB=", tag)
+  pids <- if (file.exists("/proc/self/environ")) {
+    ids <- suppressWarnings(as.integer(list.files("/proc", pattern = "^[0-9]+$")))
+    ids[vapply(ids, function(p) {
+      env <- tryCatch(readBin(file.path("/proc", p, "environ"), "raw", 262144L),
+                      error = function(e) raw(0), warning = function(w) raw(0))
+      length(grepRaw(needle, env, fixed = TRUE)) > 0L
+    }, logical(1))]
+  } else {
+    out <- tryCatch(suppressWarnings(system2("ps", c("-wwE", "-x", "-o", "pid=,command="),
+                                             stdout = TRUE, stderr = FALSE)),
+                    error = function(e) character(0))
+    suppressWarnings(as.integer(sub("^\\s*([0-9]+).*$", "\\1",
+                                    out[grepl(needle, out, fixed = TRUE)])))
+  }
+  setdiff(pids[!is.na(pids)], Sys.getpid())
+}
+
+#' Stop processes: TERM, then KILL those still there
+#' @keywords internal
+.kill_processes <- function(pids) {
+  pids <- setdiff(as.integer(pids), Sys.getpid())
+  if (!length(pids)) return(invisible(0L))
+  tools::pskill(pids, tools::SIGTERM)
+  Sys.sleep(0.2)
+  alive <- pids[vapply(pids, .process_alive, logical(1))]
+  if (length(alive)) tools::pskill(alive, tools::SIGKILL)
+  invisible(length(pids))
+}
+
+#' Is a process alive? (Signal 0; TRUE where that cannot be asked)
+#'
+#' A process that has exited but that no parent has reaped (a zombie) still
+#' answers signal 0. In a container with no init process nothing reaps a
+#' worker or a chain process once its own parent is gone, so a dead worker
+#' counted as running and a cancelled job's chains as still there. Such a
+#' process counts as dead.
+#' @keywords internal
+.process_alive <- function(pid) {
+  if (is.na(pid)) return(TRUE)
+  if (.Platform$OS.type != "unix") return(TRUE)
+  if (!isTRUE(suppressWarnings(tools::pskill(pid, 0L)))) return(FALSE)
+  !(.process_state(pid) %in% c("Z", "X"))
+}
+
+#' A process's state letter (R, S, Z, ...), or NA if it cannot be read
+#'
+#' From `/proc/<pid>/stat` on Linux, from `ps` elsewhere.
+#' @keywords internal
+.process_state <- function(pid) {
+  stat <- file.path("/proc", pid, "stat")
+  line <- if (file.exists("/proc/self/stat")) {
+    tryCatch(readLines(stat, n = 1L, warn = FALSE),
+             error = function(e) character(0), warning = function(w) character(0))
+  } else {
+    tryCatch(suppressWarnings(system2("ps", c("-o", "stat=", "-p", as.integer(pid)),
+                                      stdout = TRUE, stderr = FALSE)),
+             error = function(e) character(0))
+  }
+  if (!length(line) || !nzchar(line[1L])) return(NA_character_)
+  # In /proc/<pid>/stat the command name, in parentheses, may hold spaces or
+  # ")": the state is the field after the last ")".
+  st <- trimws(sub("^.*\\)", "", line[1L]))
+  substr(st, 1L, 1L)
 }
 
 .free_workers <- function() {
@@ -238,12 +332,27 @@ jobs_ahead <- function(sid, job_id) {
   # Base functions only, so the worker needs no namespace to run it.
   prefer_oom_kill <- .prefer_oom_kill
   environment(prefer_oom_kill) <- baseenv()
+  # R25.31: the worker says which process it is, so a cancel can stop the
+  # processes it starts, and a worker that died can be noticed.
+  pidfile <- tempfile("mE-job-", fileext = ".pid")
+  .registry_set(job$sid, job$id, "pidfile", pidfile)
   f <- tryCatch(
-    future::future(quote({ prefer_oom_kill(main_pid); do.call(fun, args) }),
+    future::future(quote({
+                     try(writeLines(as.character(Sys.getpid()), pidfile), silent = TRUE)
+                     # Processes the job starts (rstan's chains) inherit the
+                     # mark, so a cancel can find them (R25.31).
+                     if (Sys.getpid() != main_pid) {
+                       Sys.setenv(MOUSEEXPERIMENT_JOB = job_tag)
+                       on.exit(Sys.unsetenv("MOUSEEXPERIMENT_JOB"), add = TRUE)
+                     }
+                     prefer_oom_kill(main_pid)
+                     do.call(fun, args)
+                   }),
                    substitute = FALSE,
                    globals  = list(fun = task$fun, args = task$args,
                                    prefer_oom_kill = prefer_oom_kill,
-                                   main_pid = Sys.getpid()),
+                                   main_pid = Sys.getpid(), pidfile = pidfile,
+                                   job_tag = job$id),
                    packages = task$packages,
                    seed     = TRUE),
     error = function(e) e)
@@ -264,11 +373,46 @@ jobs_ahead <- function(sid, job_id) {
   f <- job$future
   if (!inherits(f, "Future")) return(invisible(NULL))
   if (!isTRUE(tryCatch(future::resolved(f), error = function(e) TRUE))) {
+    pid <- .job_worker_pid(job)
+    # R25.31: a worker killed mid-fit (out of memory) left its job "running"
+    # and the queue stalled.
+    if (!is.na(pid) && !.process_alive(pid)) {
+      .fail_running_job(job, paste0(
+        "The background worker stopped before the analysis finished, probably ",
+        "because it ran out of memory. Try again with fewer chains or iterations, ",
+        "or run the dashboard on your own computer."))
+      return(invisible(NULL))
+    }
+    # R25.30: a wall-clock limit per job, so one job cannot hold the worker
+    # for hours.
+    limit <- getOption("mE.job_max_secs", as.numeric(Sys.getenv("MOUSEEXPERIMENT_JOB_MAX_SECS", "3600")))
+    started <- job$started_at
+    if (is.finite(limit) && limit > 0 && !is.na(started) &&
+        as.numeric(difftime(Sys.time(), started, units = "secs")) > limit) {
+      .fail_running_job(job, sprintf(paste0(
+        "The analysis was stopped after %s minutes, the limit for one analysis on ",
+        "this server. Use fewer iterations, permutations or simulations, or run the ",
+        "dashboard on your own computer."), format(round(limit / 60, 1))))
+      return(invisible(NULL))
+    }
     return(invisible(NULL))
   }
   out <- tryCatch(
     list(ok = TRUE, value = suppressWarnings(suppressMessages(future::value(f)))),
-    error = function(e) list(ok = FALSE, msg = conditionMessage(e)))
+    error = function(e) list(ok = FALSE, msg = conditionMessage(e),
+                             interrupted = inherits(e, "FutureInterruptError")))
+  # R25.31: a worker that died (out of memory) says so in plain words. future
+  # reports a worker it lost as interrupted; a job cancelled here is no longer
+  # "running" and is left alone below.
+  pid <- .job_worker_pid(job)
+  if (!isTRUE(out$ok) &&
+      (isTRUE(out$interrupted) || (!is.na(pid) && !.process_alive(pid)))) {
+    .kill_processes(.tagged_processes(job$id))
+    out$msg <- paste0(
+      "The background worker stopped before the analysis finished, probably ",
+      "because it ran out of memory. Try again with fewer chains or iterations, ",
+      "or run the dashboard on your own computer.")
+  }
   cur <- get_job(job$sid, job$id)
   if (is.null(cur) || !identical(cur$status, "running")) return(invisible(NULL))
   if (isTRUE(out$ok)) {
@@ -280,6 +424,45 @@ jobs_ahead <- function(sid, job_id) {
   }
   .registry_set(job$sid, job$id, "completed_at", Sys.time())
   .registry_set(job$sid, job$id, "future", NULL)
+  invisible(NULL)
+}
+
+#' End a running job as failed, stopping its worker and what it started
+#' @keywords internal
+.fail_running_job <- function(job, msg) {
+  .cancel_future(job$future, job$id)
+  .registry_set(job$sid, job$id, "status",       "failed")
+  .registry_set(job$sid, job$id, "error",        msg)
+  .registry_set(job$sid, job$id, "completed_at", Sys.time())
+  .registry_set(job$sid, job$id, "future",       NULL)
+  invisible(NULL)
+}
+
+#' Is the server's queue full?
+#'
+#' CODE_REVIEW.md R25.30: one job per browser was the only limit, so many
+#' browsers could fill the queue. A global cap: `mE.job_queue_cap` (or the
+#' environment variable `MOUSEEXPERIMENT_JOB_QUEUE_CAP`), default 8 queued or
+#' running jobs.
+#' @return TRUE when no further job should be queued.
+#' @keywords internal
+job_queue_full <- function() {
+  cap <- getOption("mE.job_queue_cap",
+                   suppressWarnings(as.numeric(Sys.getenv("MOUSEEXPERIMENT_JOB_QUEUE_CAP", "8"))))
+  if (!is.finite(cap) || cap <= 0) return(FALSE)
+  n <- 0L
+  for (bucket in .job_registry$sessions) for (job in bucket) {
+    if (job$status %in% c("queued", "running")) n <- n + 1L
+  }
+  n >= cap
+}
+
+#' The notification when the queue is full
+#' @keywords internal
+notify_queue_full <- function() {
+  shiny::showNotification(paste0(
+    "The server's queue of background analyses is full. Try again in a few minutes, ",
+    "or run the dashboard on your own computer."), type = "warning", duration = 10)
   invisible(NULL)
 }
 
@@ -359,7 +542,7 @@ cancel_job <- function(sid, job_id) {
   if (is.null(cur)) return(FALSE)
   if (cur$status %in% c("completed", "failed", "cancelled")) return(FALSE)
   if (inherits(cur$future, "Future")) {
-    .cancel_future(cur$future)
+    .cancel_future(cur$future, cur$id)
   }
   .registry_set(sid, job_id, "status",       "cancelled")
   .registry_set(sid, job_id, "completed_at", Sys.time())
@@ -420,7 +603,7 @@ evict_stale_jobs <- function(max_done_age = 1800, max_run_age = 14400) {
     # An evicted fit that is still running would keep the worker busy.
     for (job in bucket[!keep]) {
       if (inherits(job$future, "Future")) {
-        .cancel_future(job$future)
+        .cancel_future(job$future, job$id)
       }
     }
     bucket <- bucket[keep]
@@ -439,7 +622,7 @@ evict_stale_jobs <- function(max_done_age = 1800, max_run_age = 14400) {
 .reset_job_registry <- function() {
   for (bucket in .job_registry$sessions) for (job in bucket) {
     if (inherits(job$future, "Future")) {
-      .cancel_future(job$future)
+      .cancel_future(job$future, job$id)
     }
   }
   if (is.function(.job_registry$pump)) .job_registry$pump()

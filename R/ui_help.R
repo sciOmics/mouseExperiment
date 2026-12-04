@@ -419,14 +419,30 @@ citationUI <- function() {
     fluidRow(
       column(12,
         wellPanel(
-          h4(icon("chart-simple"), " Usage analytics"),
-          p("A server can record usage; the hosted dashboard does. It counts page views and ",
-            "which features are used, with self-hosted Umami analytics: no cookies, and ",
-            "nothing sent to a third party. A dashboard run on your own computer records nothing. ",
-            "Events carry only the analysis type, the method, counts such as the number ",
-            "of rows, and yes/no flags. They never include your data, file names, column ",
-            "names, treatment names or error messages. Uploaded data stays in your ",
-            "session on this server.")
+          h4(icon("lock"), " Privacy"),
+          # R25.7: what is kept, where, and for how long.
+          tags$ul(
+            tags$li(strong("Your data"), " is held in memory for your session only. While a ",
+                    "background analysis runs, the background worker holds a copy; its result ",
+                    "is kept for 30 minutes after it finishes, so you can come back to it. ",
+                    "Temporary files (a run's history, a download being built) are deleted ",
+                    "when the session ends. Nothing is shared with other users."),
+            tags$li(strong("Compiled models"), " are kept, so a later fit with the same ",
+                    "structure starts sooner; they hold no data, labels or names from the ",
+                    "study they were first fitted to."),
+            tags$li(strong("One cookie"), " identifies your session, so your background ",
+                    "analyses stay yours; it lasts 24 hours and is not used for tracking."),
+            tags$li(strong("The server's logs"), " record events (an upload, an analysis started ",
+                    "or finished), with counts of rows and columns, a fingerprint of the file ",
+                    "name and the type of any error; never your data, file names, column or ",
+                    "treatment names, or error messages."),
+            tags$li(strong("Usage counts."), " The hosted dashboard counts page views and which ",
+                    "features are used, with self-hosted Umami analytics: no cookies, and nothing ",
+                    "sent to a third party. Events carry only the analysis type, the method, ",
+                    "counts and yes/no flags."),
+            tags$li(strong("On your own computer"), " (", code("run_dashboard()"),
+                    ") nothing is recorded or sent anywhere: the place for unpublished or confidential studies.")
+          )
         )
       )
     )

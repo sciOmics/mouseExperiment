@@ -99,7 +99,10 @@ script_prep_lines <- function(prep, var) {
   }))
   c("# ---- From your original file ----------------------------------------------",
     "# The dashboard's preparation, replayed with the package from the file you",
-    sprintf("# uploaded (%s), which is %s here.", prep$source$name, path),
+    # R25.30 (review 10.5): a file name with a line break in it could put text
+    # outside this comment; control characters are dropped.
+    sprintf("# uploaded (%s), which is %s here.",
+            gsub("[[:cntrl:]]", "", prep$source$name), path),
     if (!is.null(prep$source$sheet)) {
       sprintf('prepared <- read_study_excel("%s", sheet = %s)', path,
               script_value(prep$source$sheet))

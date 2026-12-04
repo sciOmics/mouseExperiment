@@ -948,9 +948,7 @@ me_brm <- function(formula, data, prior, stanvars = NULL, family = NULL,
 #' @noRd
 #' @keywords internal
 me_model_cache_put <- function(key, fit, disk = FALSE) {
-  template <- fit
-  # The compiled model is all a later update() needs; the draws are dropped.
-  template$fit@sim$samples <- NULL
+  template <- me_model_template(fit)
   assign(key, list(template = template, cached_at = Sys.time()),
          envir = .me_model_cache)
   if (isTRUE(disk)) me_model_cache_write(key, template)   # R23.29
@@ -963,6 +961,67 @@ me_model_cache_put <- function(key, fit, disk = FALSE) {
        envir = .me_model_cache)
   }
   invisible(NULL)
+}
+
+#' A cached model without the study it was fitted to
+#'
+#' CODE_REVIEW.md R25.7: the cached fit dropped only the draws. It kept the
+#' data (every row: volume, arm, day, animal key, cage), the animal and cage
+#' names again in `ranef`, `basis` and the parameter names, and the fitting
+#' function's frame in the formula's environment. On the server the cache is a
+#' volume that outlives deploys, so users' studies stayed on disk. A later fit
+#' needs only the compiled model and the model's structure: `update(newdata =)`
+#' rebuilds everything else from the new data, with identical draws.
+#'
+#' @param fit A brmsfit.
+#' @return The brmsfit, with two placeholder rows for data, no draws, no
+#'   parameter names, levels, basis or stanvars, and formula environments set to
+#'   the base environment.
+#' @noRd
+me_model_template <- function(fit) {
+  t <- fit
+  t$fit@sim$samples <- NULL
+  t$fit@sim$fnames_oi <- character(0)
+  t$fit@inits <- list()
+  # Two placeholder rows of the same column types: no value, label or level
+  # from the study.
+  d <- fit$data
+  t$data <- as.data.frame(lapply(d, function(x) {
+    if (is.factor(x)) factor(c("a", "b"))
+    else if (is.character(x)) c("a", "b")
+    else if (is.logical(x)) c(FALSE, TRUE)
+    else if (is.numeric(x)) c(0, 1)
+    else x[1:2]
+  }), stringsAsFactors = FALSE, optional = TRUE)
+  t$basis <- NULL
+  t$stanvars <- NULL
+  if (!is.null(t$ranef)) {
+    attr(t$ranef, "levels") <- NULL
+    t$ranef <- me_strip_env(t$ranef)
+  }
+  # The priors name the arms in their coefficients ("b_TreatmentDrug A"); a
+  # later fit passes its own priors.
+  if (is.data.frame(t$prior) && "coef" %in% names(t$prior)) {
+    t$prior$coef <- ""
+    t$prior <- t$prior[!duplicated(t$prior[setdiff(names(t$prior), "prior")]), , drop = FALSE]
+  }
+  t$formula <- me_strip_env(t$formula)
+  t
+}
+
+#' Formulas without their environments, recursively
+#' @noRd
+me_strip_env <- function(x) {
+  if (inherits(x, "formula")) {
+    environment(x) <- baseenv()
+    return(x)
+  }
+  if (is.list(x)) {
+    a <- attributes(x)
+    x <- lapply(x, me_strip_env)
+    attributes(x) <- a
+  }
+  x
 }
 
 #' Empty the compiled-model cache

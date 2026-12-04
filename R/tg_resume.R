@@ -20,6 +20,10 @@ launch_tg_bayes_job <- function(sid, bayes_params,
     sid <- make_local_sid()
     rv$session_id <- sid
   }
+  if (job_queue_full()) {   # R25.30
+    rv$tg_running <- FALSE
+    return(invisible(notify_queue_full()))
+  }
   # R20.D7: one Bayesian fit per browser at a time. Repeated clicks used to
   # queue several full fits on the one worker.
   if (!is.null(busy <- active_job(sid))) {

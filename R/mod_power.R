@@ -677,7 +677,7 @@ power_server <- function(id, rv) {
       # R20.D17: plan against the analysis that will be run -- k - 1
       # vs-control comparisons with a correction -- and against attrition.
       p_adj   <- input$pw_ap_p_adjust %||% "bonferroni"
-      n_comp  <- max(1L, as.integer(input$pw_ap_n_comparisons %||% (n_groups - 1L)))
+      n_comp  <- clamp_count(input$pw_ap_n_comparisons, 1, 20, n_groups - 1L)   # R25.30
       dropout <- min(max(as.numeric(input$pw_ap_dropout %||% 0), 0), 90) / 100
 
       show_analysis_modal("Computing a priori power\u2026", "Results will appear automatically when complete.")
@@ -807,7 +807,7 @@ power_server <- function(id, rv) {
 
       tp_start    <- input$pw_lmm_day_start    %||% 0
       tp_interval <- input$pw_lmm_day_interval %||% 1
-      n_tp        <- input$pw_lmm_n_timepoints %||% 15
+      n_tp        <- clamp_count(input$pw_lmm_n_timepoints, 2, 100, 15)   # R25.30
       timepoints  <- seq(tp_start, by = tp_interval, length.out = n_tp)
 
       # R20.D6: on the background worker. Run in the Shiny process it froze
@@ -815,7 +815,7 @@ power_server <- function(id, rv) {
       # and the Power tab is open before any upload.
       sim_args <- list(
         n_per_group         = n_per_grp_lmm,
-        n_groups            = as.integer(input$pw_lmm_n_groups %||% 2),
+        n_groups            = clamp_count(input$pw_lmm_n_groups, 2, 8, 2),
         baseline_volume     = input$pw_lmm_baseline_mean %||% 100,
         baseline_sd         = input$pw_lmm_baseline_sd   %||% 20,
         # These fallbacks must stay on the log scale. They previously read
@@ -834,7 +834,7 @@ power_server <- function(id, rv) {
           if (length(dl) != 1L || is.na(dl) || dl <= 0) Inf else dl
         },
         alpha               = alpha_vals,
-        n_simulations       = as.integer(input$pw_lmm_n_sims %||% 500),
+        n_simulations       = clamp_count(input$pw_lmm_n_sims, 50, 2000, 500),
         # R20-AA: seeded like the other resampling analyses, so a rerun, and
         # the R script, give the same power. It drew a new stream each run.
         seed                = 20260730L

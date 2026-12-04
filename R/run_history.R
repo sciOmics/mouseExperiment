@@ -113,7 +113,9 @@ history_save <- function(session, rv, module) {
   snap <- list(result = res,
                fields = shiny::isolate(stats::setNames(lapply(m$fields, function(f) rv[[f]]), m$fields)))
   file <- file.path(h$dir, sprintf("run_%03d.rds", id))
-  saveRDS(snap, file)
+  # R25.33: uncompressed, so a large run is written in a second, not 20 s of
+  # the Shiny process (a 53 MB file); the directory goes when the session ends.
+  saveRDS(snap, file, compress = FALSE)
   rec <- res$call_record %||% res$call_records[[1]]
   # The same run seen again (put back after a download of several runs, or
   # completed by its randomisation test): its file is updated, its entry
@@ -131,6 +133,14 @@ history_save <- function(session, rv, module) {
   } else {
     h$entries[[length(h$entries) + 1L]] <- entry
     h$next_id <- h$next_id + 1L
+  }
+  # R25.33: runs per session were uncapped. The oldest go past
+  # `mE.history_max_runs` (default 20).
+  cap <- getOption("mE.history_max_runs", 20L)
+  if (length(h$entries) > cap) {
+    old <- h$entries[seq_len(length(h$entries) - cap)]
+    for (e in old) unlink(e$file)
+    h$entries <- h$entries[-seq_len(length(h$entries) - cap)]
   }
   h$changed(h$changed() + 1L)
   invisible(entry)

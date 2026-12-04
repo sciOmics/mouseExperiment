@@ -904,6 +904,17 @@ validate_uploaded_file <- function(file_path, file_ext, sheet = 1, reshape = TRU
     }
     if (!is.data.frame(data)) return(fail("Loaded file is not a data frame."))
     if (nrow(data) == 0) return(fail("Data frame is empty."))
+    # R25.33: a bound on study size. A 90,600-row file grew the session by
+    # 325 MB; a study is rarely more than a few thousand rows.
+    lim <- upload_limits()
+    if (nrow(data) > lim$rows || ncol(data) > lim$cols) {
+      return(fail(sprintf(paste0(
+        "The file has %s rows and %d columns; this dashboard takes at most %s rows ",
+        "and %d columns. For a larger study, run the analyses in R, or the dashboard ",
+        "on your own computer with a higher limit (options(mouseExperiment.max_rows = ...))."),
+        format(nrow(data), big.mark = ","), ncol(data), format(lim$rows, big.mark = ","),
+        lim$cols)))
+    }
     # R25.9/R25.10: what reading decided or dropped, and columns that look
     # numeric but contain text.
     notes <- attr(data, "notes") %||% character(0)
@@ -1221,4 +1232,21 @@ drilldown_plot <- function(data, rates, rows, id_col, tx_col, time_col, vol_col,
       "Growth rate %.4f log volume per day (%.2fx daily fold change). Grey dashed = the arm's mean.",
       rates$growth_rate[rows[1]], exp(rates$growth_rate[rows[1]])))
   p
+}
+
+#' The largest upload the dashboard takes
+#'
+#' CODE_REVIEW.md R25.33. Rows from `mouseExperiment.max_rows` or the
+#' environment variable `MOUSEEXPERIMENT_MAX_ROWS` (default 100,000); columns
+#' from `mouseExperiment.max_cols` or `MOUSEEXPERIMENT_MAX_COLS` (default 200).
+#' @return list(rows, cols).
+#' @keywords internal
+upload_limits <- function() {
+  get <- function(opt, env, default) {
+    v <- getOption(opt, suppressWarnings(as.numeric(Sys.getenv(env, ""))))
+    v <- suppressWarnings(as.numeric(v))
+    if (length(v) != 1L || !is.finite(v) || v <= 0) default else v
+  }
+  list(rows = get("mouseExperiment.max_rows", "MOUSEEXPERIMENT_MAX_ROWS", 100000),
+       cols = get("mouseExperiment.max_cols", "MOUSEEXPERIMENT_MAX_COLS", 200))
 }
