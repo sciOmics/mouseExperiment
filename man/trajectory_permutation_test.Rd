@@ -68,6 +68,10 @@ interpreting a null result as evidence of no effect.}
 \item{n_distinct_assignments}{Multinomial count of distinct labellings.}
 \item{n_distinct_statistics}{Distinct statistic values, i.e.
 \code{n_distinct_assignments} divided by the label symmetry.}
+\item{cage_caveat}{With \code{unit = "mouse"} and each cage in one arm: the
+statement that the test then assumes cages do not differ in growth rate
+(R25.17; under cage-level rate differences it rejected a true null in
+12-19 \% of simulated studies). NULL otherwise.}
 \item{n_animals_without_rate}{Animals measured on fewer than two days,
 left out of the statistic. (\code{lrt_p_asymptotic}, the old statistic's
 chi-square p-value, was removed in 0.72.0: it was not a valid p-value,

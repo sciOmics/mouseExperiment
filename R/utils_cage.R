@@ -408,3 +408,59 @@ me_resolve_cages <- function(df, treatment_column, id_column, cage_column,
   }
   df
 }
+
+#' The caveat when cages are nested in arms and may differ in growth rate
+#'
+#' CODE_REVIEW.md R25.17 (R25-G, decided 2026-12-03 and 2026-12-04). The
+#' models give each cage its own intercept but not its own growth rate. When
+#' cages differ in rate (shared bedding, handling, dosing by cage), that
+#' difference is read as a treatment effect: the growth-rate test rejected a
+#' true null in 9 to 28 % of simulated studies with 2 to 4 cages per arm (the
+#' randomization test with animals as the unit, 12 to 19 %; the Bayesian and
+#' lme4 95 % intervals covered 78-79 %). A
+#' cage growth rate restores 5 % but costs 11 to 27 points of power when cages
+#' do not differ, the usual case, so it is not the default
+#' (`docs/mouseexperiment/reviews/2026-12-04-cage-rate-simulations/`, theVPS).
+#' @param what "model" (the lme4 path), "bayes" (no cage-rate option there),
+#'   or "permutation" (the randomization test with animals as the unit).
+#' @param dashboard TRUE for the dashboard's wording.
+#' @return The caveat text.
+#' @noRd
+#' @keywords internal
+me_cage_rate_caveat <- function(what = c("model", "bayes", "permutation"), dashboard = FALSE) {
+  what <- match.arg(what)
+  head <- if (what == "permutation") paste0(
+    "Each cage holds one arm, and this test treats animals as the unit, so it assumes that ",
+    "cages do not differ in growth rate.") else paste0(
+    "Each cage holds one arm, and the growth-rate comparison assumes that cages do not ",
+    "differ in growth rate.")
+  why <- paste0(
+    " If tumors in one cage grow faster or slower than in another (shared bedding, ",
+    "handling, or dosing by cage), that difference is read as a treatment effect: in ",
+    "simulations with such differences, ",
+    switch(what,
+      model = "a difference that was not there was found in 9 to 28 % of studies instead of 5 %.",
+      permutation = "a difference that was not there was found in 12 to 19 % of studies instead of 5 %.",
+      bayes = "95 % intervals for the growth rates held the true value in about 79 % of studies instead of 95 %."))
+  perm_fix <- if (dashboard) "the randomization test with whole cages as the unit (Study Design, on Data Upload)"
+              else "the randomization test with whole cages as the unit (perm_spec(unit = \"cage\"))"
+  fix <- switch(what,
+    model = if (dashboard) paste0(" If cages may differ, tick \"Cages may differ in growth rate\", ",
+                                  "or use ", perm_fix, ".")
+            else paste0(" If cages may differ, refit with cage_growth_rates = TRUE, or use ",
+                        perm_fix, "."),
+    bayes = paste0(" If cages may differ, use the frequentist model with cage growth rates, or ",
+                   perm_fix, "."),
+    permutation = paste0(" If whole cages were assigned to arms, or cages may differ, use ",
+                         if (dashboard) "whole cages as the unit (Study Design, on Data Upload)."
+                         else "whole cages as the unit (perm_spec(unit = \"cage\"))."))
+  paste0(head, why, fix)
+}
+
+#' Is each cage in one arm, with at least one arm holding two or more cages?
+#' @param cage_info From `classify_cage_structure()`.
+#' @noRd
+#' @keywords internal
+me_cages_nested_replicated <- function(cage_info) {
+  isTRUE(cage_info$structure %in% c("nested_replicated", "nested_partial"))
+}

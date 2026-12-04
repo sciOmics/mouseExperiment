@@ -139,7 +139,19 @@ tumorGrowthUI <- function(id) {
                                   "Always include" = "always_include",
                                   "Never include" = "never_include",
                                   "As random effect" = "as_random_effect"),
-                       selected = "auto")
+                       selected = "auto"),
+            # R25.17 (R25-G): opt in; the default model assumes cages do not
+            # differ in growth rate, and the result says so.
+            checkboxInput(ns("tg_cage_growth_rates"),
+                         tagList("Cages may differ in growth rate", help_tip(paste(
+                           "Gives each cage its own growth rate in the model. Use it when",
+                           "tumors in one cage may grow faster or slower than in another, for",
+                           "example with dosing or bedding by cage. With 2 to 4 cages per arm it",
+                           "keeps false positives at 5 % when cages differ (the default model",
+                           "reached 9 to 28 % in simulations), but it costs power when they do",
+                           "not: 11 to 27 percentage points. It applies when each cage holds one",
+                           "arm and arms have two or more cages."))),
+                         value = FALSE)
           ),
 
           # 7. Random Effects (LME4 and Bayesian)

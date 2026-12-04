@@ -323,6 +323,9 @@ tgs_fit_lme4_models <- function(analysis_df, volume_column, time_column,
   tries <- names(re_terms)[match(random_effects_specification, names(re_terms)):
                              length(re_terms)]
   cage_re <- if (include_cage_random) paste0(" + (1 | ", bt(cage_column), ")") else ""
+  # R25.17: the cage's own growth rate, uncorrelated with its intercept.
+  if (include_cage_random && isTRUE(cage_handling$growth_rates))
+    cage_re <- paste0(cage_re, " + (0 + ", time_term, " | ", bt(cage_column), ")")
   ctrl <- lme4::lmerControl(check.nobs.vs.nlev = "ignore",
                             check.nobs.vs.nRE  = "ignore")
 
@@ -612,6 +615,17 @@ tgs_compute_auc <- function(auc_df, id_column, treatment_column, cage_column,
 #'   The detected structure, the placement chosen, and the reason are returned
 #'   in \code{summary$model_specification}; the cage ICC is in
 #'   \code{cage_analysis$icc}.
+#' @param cage_growth_rates Logical, default \code{FALSE}. With cage as a
+#'   random intercept (each cage in one arm, two or more cages per arm), also
+#'   give each cage its own growth rate, \code{(0 + time | cage)}, on the
+#'   \code{"lme4"} path. Use it when cages may differ in how fast their tumors
+#'   grow, for example with dosing or bedding by cage. Without it, the
+#'   growth-rate test assumes they do not, and \code{cage_rate_caveat} says
+#'   so. In simulations with 2 to 4 cages per arm (CODE_REVIEW.md R25.17), the
+#'   cage growth rate held the false-positive rate at 5 % when cages
+#'   differed, where the default model reached 9 to 28 %, but cost 11 to 27
+#'   points of power when they did not. Ignored, with a warning, where cage is
+#'   not a random intercept.
 #' @param comparison_family Which set of comparisons to report and adjust over:
 #'   "vs_reference" (default; each treatment against \code{reference_group}),
 #'   "all_pairs" (every pairwise comparison), or "custom" (supply
@@ -725,6 +739,11 @@ tgs_compute_auc <- function(auc_df, id_column, treatment_column, cage_column,
 #'     randomization test of the treatment-by-time interaction, as
 #'     \code{\link{trajectory_permutation_test}} returns it (with
 #'     \code{by_arm}, each arm against the reference); NULL otherwise.}
+#'   \item{cage_rate_caveat}{(lme4) When each cage holds one arm and the model
+#'     has no cage growth rates (\code{cage_growth_rates = FALSE}): the
+#'     statement that the growth-rate test assumes cages do not differ in
+#'     growth rate, and what to do if they may. Also in
+#'     \code{summary$notes}. NULL otherwise.}
 #' }
 #'
 #' @details
@@ -777,6 +796,7 @@ tumor_growth_statistics <- function(df,
                                   handle_cage_effects = c("auto", "include_if_not_collinear",
                                                           "always_include", "never_include",
                                                           "as_random_effect"),
+                                  cage_growth_rates = FALSE,
                                   comparison_family = c("vs_reference", "all_pairs", "custom"),
                                   custom_contrasts = NULL,
                                   p_adjust_method = c("auto", "bonferroni", "holm", "fdr",
@@ -985,7 +1005,18 @@ tumor_growth_statistics <- function(df,
   cage_analysis$structure <- cage_structure
   cage_handling <- resolve_cage_handling(cage_structure, handle_cage_effects,
                                          verbose = verbose)
+  # R25.17 (R25-G): a growth rate per cage, on request, where cage is a
+  # random intercept.
+  cage_handling$growth_rates <- isTRUE(cage_growth_rates) && isTRUE(cage_handling$random) &&
+    model_type == "lme4"
+  if (isTRUE(cage_growth_rates) && !cage_handling$growth_rates) {
+    warning("tumor_growth_statistics(): cage_growth_rates = TRUE was not used: it needs the ",
+            "lme4 model with cage as a random intercept (each cage in one arm, two or more ",
+            "cages per arm). ", cage_handling$reason, call. = FALSE)
+  }
   cage_analysis$handling <- cage_handling
+  cage_rate_caveat <- if (model_type == "lme4" && !cage_handling$growth_rates &&
+                          me_cages_nested_replicated(cage_structure)) me_cage_rate_caveat("model")
 
   # R25.45: the AUC path does not use the mixed model, and fitting it first
   # showed that model's fallback warnings, and stopped the AUC when it failed.
@@ -1286,10 +1317,13 @@ tumor_growth_statistics <- function(df,
                  "slope" = paste0("(", time_column, " | ", id_column, ")"),
                  "slope_uncorrelated" = paste0("(", time_column, " || ", id_column, ")"),
                  "none" = "None"),
-          if (isTRUE(cage_handling$random)) paste0(" + (1 | ", cage_column, ")") else ""),
+          if (isTRUE(cage_handling$random)) paste0(" + (1 | ", cage_column, ")") else "",
+          if (isTRUE(cage_handling$growth_rates))
+            paste0(" + (0 + ", time_column, " | ", cage_column, ")") else ""),
         cage_effects   = handle_cage_effects,
         cage_structure = cage_structure$structure,
         cage_placement = if (isTRUE(cage_handling$fixed)) "fixed effect"
+                         else if (isTRUE(cage_handling$growth_rates)) "random intercept and growth rate"
                          else if (isTRUE(cage_handling$random)) "random intercept"
                          else "omitted",
         cage_reason    = cage_handling$reason
@@ -1316,7 +1350,10 @@ tumor_growth_statistics <- function(df,
       notes = c(
         if(transform != "none") paste("Volume data was", transform, "transformed prior to analysis") else "No transformation applied to volume data",
         paste("Cage design:", cage_structure$description),
-        paste("Cage handling:", cage_handling$reason)
+        paste("Cage handling:", cage_handling$reason),
+        if (isTRUE(cage_handling$growth_rates))
+          "Each cage also has its own growth rate (cage_growth_rates = TRUE).",
+        cage_rate_caveat
       )
     )
     
@@ -1456,6 +1493,7 @@ tumor_growth_statistics <- function(df,
       diag_cooks_distance      = if (!is.null(lmm_infl)) lmm_infl$cooks_distance,
       diag_dfbetas             = if (!is.null(lmm_infl)) lmm_infl$dfbetas,
       influence_note           = influence_note,   # R25.32
+      cage_rate_caveat         = cage_rate_caveat, # R25.17
       data_summary = data_summary,
       plots = plots_list,
       permutation_test = perm_result,

@@ -5,6 +5,28 @@ All notable changes to the mouseExperiment package will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.73.0] - 2026-12-04
+
+R25-G: cages that differ in growth rate (CODE_REVIEW.md R25.17), as decided on 2026-12-03 and
+2026-12-04.
+
+### Added
+- **`tumor_growth_statistics(cage_growth_rates = TRUE)`** gives each cage its own growth rate,
+  `(0 + Day | cage)`, beside its random intercept.
+  - **Where:** the lme4 path, when each cage holds one arm and arms have two or more cages.
+    Elsewhere it is ignored with a warning.
+  - **In the dashboard:** a "Cages may differ in growth rate" box under Cage Effect Handling.
+  - **Why it is not the default:** in simulations with 2 to 4 cages per arm, it held the
+    false-positive rate at 5 % when cages differed, where the default model reached 9 to 28 %.
+    But it cost 11 to 27 points of power when they did not, which is the usual case.
+- **The caveat.** When each cage holds one arm, the result says that the growth-rate comparison
+  assumes cages do not differ in growth rate, and what to do if they may.
+  - `cage_rate_caveat` on the lme4 result (also in `summary$notes`), and on the Bayesian result.
+  - `cage_caveat` on `trajectory_permutation_test()` with animals as the unit.
+  - In the dashboard, the caveat shows on the Comparisons tab, in the summary and in the
+    randomization test's panel.
+- `docs/METHODS.md` describes the assumption, the option and the numbers.
+
 ## [0.72.0] - 2026-12-04
 
 Three of the Round 25 decisions (2026-12-04): one rule for multiple comparisons, a randomization
