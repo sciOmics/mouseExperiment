@@ -117,8 +117,8 @@ give each cage its own growth rate, \code{(0 + time | cage)}, on the
 grow, for example with dosing or bedding by cage. Without it, the
 growth-rate test assumes they do not, and \code{cage_rate_caveat} says
 so. In simulations with 2 to 4 cages per arm (CODE_REVIEW.md R25.17), the
-cage growth rate held the false-positive rate at 5 \\% when cages
-differed, where the default model reached 9 to 28 \\%, but cost 11 to 27
+cage growth rate held the false-positive rate at 5 \% when cages
+differed, where the default model reached 9 to 28 \%, but cost 11 to 27
 points of power when they did not. Ignored, with a warning, where cage is
 not a random intercept.}
 

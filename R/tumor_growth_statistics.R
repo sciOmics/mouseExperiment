@@ -622,8 +622,8 @@ tgs_compute_auc <- function(auc_df, id_column, treatment_column, cage_column,
 #'   grow, for example with dosing or bedding by cage. Without it, the
 #'   growth-rate test assumes they do not, and \code{cage_rate_caveat} says
 #'   so. In simulations with 2 to 4 cages per arm (CODE_REVIEW.md R25.17), the
-#'   cage growth rate held the false-positive rate at 5 \% when cages
-#'   differed, where the default model reached 9 to 28 \%, but cost 11 to 27
+#'   cage growth rate held the false-positive rate at 5 % when cages
+#'   differed, where the default model reached 9 to 28 %, but cost 11 to 27
 #'   points of power when they did not. Ignored, with a warning, where cage is
 #'   not a random intercept.
 #' @param comparison_family Which set of comparisons to report and adjust over:
