@@ -45,7 +45,8 @@ apply_plot_labels <- function(p, title = "", subtitle = "", align = "center",
 #' @param prefix Character prefix used when naming the colourInput widgets,
 #'   e.g. `"tg_color"` → input ID `"tg_color_<make.names(group)>"`.
 #' @param groups Character vector of group names.
-#' @return Named character vector of hex colours, or NULL if all are missing.
+#' @return Named character vector of hex colours; a group without a picker
+#'   gets its [arm_colors()] default.
 #' @keywords internal
 build_color_vector <- function(input, prefix, groups) {
   if (is.null(groups) || length(groups) == 0L) return(NULL)
@@ -53,9 +54,11 @@ build_color_vector <- function(input, prefix, groups) {
     val <- input[[paste0(prefix, "_", make.names(g))]]
     if (is.null(val) || !nzchar(val)) NA_character_ else val
   }, character(1L))
-  # Return NULL unless ALL groups have values — partial coverage causes
-  # ggplot2 scale_colour_manual to map missing groups as grey/invisible.
-  if (any(is.na(colors))) return(NULL)
+  # A group without a picker (the Groups panel not opened yet) takes its
+  # default, so each arm has one colour on every tab and in every plot
+  # (CODE_REVIEW.md R25.37). Before, the plot fell back to ggplot2's palette
+  # until the panel was opened, and an arm changed colour between tabs.
+  if (any(is.na(colors))) colors[is.na(colors)] <- arm_colors(groups)[is.na(colors)]
   colors
 }
 
@@ -103,7 +106,8 @@ remap_shapes_to_treatment <- function(shapes) {
 #' @param input  Shiny \code{input} object.
 #' @param prefix Input ID prefix, e.g. \code{"tg_shape"}.
 #' @param groups Character vector of group names.
-#' @return Named integer vector of pch codes, or NULL if none set.
+#' @return Named integer vector of pch codes; a group without a menu gets its
+#'   [arm_shapes()] default.
 #' @keywords internal
 build_shape_vector <- function(input, prefix, groups) {
   if (is.null(groups) || length(groups) == 0L) return(NULL)
@@ -111,27 +115,145 @@ build_shape_vector <- function(input, prefix, groups) {
     val <- input[[paste0(prefix, "_", make.names(g))]]
     if (is.null(val) || !nzchar(val)) NA_integer_ else as.integer(val)
   }, integer(1L))
-  # Return NULL unless ALL groups have values — partial coverage causes
-  # ggplot2 scale_shape_manual to map missing groups as NA shape (invisible).
-  if (any(is.na(shapes))) return(NULL)
+  # A group without a menu takes its default shape. Before, the plot fell
+  # back to ggplot2's shape palette, which has six shapes: with more arms
+  # their points and legend keys were dropped (CODE_REVIEW.md R25.34).
+  if (any(is.na(shapes))) shapes[is.na(shapes)] <- arm_shapes(groups)[is.na(shapes)]
   shapes
 }
 
-#' Generate n evenly-spaced ggplot2-style default colours for n groups
+#' The Okabe-Ito palette, in the dashboard's order
+#'
+#' Ordered so that the first colours are the most distinct under the common
+#' colour-vision deficiencies and the most legible on white; yellow is last.
+#' The smallest colour difference (CIEDE2000) between two of the first eight,
+#' under simulated deuteranopia, is 11.5; it was 0.9 with ggplot2's default
+#' palette (CODE_REVIEW.md R25.37).
+#' @keywords internal
+okabe_ito_colors <- function() {
+  c("#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9",
+    "#000000", "#F0E442")
+}
+
+#' Default colours for n groups
+#'
+#' Okabe-Ito up to eight groups (colour-blind safe, CODE_REVIEW.md R25.37);
+#' ggplot2's evenly spaced hues for more, where no palette stays distinct.
 #'
 #' @param n Integer number of colours.
 #' @return Character vector of hex colour strings.
 #' @keywords internal
 default_group_colors <- function(n) {
   if (n <= 0L) return(character(0L))
+  if (n <= length(okabe_ito_colors())) return(okabe_ito_colors()[seq_len(n)])
   scales::hue_pal()(n)
+}
+
+#' One colour per arm, the same on every tab
+#'
+#' The colour depends on the arm's place among the sorted names, not on the
+#' order a tab lists them in, so an arm keeps its colour from tab to tab
+#' (CODE_REVIEW.md R25.37: Vehicle was red on Tumor Growth and blue on
+#' Survival).
+#'
+#' @param groups Character vector of group names.
+#' @return Named character vector of hex colours, in the order of `groups`.
+#' @keywords internal
+arm_colors <- function(groups) {
+  groups <- as.character(groups)
+  if (!length(groups)) return(stats::setNames(character(0), character(0)))
+  key <- arm_key(groups)
+  stats::setNames(default_group_colors(length(key))[match(groups, key)], groups)
+}
+
+#' The sorted arm names that colours, shapes and line types are keyed on
+#'
+#' In a dashboard session, the study's full list of arms (set when data are
+#' loaded, [set_session_arms()]), so a tab that shows some of the arms gives
+#' each the colour it has on the other tabs. Otherwise, the sorted `groups`.
+#' @param groups Character vector of group names.
+#' @keywords internal
+arm_key <- function(groups) {
+  sess <- tryCatch(shiny::getDefaultReactiveDomain(), error = function(e) NULL)
+  sets <- if (!is.null(sess)) tryCatch(sess$userData$me_arms, error = function(e) NULL)
+  for (k in sets) if (length(k) && all(groups %in% k)) return(k)
+  sort(unique(groups), method = "radix")
+}
+
+#' Record the study's arms in the session, for [arm_key()]
+#'
+#' The arms as each tab names them: the treatment, the treatment and dose
+#' ("Drug 10"), and the Tumor Growth groups ("Drug - Dose: 10"). The control
+#' group comes first, so it takes the first colour (dark blue) on every tab;
+#' the other arms follow in sorted order.
+#' @param session The Shiny session.
+#' @param data The uploaded data.
+#' @param tx_col,dose_col The treatment and dose columns, or NULL.
+#' @param control The control group (Study Design), or NULL.
+#' @keywords internal
+set_session_arms <- function(session, data, tx_col, dose_col = NULL, control = NULL) {
+  if (is.null(session)) return(invisible(NULL))
+  sets <- NULL
+  if (!is.null(data) && has_col(data, tx_col)) {
+    keep <- !is.na(data[[tx_col]])
+    tx <- as.character(data[[tx_col]][keep])
+    is_ctrl <- if (length(control) == 1L && !is.na(control)) tx == control else rep(FALSE, length(tx))
+    ordered <- function(labels) {
+      first <- sort(unique(labels[is_ctrl]), method = "radix")
+      c(first, setdiff(sort(unique(labels), method = "radix"), first))
+    }
+    sets <- list(ordered(tx))
+    if (has_col(data, dose_col)) {
+      dose <- as.character(data[[dose_col]][keep])
+      sets <- c(sets, list(ordered(paste(tx, dose)),
+                           ordered(paste(tx, dose, sep = " - Dose: "))))
+    }
+  }
+  session$userData$me_arms <- sets
+  invisible(sets)
+}
+
+#' Point shapes for the groups
+#'
+#' Filled shapes first, then line shapes; repeated, never dropped, beyond
+#' eight groups. Open shapes are kept for extrapolated points.
+#' @param n Integer number of shapes.
+#' @keywords internal
+default_group_shapes <- function(n) {
+  if (n <= 0L) return(integer(0L))
+  rep_len(c(16L, 15L, 17L, 25L, 18L, 3L, 4L, 8L), n)
+}
+
+#' One point shape per arm, the same on every tab (see [arm_colors()])
+#' @param groups Character vector of group names.
+#' @return Named integer vector of pch codes, in the order of `groups`.
+#' @keywords internal
+arm_shapes <- function(groups) {
+  groups <- as.character(groups)
+  if (!length(groups)) return(stats::setNames(integer(0), character(0)))
+  key <- arm_key(groups)
+  stats::setNames(default_group_shapes(length(key))[match(groups, key)], groups)
+}
+
+#' Line types for the groups, so that lines differ by more than colour
+#' (CODE_REVIEW.md R25.37)
+#' @param groups Character vector of group names.
+#' @return Named character vector of line types, in the order of `groups`.
+#' @keywords internal
+arm_linetypes <- function(groups) {
+  groups <- as.character(groups)
+  if (!length(groups)) return(stats::setNames(character(0), character(0)))
+  key <- arm_key(groups)
+  lt <- rep_len(c("solid", "22", "42", "44", "13", "1343", "73", "2262"), length(key))
+  stats::setNames(lt[match(groups, key)], groups)
 }
 
 #' Named palette presets (colorblind-friendly options)
 #'
-#' Returns a named character vector of hex colours for the requested palette.
-#' Falls back to the ggplot2 default hue palette when \code{name} is
-#' \code{"default"} or unrecognised.
+#' Returns a character vector of hex colours for the requested palette.
+#' \code{"okabe_ito"}, \code{"default"} or an unrecognised name give
+#' [default_group_colors()]. A fixed palette with fewer colours than \code{n}
+#' gives the hue palette instead of repeating colours.
 #'
 #' @param name Character palette name: \code{"default"}, \code{"viridis"},
 #'   \code{"okabe_ito"}, \code{"set2"}, or \code{"wes_anderson"}.
@@ -140,22 +262,15 @@ default_group_colors <- function(n) {
 #' @keywords internal
 palette_colors <- function(name, n) {
   if (n <= 0L) return(character(0L))
+  # A fixed palette with fewer colours than groups would repeat colours, so
+  # two arms would look the same; the hue palette is used instead.
+  fixed <- function(cols) if (n <= length(cols)) cols[seq_len(n)] else scales::hue_pal()(n)
   switch(name,
     viridis  = substring(scales::viridis_pal(option = "D")(n), 1L, 7L),
-    okabe_ito = {
-      oi <- c("#E69F00", "#56B4E9", "#009E73", "#F0E442",
-              "#0072B2", "#D55E00", "#CC79A7", "#999999")
-      rep_len(oi, n)
-    },
-    set2 = {
-      s2 <- c("#66C2A5", "#FC8D62", "#8DA0CB", "#E78AC3",
-              "#A6D854", "#FFD92F", "#E5C494", "#B3B3B3")
-      rep_len(s2, n)
-    },
-    wes_anderson = {
-      wa <- c("#FF0000", "#00A08A", "#F2AD00", "#F98400", "#5BBCD6")
-      rep_len(wa, n)
-    },
+    okabe_ito = default_group_colors(n),
+    set2 = fixed(c("#66C2A5", "#FC8D62", "#8DA0CB", "#E78AC3",
+                   "#A6D854", "#FFD92F", "#E5C494", "#B3B3B3")),
+    wes_anderson = fixed(c("#FF0000", "#00A08A", "#F2AD00", "#F98400", "#5BBCD6")),
     default_group_colors(n)
   )
 }
@@ -179,7 +294,8 @@ observe_palette_preset <- function(input, session, prefix, groups_rv) {
     if (is.null(pal_name) || pal_name == "custom") return()
     groups <- groups_rv()
     if (is.null(groups) || length(groups) == 0L) return()
-    cols <- palette_colors(pal_name, length(groups))
+    cols <- if (pal_name == "okabe_ito") unname(arm_colors(groups))
+            else palette_colors(pal_name, length(groups))
     for (i in seq_along(groups)) {
       color_id <- paste0(prefix, "_color_", make.names(groups[i]))
       colourpicker::updateColourInput(session, color_id, value = cols[i])
@@ -244,23 +360,27 @@ apply_legend_pos <- function(p, pos) {
 group_order_and_color_ui <- function(prefix, groups, ns = NS(NULL)) {
   if (is.null(groups) || length(groups) < 2L) return(NULL)
 
-  defaults <- default_group_colors(length(groups))
+  # R25.37: one colour and shape per arm on every tab (arm_colors()).
+  defaults <- unname(arm_colors(groups))
+  def_shapes <- unname(arm_shapes(groups))
   list_id  <- ns(paste0(prefix, "_drag_list"))
   input_id <- ns(paste0(prefix, "_order"))
   pal_id   <- ns(paste0(prefix, "_palette"))
 
-  # Closed pch shapes available for per-group selection.
+  # Closed pch shapes available for per-group selection, then line shapes.
   # Open shapes (0, 1, 2, ...) are reserved for extrapolated points.
-  # The symbols alone: with their names ("Triangle \u2191") the menu needed
+  # The symbols alone: with their names ("Triangle up") the menu needed
   # 125 px and overflowed the sidebar.
   shape_choices <- c(
     "\u25cf" = "16",   # circle
     "\u25a0" = "15",   # square
     "\u25b2" = "17",   # triangle, point up
     "\u25bc" = "25",   # triangle, point down
-    "\u25c6" = "18"    # diamond
+    "\u25c6" = "18",   # diamond
+    "+"      = "3",    # plus
+    "\u00d7" = "4",    # cross
+    "\u2733" = "8"     # star
   )
-  default_shapes <- c(16L, 15L, 17L, 25L, 18L)
 
   # Each group is two lines: drag handle + full group name, then the colour
   # swatch + shape menu. One line overflowed the sidebar: at a 1400 px window
@@ -268,11 +388,12 @@ group_order_and_color_ui <- function(prefix, groups, ns = NS(NULL)) {
   # out of the box while the names were cut to "Drug_..." (2026-10-22).
   # data-value holds the exact group name string — read directly by JS,
   # no innerText parsing, no custom Shiny input type.
+  # R25.37: the pickers have labels for screen readers, and the up and down
+  # buttons move a group without dragging.
   items <- lapply(seq_along(groups), function(i) {
     g        <- groups[i]
     color_id <- ns(paste0(prefix, "_color_", make.names(g)))
     shape_id <- ns(paste0(prefix, "_shape_", make.names(g)))
-    def_shape <- as.character(default_shapes[((i - 1L) %% length(default_shapes)) + 1L])
     shiny::tags$li(
       `data-value` = g,
       class = "group-style-row",
@@ -284,14 +405,18 @@ group_order_and_color_ui <- function(prefix, groups, ns = NS(NULL)) {
       shiny::tags$div(
         style = "display:flex; align-items:baseline; gap:6px;",
         shiny::tags$span(
-          class = "drag-handle",
-          style = "cursor:grab; color:#adb5bd; font-size:14px; user-select:none; flex-shrink:0;",
+          class = "drag-handle", `aria-hidden` = "true",
+          style = "cursor:grab; color:#6c757d; font-size:14px; user-select:none; flex-shrink:0;",
           "\u2630"   # grip / hamburger icon
         ),
         shiny::tags$span(
           style = "flex:1; min-width:0; font-size:13px; overflow-wrap:anywhere;",
           g
-        )
+        ),
+        shiny::tags$button(type = "button", class = "group-move-btn", `data-move` = "up",
+                           `aria-label` = paste("Move", g, "up"), "\u25b2"),
+        shiny::tags$button(type = "button", class = "group-move-btn", `data-move` = "down",
+                           `aria-label` = paste("Move", g, "down"), "\u25bc")
       ),
       shiny::tags$div(
         class = "group-style-controls",
@@ -300,7 +425,7 @@ group_order_and_color_ui <- function(prefix, groups, ns = NS(NULL)) {
           style = "flex:0 0 44px;",
           colourpicker::colourInput(
             inputId          = color_id,
-            label            = NULL,
+            label            = shiny::tags$span(class = "visually-hidden", paste("Color for", g)),
             value            = defaults[i],
             showColour       = "background",
             palette          = "square",
@@ -312,9 +437,9 @@ group_order_and_color_ui <- function(prefix, groups, ns = NS(NULL)) {
           style = "flex:1; min-width:0;",
           shiny::selectInput(
             inputId  = shape_id,
-            label    = NULL,
+            label    = shiny::tags$span(class = "visually-hidden", paste("Point shape for", g)),
             choices  = shape_choices,
-            selected = def_shape,
+            selected = as.character(def_shapes[i]),
             width    = "100%"
           )
         )
@@ -339,16 +464,29 @@ group_order_and_color_ui <- function(prefix, groups, ns = NS(NULL)) {
   ))
 
   # Fire once after the sortable is rendered so the initial order reaches Shiny
-  # (onLoad is NOT a standard SortableJS event and is silently ignored).
+  # (onLoad is NOT a standard SortableJS event and is silently ignored), and
+  # move a group with its up and down buttons (R25.37).
   init_js <- sprintf(
     "$(function(){
        var el = document.getElementById('%s');
-       if (el && typeof Shiny !== 'undefined' && Shiny.setInputValue) {
-         var order = Array.prototype.slice.call(el.children).map(
-           function(li) { return li.getAttribute('data-value'); }
-         );
-         Shiny.setInputValue('%s', order, {priority: 'event'});
+       function send() {
+         if (el && typeof Shiny !== 'undefined' && Shiny.setInputValue) {
+           var order = Array.prototype.slice.call(el.children).map(
+             function(li) { return li.getAttribute('data-value'); }
+           );
+           Shiny.setInputValue('%s', order, {priority: 'event'});
+         }
        }
+       send();
+       $(el).on('click', '.group-move-btn', function() {
+         var li = $(this).closest('li');
+         var up = $(this).attr('data-move') === 'up';
+         if (up && li.prev().length) li.insertBefore(li.prev());
+         else if (!up && li.next().length) li.insertAfter(li.next());
+         else return;
+         send();
+         $(this).focus();
+       });
      });",
     list_id, input_id
   )
@@ -356,17 +494,17 @@ group_order_and_color_ui <- function(prefix, groups, ns = NS(NULL)) {
   shiny::tagList(
     shiny::selectInput(
       pal_id, shiny::tags$span(shiny::icon("eye"), " Color Palette Presets"),
-      choices  = c("Default" = "custom",
+      choices  = c("Okabe-Ito (color-blind safe)" = "okabe_ito",
                    "Viridis" = "viridis",
-                   "Okabe-Ito" = "okabe_ito",
                    "Set2" = "set2",
-                   "Wes Anderson" = "wes_anderson"),
-      selected = "custom",
+                   "Wes Anderson" = "wes_anderson",
+                   "Custom" = "custom"),
+      selected = "okabe_ito",
       width    = "100%"
     ),
     shiny::tags$p(
-      style = "font-size:11px; color:#6c757d; margin-bottom:6px;",
-      shiny::icon("grip-vertical"), " Drag the \u2630 handle to reorder"
+      style = "font-size:11px; color:#545b62; margin-bottom:6px;",
+      shiny::icon("grip-vertical"), " Drag the \u2630 handle, or use \u25b2 \u25bc, to reorder"
     ),
     shiny::tags$ul(
       id    = list_id,
@@ -508,6 +646,55 @@ syn_tgi_long <- function(ss, grps) {
   out$Treatment <- factor(out$Treatment, levels = c(grps$drug_a, grps$drug_b, grps$combo))
   out
 }
+
+#' The arms of a Kaplan-Meier fit, as the legend shows them
+#'
+#' survfit names its strata "Treatment=Vehicle"; the legend shows "Vehicle"
+#' (CODE_REVIEW.md R25-E, review 6.6).
+#' @param fit A `survfit` object.
+#' @return Character vector, one per stratum, in the fit's order.
+#' @keywords internal
+km_strata_labels <- function(fit) {
+  if (is.null(fit$strata)) return(NULL)
+  sub("^[^=]*=", "", names(fit$strata))
+}
+
+#' Wrap long names onto several lines
+#'
+#' Breaks after spaces and underscores, so "Compound_X_10mg" wraps too.
+#' CODE_REVIEW.md R25.34: with many arms, names on a discrete axis overprinted.
+#' @param x Character vector.
+#' @param width Characters per line.
+#' @keywords internal
+wrap_labels <- function(x, width = 14) {
+  vapply(as.character(x), function(s) {
+    if (is.na(s) || nchar(s) <= width) return(s)
+    words <- strsplit(s, "(?<=[ _])", perl = TRUE)[[1]]
+    lines <- character(0)
+    cur <- ""
+    for (w in words) {
+      if (nchar(cur) > 0L && nchar(cur) + nchar(w) > width) {
+        lines <- c(lines, trimws(cur, "right"))
+        cur <- w
+      } else cur <- paste0(cur, w)
+    }
+    paste(c(lines, trimws(cur, "right")), collapse = "\n")
+  }, "", USE.NAMES = FALSE)
+}
+
+#' A discrete x axis of arm names that stays legible with many arms
+#'
+#' Long names wrap (narrower with more arms); above eight arms the labels
+#' alternate between two rows (CODE_REVIEW.md R25.34).
+#' @param n_arms Number of arms on the axis.
+#' @keywords internal
+arm_axis <- function(n_arms) {
+  width <- if (n_arms > 6L) 10L else 14L
+  ggplot2::scale_x_discrete(
+    labels = function(x) wrap_labels(x, width),
+    guide = if (n_arms > 8L) ggplot2::guide_axis(n.dodge = 2L) else ggplot2::guide_axis())
+}
+
 
 #' The KM plot's p-value, labelled -- R20.D29
 #'

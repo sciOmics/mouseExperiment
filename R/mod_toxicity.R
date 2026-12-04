@@ -132,6 +132,7 @@ toxicityUI <- function(id) {
           title = "Toggle options panel",
           tags$i(class = "fa fa-chevron-left fa-fw"), " Collapse"
         ),
+        uiOutput(ns("stale_banner")),   # R25.35
 
         tabsetPanel(
           id = ns("tox_results_tabs"),
@@ -549,6 +550,10 @@ toxicityUI <- function(id) {
 toxicity_server <- function(id, rv) {
   moduleServer(id, function(input, output, session) {
 
+    # R25.35: a banner when the settings have changed since the results ran.
+    watch_stale_results(input, output, rv, "tox_results", "run_tox_analysis",
+                        sidebar_input_ids(toxicityUI(id), id))
+
   # R20.D6: the body-weight model's Cancel button, and Resume from the banner.
   register_bayes_resume(
     kind = "bw_model", tab_name = "Toxicity",
@@ -889,7 +894,7 @@ toxicity_server <- function(id, rv) {
         # units even when the mass correction (and so `units`) is off.
         zero_floor = if (identical(backend_volume_units(rv), "cm3")) 0.002 else NULL,
         tolerability_threshold = tol_thr,
-        endpoint_method = ep_method, n_boot = n_boot_tw, seed = 20260730L
+        endpoint_method = ep_method, n_boot = n_boot_tw, seed = analysis_seed(rv)
       )
       results$twm <- safe_analysis(module = "et_twm",
                                    do.call(mouseExperiment::therapeutic_window_metric, twm_args))

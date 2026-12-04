@@ -45,10 +45,10 @@ show_analysis_modal <- function(
           style = "width:100%;"
         )
       ),
-      shiny::tags$p(detail, style = "color:#888; font-size:0.9em; margin-bottom:0;"),
+      shiny::tags$p(detail, style = "color:#545b62; font-size:0.9em; margin-bottom:0;"),
       # Filled in by the Bayesian job poller: queue position or elapsed time.
       shiny::tags$p(id = "mE-job-status",
-                    style = "color:#666; font-size:0.85em; margin:8px 0 0;")
+                    style = "color:#545b62; font-size:0.85em; margin:8px 0 0;")
     )
   ))
 }
@@ -91,7 +91,9 @@ status_alert <- function(msg, type = "danger") {
   )
   # R20.D21: "spinner fa-spin" as the icon *name* logged "does not correspond
   # to a known icon" on every info alert; the spin is a class.
+  # R25.37: screen readers announce it (an error at once, the rest politely).
   shiny::div(class = paste0("alert alert-", type),
+             role = if (identical(type, "danger")) "alert" else "status",
              shiny::icon(icon_name, class = if (type == "info") "fa-spin"), msg)
 }
 
@@ -384,6 +386,19 @@ evaluability_note <- function(ev, day = NULL, arms_label = "all arms") {
       "."))
 }
 
+#' The study's random seed (F25.7)
+#'
+#' Set once on Data Upload (Study Design) and used by every analysis that
+#' draws random numbers: bootstrap intervals, permutation tests, simulations
+#' and Bayesian fits. The same seed gives the same results. It is written in
+#' the R script and in the run's settings.
+#' @param rv Shared reactiveValues.
+#' @return An integer from 1 to 2147483647; 20260730 when none is set.
+#' @keywords internal
+analysis_seed <- function(rv) {
+  clamp_count(shiny::isolate(rv$settings$seed), 1, .Machine$integer.max, 20260730L)
+}
+
 #' A count from an input, within the input's own limits
 #'
 #' CODE_REVIEW.md R25.30: a numericInput's `min` and `max` are kept by the
@@ -400,4 +415,82 @@ clamp_count <- function(x, min, max, default) {
   x <- suppressWarnings(as.numeric(x))
   if (length(x) != 1L || !is.finite(x)) x <- default
   as.integer(round(base::min(base::max(x, min), max)))
+}
+
+# ---- R25.35: results whose settings have changed since the run ---------------
+
+#' The input IDs in a module's options panel (R25.35)
+#'
+#' Read from the module's UI: every `id` and `name` inside its
+#' `.sidebar-panel-col`, without the module's namespace. Labels and outputs
+#' come along; they are not inputs, so they read as NULL and drop out.
+#' @param ui The module's UI (e.g. `tumorGrowthUI("tg")`).
+#' @param id The module's namespace.
+#' @return Character vector.
+#' @keywords internal
+sidebar_input_ids <- function(ui, id) {
+  html <- tryCatch(paste(as.character(
+    htmltools::tagQuery(ui)$find(".sidebar-panel-col")$selectedTags()), collapse = " "),
+    error = function(e) "")
+  pre <- paste0(id, "-")
+  hits <- regmatches(html, gregexpr(paste0("(id|name)=\"", pre, "[^\"]+\""), html))[[1]]
+  ids <- unique(sub("\"$", "", sub(paste0("^(id|name)=\"", pre), "", hits)))
+  ids[!grepl("-label$", ids)]
+}
+
+#' Show a banner when a tab's settings have changed since its results were run
+#'
+#' CODE_REVIEW.md R25.35: after the control group, an exclusion, the column
+#' mapping or a tab option was changed without running again, the old tables
+#' stayed on screen under "Analysis completed successfully!" while the
+#' options panel named the new settings. The settings are recorded when Run
+#' is pressed (for a background job, the result arrives later) and compared
+#' with the current ones; the banner names the difference in general terms.
+#' @param input,output The module's input and output.
+#' @param rv Shared reactiveValues.
+#' @param result The name of the module's result in `rv`, e.g. "tg_results".
+#' @param run_id The module's Run button.
+#' @param ids The module's option inputs ([sidebar_input_ids()]).
+#' @param uses_data Whether the tab analyses the uploaded data (FALSE for Power).
+#' @keywords internal
+watch_stale_results <- function(input, output, rv, result, run_id, ids, uses_data = TRUE) {
+  data_hash <- shiny::reactive(if (uses_data && !is.null(rv$uploaded_data)) rlang::hash(rv$uploaded_data))
+  snapshot <- function() {
+    vals <- lapply(stats::setNames(nm = ids), function(i) {
+      v <- input[[i]]
+      if (inherits(v, "shinyActionButtonValue")) NULL else v
+    })
+    list(inputs = vals[!vapply(vals, is.null, logical(1))],
+         data = if (uses_data) list(settings = rv$settings, data = data_hash(),
+                                    excluded = list(rv$exclude_ids, rv$exclude_treatments,
+                                                    rv$exclude_cages)))
+  }
+  pending <- NULL
+  ran <- shiny::reactiveVal(NULL)
+  shiny::observeEvent(input[[run_id]], {
+    pending <<- snapshot()
+  }, priority = 100, ignoreInit = TRUE)
+  # A result that changes without a new run (a background part joining it, a
+  # resumed job) keeps the settings of the run it belongs to.
+  shiny::observeEvent(rv[[result]], {
+    if (is.null(rv[[result]])) {
+      ran(NULL)
+    } else if (!is.null(pending)) {
+      ran(pending)
+      pending <<- NULL
+    } else if (is.null(ran())) {
+      ran(snapshot())
+    }
+  }, ignoreNULL = FALSE, ignoreInit = TRUE)
+  output$stale_banner <- shiny::renderUI({
+    r <- ran()
+    res <- rv[[result]]
+    if (is.null(r) || is.null(res) || isTRUE(res$error)) return(NULL)
+    if (identical(snapshot(), r)) return(NULL)
+    shiny::div(class = "alert alert-warning stale-results-banner", role = "status",
+               shiny::icon("triangle-exclamation"),
+               " Settings changed since this run. The results below are from the earlier",
+               " settings: press Run Analysis to update them.")
+  })
+  invisible(NULL)
 }

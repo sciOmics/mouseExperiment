@@ -41,6 +41,7 @@ synergyUI <- function(id) {
           title = "Toggle options panel",
           tags$i(class = "fa fa-chevron-left fa-fw"), " Collapse"
         ),
+        uiOutput(ns("stale_banner")),   # R25.35
         tabsetPanel(
           id = ns("syn_results_tabs"),
 
@@ -331,6 +332,10 @@ synergyUI <- function(id) {
 #' @keywords internal
 synergy_server <- function(id, rv) {
   moduleServer(id, function(input, output, session) {
+
+    # R25.35: a banner when the settings have changed since the results ran.
+    watch_stale_results(input, output, rv, "syn_results", "run_syn_analysis",
+                        sidebar_input_ids(synergyUI(id), id))
   
   # D.7: this was an unconditional `rv$syn_results <- NULL`. `rv` is created empty
   # in app.R and each module mounts once, so the assignment never cleared anything
@@ -564,7 +569,7 @@ synergy_server <- function(id, rv) {
         cage_column      = cage_col_syn,
         endpoint_method  = input$syn_endpoint_method %||% "model",
         n_boot           = clamp_count(input$syn_n_boot, 0, 20000, 2000),   # R25.30
-        seed             = 20260730L,
+        seed             = analysis_seed(rv),
         verbose          = FALSE,
         volume_units     = backend_volume_units(rv)   # backend 0.33.0 zero floor
       )
@@ -592,7 +597,7 @@ synergy_server <- function(id, rv) {
         # Backend v0.7.0+: mouse-level bootstrap so the verdict carries an
         # interval instead of standing on a bare point estimate.
         n_boot           = clamp_count(input$syn_n_boot, 0, 20000, 2000),   # R25.30
-        seed             = 20260730L,
+        seed             = analysis_seed(rv),
         verbose          = FALSE,
         volume_units     = backend_volume_units(rv)   # backend 0.33.0 zero floor
       )

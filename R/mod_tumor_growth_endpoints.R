@@ -160,7 +160,7 @@ tg_run_delay <- function(input, output, session, rv, data, col_names, ref, prep_
   args <- c(list(df = data, volume = v),
             col_names[c("time_column", "volume_column", "treatment_column", "id_column",
                         "cage_column")],
-            list(reference_group = ref, n_boot = nb, seed = 20260730L, p_adjust_method = pm))
+            list(reference_group = ref, n_boot = nb, seed = analysis_seed(rv), p_adjust_method = pm))
 
   show_analysis_modal("Timing each tumour to the volume\u2026",
                       "Results will appear automatically when complete.")

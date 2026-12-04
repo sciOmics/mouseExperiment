@@ -191,16 +191,23 @@ dashboard_app <- function() {
   v <- function(path) sprintf("%s?v=%s", path, asset_ver)
 
   ui <- navbarPage(
+    # R25.37: the dark-mode switch is a button (the logo was an image the
+    # keyboard could not reach), and says whether it is on.
     title = tags$span(id = "nav-brand", "mouseExperiment",
-               tags$img(src   = "images/mouse_icon.png",
-                        id    = "nav-brand-icon",
-                        title = "Toggle dark mode",
-                        alt   = "Toggle dark mode"),
+               tags$button(type = "button", id = "dark-mode-toggle",
+                           title = "Dark mode", `aria-label` = "Dark mode",
+                           `aria-pressed` = "false",
+                           tags$img(src = "images/mouse_icon.png", id = "nav-brand-icon",
+                                    alt = "")),
                beta_badge()),   # R24.8 (issue #52)
     windowTitle = "mouseExperiment",
     id       = "main_nav",
     position = "fixed-top",
+    lang     = "en",   # R25.37
     header = tagList(
+      # R25.37: a skip link, and the page's one h1 for screen readers.
+      tags$a(class = "skip-link", href = "#main-content", "Skip to the main content"),
+      tags$h1(class = "visually-hidden", "mouseExperiment: analysis of mouse tumor studies"),
       shinyjs::useShinyjs(),
       shinyFeedback::useShinyFeedback(),
 
@@ -218,6 +225,7 @@ dashboard_app <- function() {
         tags$script(src = v("js/darkmode.js")),
         tags$script(src = v("js/overlay.js")),
         tags$script(src = v("js/help-tips.js")),
+        tags$script(src = v("js/a11y.js")),
         tags$script(HTML(
           "$(document).ready(function(){",
           "  if(window.innerWidth>768)return;",
@@ -325,6 +333,15 @@ dashboard_app <- function() {
           " ", shiny::code("run_dashboard()"), "; nothing then leaves your computer.",
           " Privacy under About gives the detail."
         ),
+        # R25.46: what to report, and where, without a GitHub account.
+        shiny::p(
+          shiny::strong("Feedback."), " Tell us what does not work, what is unclear and what",
+          " is missing: email ",
+          shiny::tags$a("david@sciomics.bio",
+                        href = "mailto:david@sciomics.bio?subject=mouseExperiment%20beta"),
+          ", or open an issue on GitHub. Please show a problem with a demo dataset or a few",
+          " made-up rows, not with unpublished study data."
+        ),
         shiny::p(
           "By clicking ", shiny::strong("I Understand"),
           ", you acknowledge that you have read this disclaimer and accept full responsibility",
@@ -354,13 +371,22 @@ dashboard_app <- function() {
     analysis_tabs <- c("Tumor Growth", "Survival", "Toxicity",
                        "Dose Response", "Drug Synergy")
 
-    # Disable all analysis tabs on startup
-    shinyjs::runjs(paste(
-      sprintf("window.disableNavTab('%s');", analysis_tabs),
-      collapse = "\n"
-    ))
+    # Disable all analysis tabs on startup. R25.37: each disabled tab says why.
+    no_data <- "Load data on the Data tab first."
+    disable_tabs <- function(tabs, why = no_data) {
+      shinyjs::runjs(paste(sprintf("window.disableNavTab(%s, %s);", vapply(tabs, js_string, ""),
+                                   js_string(why)), collapse = "\n"))
+    }
+    disable_tabs(analysis_tabs)
     # Power Analysis is always accessible (a priori modes need no data)
     shinyjs::runjs("window.enableNavTab('Power Analysis');")
+
+    # R25.37: the study's arms, so that an arm has one colour on every tab
+    # (arm_colors()), also where a tab shows only some of the arms.
+    observe({
+      set_session_arms(session, rv$uploaded_data, rv$settings$col_treatment,
+                       rv$settings$col_dose, rv$settings$control_group)
+    })
 
     # Enable / disable analysis tabs reactively
     observe({
@@ -375,7 +401,7 @@ dashboard_app <- function() {
         if (surv_mapped) {
           shinyjs::runjs("window.enableNavTab('Survival');")
         } else {
-          shinyjs::runjs("window.disableNavTab('Survival');")
+          disable_tabs("Survival", "Map an event column on the Data tab to use this tab.")
         }
 
         # Toxicity: only when a weight column is mapped
@@ -385,7 +411,7 @@ dashboard_app <- function() {
         if (wt_mapped) {
           shinyjs::runjs("window.enableNavTab('Toxicity');")
         } else {
-          shinyjs::runjs("window.disableNavTab('Toxicity');")
+          disable_tabs("Toxicity", "Map a body weight column on the Data tab to use this tab.")
         }
 
         # Drug Synergy: available once data is loaded
@@ -399,14 +425,11 @@ dashboard_app <- function() {
         if (dose_mapped) {
           shinyjs::runjs("window.enableNavTab('Dose Response');")
         } else {
-          shinyjs::runjs("window.disableNavTab('Dose Response');")
+          disable_tabs("Dose Response", "Map a dose column on the Data tab to use this tab.")
         }
 
       } else {
-        shinyjs::runjs(paste(
-          sprintf("window.disableNavTab('%s');", analysis_tabs),
-          collapse = "\n"
-        ))
+        disable_tabs(analysis_tabs)
       }
     })
 

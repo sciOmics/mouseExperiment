@@ -93,6 +93,7 @@ register_surv_resume <- function(input, output, session, rv) {
       n_chains         = p$n_chains,
       n_warmup         = p$n_warmup,
       n_iter           = p$n_iter,
+      seed             = p$seed %||% 42L,   # F25.7: written in the R script
       backend          = p$backend,
       # R20.D18: the model is not sent back (see tg_resume.R).
       return_model     = FALSE,

@@ -226,10 +226,12 @@ plot_growth_rate <- function(growth_data,
       legend.position = "none"
     )
   
-  # Apply custom colors if provided
-  if (!is.null(colors)) {
-    p <- p + ggplot2::scale_color_manual(values = colors)
-  }
+  # Okabe-Ito by default, one colour per arm (CODE_REVIEW.md R25.37); a
+  # shape for every arm (ggplot2's default has six, and dropped the
+  # points of the seventh arm on, R25.34).
+  arms <- levels(plot_data$Treatment)
+  p <- p + ggplot2::scale_color_manual(values = if (is.null(colors)) arm_colors(arms) else colors) +
+    ggplot2::scale_shape_manual(values = arm_shapes(arms))
   
   return(p)
 } 

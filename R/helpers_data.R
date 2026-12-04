@@ -799,8 +799,11 @@ prepare_upload <- function(rv) {
   ex <- subset_filter_args(data, rv)
   if (!is.null(ex) && !is.null(data) && nrow(data) > 0L) {
     args <- c(list(df = data), ex)
+    n_before <- nrow(data)
     data <- do.call(apply_exclusions, args)
-    steps <- c(steps, list(record_call("apply_exclusions", args, keep_data = FALSE)))
+    rec <- record_call("apply_exclusions", args, keep_data = FALSE)
+    rec$rows <- c(before = n_before, after = nrow(data))   # R25.39: for the report
+    steps <- c(steps, list(rec))
   }
 
   # R22.3: cages numbered within each arm get their arm in the label, after

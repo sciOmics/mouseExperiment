@@ -122,8 +122,10 @@ plot_auc <- function(auc_data,
     )
   }
   
-  # Apply custom colors if provided
-  if (!is.null(colors)) {
+  # Okabe-Ito by default, one colour per arm (CODE_REVIEW.md R25.37).
+  if (is.null(colors)) {
+    p <- p + ggplot2::scale_color_manual(values = arm_colors(levels(factor(auc_data[[group_column]]))))
+  } else {
     # Check if colors is a named vector
     if (!is.null(names(colors))) {
       # Make sure all groups have colors
@@ -219,8 +221,8 @@ plot_auc <- function(auc_data,
     )
   }
   
-  # Apply classic theme and labels
-  p <- p + ggplot2::theme_classic() +
+  # Apply classic theme and labels; long arm names wrap (R25.34).
+  p <- p + arm_axis(length(unique(auc_data[[group_column]]))) + ggplot2::theme_classic() +
     ggplot2::labs(
       title = title,
       x = "Treatment Group",

@@ -5,6 +5,58 @@ All notable changes to the mouseExperiment package will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.70.0] - 2026-12-04
+
+The dashboard: many arms, stale results, layout, accessibility, the record of a run, feedback,
+spider plots and a seed (review items R25.34 to R25.39, R25.46, proposals F25.4 and F25.7).
+
+### Added
+- **Spider plots (F25.4).** "One panel per arm (spider plot)" on Tumor Growth's growth curves:
+  each arm in its own panel with each animal's curve, on shared axes.
+  `plot_tumor_growth(facet_by_arm = TRUE)` draws it in R.
+- **A random seed (F25.7)** on Data Upload, under Study Design. Bootstrap intervals,
+  randomization tests, power simulations and Bayesian fits use it; the same seed gives the same
+  results. It is saved in presets and written in the R script, the README and the report. The
+  Bayesian fits now pass their seed explicitly, so the script writes it.
+- **A record of the run (R25.39).** The README and the HTML report give the time of the run, the
+  uploaded file's name, size and MD5, what was excluded (animals, arms, cages and the rows left
+  out), the seed, and each call exactly as it was made, with every argument (thresholds,
+  bootstrap and permutation counts, chains, draws, priors).
+- **Feedback without a GitHub account (R25.46).** About and the start-up window give an email
+  address, and ask for a demo dataset or a few made-up rows rather than study data.
+
+### Changed
+- **Colors (R25.37).** Okabe-Ito, which stays distinct under the common color-vision
+  deficiencies, is the default up to eight arms (the smallest difference between two of eight
+  arms under simulated deuteranopia went from 0.9 to 11.5, CIEDE2000). An arm has one color on
+  every tab and in every plot, the control group first, also where a tab shows only some arms;
+  Vehicle was red on Tumor Growth and blue on Survival. Lines (Kaplan-Meier curves, mean growth
+  and body-weight lines) differ by line type as well. The package's own plots use the same
+  colors. A palette preset with fewer colors than arms no longer repeats colors.
+- **More than six arms (R25.34).** Every arm keeps its points and legend key (ggplot2's shape
+  palette has six shapes, and the seventh arm on lost its points); long arm names wrap on the
+  axis; the Kaplan-Meier legend is below the plot and reads "Vehicle", not "Treatment=Vehicle".
+  The Kaplan-Meier colors follow the curves' order (without a chosen order, arms could take each
+  other's colors).
+- **Settings changed since this run (R25.35).** When the options, the control group, the column
+  mapping, the exclusions or the data change after a run, a banner says that the results shown
+  are from the earlier settings.
+- **Layout (R25.36).** Plots shrink to fit their card; below 992 px the options panel stacks above
+  the results instead of shrinking to 135 px.
+- **Accessibility (R25.37).** Text has a contrast of 4.5:1 or more in light and dark mode (help
+  text, links and badges on the grey panels; in dark mode the Info panels, table headers and
+  download buttons were light on light, at 1.2-1.8:1). The dark-mode switch is a button the
+  keyboard reaches and that says whether dark mode is on. The page has a language, one heading,
+  a main landmark and a skip link; plots have text alternatives; alerts are announced; the
+  focus ring shows on the navigation bar; the color and shape pickers are labeled, and groups
+  move up and down with buttons as well as by dragging. A disabled tab says why it is disabled.
+- **SVG (R25.38)** is offered only where R can write it (Cairo, or the svglite package, now
+  suggested). A plot whose file was not written is left out of the ZIP, instead of being listed
+  in its README while R wrote `Rplots.pdf`.
+
+### Fixed
+- The Sphere volume formula on Data Upload is the one `calculate_volume()` uses, V = (pi/6) W^3.
+
 ## [0.69.0] - 2026-12-04
 
 The hosted app: privacy, limits and resilience (review items R25.7, R25.30 to R25.33).

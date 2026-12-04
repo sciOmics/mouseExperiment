@@ -837,7 +837,7 @@ power_server <- function(id, rv) {
         n_simulations       = clamp_count(input$pw_lmm_n_sims, 50, 2000, 500),
         # R20-AA: seeded like the other resampling analyses, so a rerun, and
         # the R script, give the same power. It drew a new stream each run.
-        seed                = 20260730L
+        seed                = analysis_seed(rv)
       )
       launch_background_job(
         kind = "power_sim",

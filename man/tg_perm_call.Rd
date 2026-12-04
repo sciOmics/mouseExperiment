@@ -4,7 +4,7 @@
 \alias{tg_perm_call}
 \title{The randomisation test's settings, as a call}
 \usage{
-tg_perm_call(unit, n_perm, by_arm = TRUE)
+tg_perm_call(unit, n_perm, by_arm = TRUE, seed = 20260730L)
 }
 \arguments{
 \item{unit}{The randomisation unit, "mouse" or "cage".}
@@ -12,6 +12,8 @@ tg_perm_call(unit, n_perm, by_arm = TRUE)
 \item{n_perm}{Permutations.}
 
 \item{by_arm}{Test each arm against the reference too.}
+
+\item{seed}{The study's random seed (\code{\link[=analysis_seed]{analysis_seed()}}, F25.7).}
 }
 \value{
 A call to \code{\link[=perm_spec]{perm_spec()}}.

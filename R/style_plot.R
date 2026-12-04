@@ -54,10 +54,13 @@ style_plot <- function(p, theme = NULL, colors = NULL, shapes = NULL, title = NU
                     classic = ggplot2::theme_classic(), minimal = ggplot2::theme_minimal(),
                     bw = ggplot2::theme_bw())
   }
+  # The plot functions set default colours and shapes (Okabe-Ito, one per
+  # arm); these replace them, without ggplot2's "Scale ... already present".
   if (length(colors)) {
-    p <- p + ggplot2::scale_color_manual(values = colors) + ggplot2::scale_fill_manual(values = colors)
+    p <- suppressMessages(p + ggplot2::scale_color_manual(values = colors) +
+                            ggplot2::scale_fill_manual(values = colors))
   }
-  if (length(shapes)) p <- p + ggplot2::scale_shape_manual(values = shapes)
+  if (length(shapes)) p <- suppressMessages(p + ggplot2::scale_shape_manual(values = shapes))
   if (given(title))    p <- p + ggplot2::labs(title = title)
   if (given(subtitle)) p <- p + ggplot2::labs(subtitle = subtitle)
   if (given(x_label))  p <- p + ggplot2::labs(x = x_label)

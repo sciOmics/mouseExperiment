@@ -86,7 +86,7 @@ report_section <- function(title, items, header = character(0), size = list()) {
 #' @keywords internal
 report_document <- function(file, title, sections) {
   html <- paste0(
-    "<!doctype html><html><head><meta charset=\"utf-8\"><title>", report_esc(title), "</title>",
+    "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>", report_esc(title), "</title>",
     "<style>",
     "body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; ",
     "max-width: 1100px; margin: 20px auto; padding: 0 16px; color: #222; }",
@@ -100,7 +100,7 @@ report_document <- function(file, title, sections) {
     ".meta { background: #f8f9fa; border-left: 4px solid #2166AC; padding: 8px 14px; ",
     "font-size: 0.85em; white-space: pre-wrap; }",
     ".caption { font-style: italic; color: #666; margin: 2px 0 4px 0; }",
-    "footer { color: #999; margin-top: 40px; font-size: 0.8em; border-top: 1px solid #ddd; padding-top: 10px; }",
+    "footer { color: #666; margin-top: 40px; font-size: 0.8em; border-top: 1px solid #ddd; padding-top: 10px; }",
     "@media print { section { page-break-after: always; } }",
     "</style></head><body>",
     paste(sections, collapse = ""),

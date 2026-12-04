@@ -143,8 +143,11 @@ add_tox_plots <- function(input, output, session, rv,
         p <- p + ggplot2::geom_line(
           data = grp_mean,
           ggplot2::aes(.data[["Day"]], .data[["Weight"]], group = .data[["Treatment"]],
-                       color = .data[["Treatment"]]),
-          linewidth = line_w * 2.2, inherit.aes = FALSE)
+                       color = .data[["Treatment"]], linetype = .data[["Treatment"]]),
+          linewidth = line_w * 2.2, inherit.aes = FALSE) +
+          # R25.37: the mean lines differ by line type, not by colour alone.
+          ggplot2::scale_linetype_manual(values = arm_linetypes(levels(factor(grp_mean$Treatment)))) +
+          ggplot2::labs(linetype = "Treatment")
       }
       if (!is.null(colors)) p <- p + ggplot2::scale_color_manual(values = colors)
       style_plot(p, y_limits = tox_y_ranges()$traj)   # R24.6
@@ -163,10 +166,13 @@ add_tox_plots <- function(input, output, session, rv,
         ggplot2::geom_ribbon(ggplot2::aes(ymin = .data[["Mean"]] - .data[["Error"]],
                                           ymax = .data[["Mean"]] + .data[["Error"]]),
                              alpha = 0.2, color = NA) +
-        ggplot2::geom_line(linewidth = line_w) +
+        ggplot2::geom_line(ggplot2::aes(linetype = .data[["Treatment"]]), linewidth = line_w) +
         ggplot2::geom_point(size = 2) +
+        # R25.37: the lines differ by line type, not by colour alone.
+        ggplot2::scale_linetype_manual(values = arm_linetypes(levels(factor(af$Treatment)))) +
         ggplot2::labs(title = paste0("Body Weight Over Time (Mean \u00b1 ", err_lbl, ")"),
-                     x = "Day", y = y_lab, color = "Treatment", fill = "Treatment") +
+                     x = "Day", y = y_lab, color = "Treatment", fill = "Treatment",
+                     linetype = "Treatment") +
         ggplot2::theme_classic(base_size = text_sz)
       if (!is.null(colors)) p <- p + ggplot2::scale_color_manual(values = colors) +
                                      ggplot2::scale_fill_manual(values = colors)

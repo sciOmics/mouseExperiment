@@ -20,12 +20,18 @@
 #' @param point_size Size of the individual-observation points. Default 2.
 #' @param volume_units Units for the y-axis label: "mm3" (default), "cm3", or
 #'   \code{NULL} for no unit.
+#' @param facet_by_arm Boolean. One panel per arm, with each animal's curve in
+#'   its arm's panel and the arm's mean line (a "spider plot"). The panels
+#'   share their axes, so arms can be compared. Default FALSE.
 #'
 #' @return A ggplot of tumor growth curves colored by treatment group
 #' @export
 #'
 #' @examples
 #' plot_tumor_growth(master_synthetic_data, necrotic_column = "Necrotic")
+#'
+#' # A spider plot: one panel per arm
+#' plot_tumor_growth(master_synthetic_data, facet_by_arm = TRUE)
 #'
 #' # One agent's dose series, labelled by dose
 #' plot_tumor_growth(
@@ -41,7 +47,8 @@ plot_tumor_growth <- function(df, volume_column = "Volume", time_column = "Day",
                              group_summary_line = TRUE,
                              necrotic_column = NULL,
                              point_size = 2,
-                             volume_units = "mm3") {
+                             volume_units = "mm3",
+                             facet_by_arm = FALSE) {
   
   # Input validation — cage_column is optional
   req_cols <- c(volume_column, time_column, treatment_column, id_column)
@@ -380,15 +387,22 @@ plot_tumor_growth <- function(df, volume_column = "Volume", time_column = "Day",
       mean_df <- mean_df[ok, , drop = FALSE]
       if (is.factor(plot_df$.me_group)) mean_df$.me_group <- factor(mean_df$.me_group, levels = levels(plot_df$.me_group))
       names(mean_df)[names(mean_df) == "Day"] <- time_column
+      # R25.37: mean lines differ by line type too, not by colour alone.
       plot <- plot + ggplot2::geom_line(
         data = mean_df,
-        ggplot2::aes(x = .data[[time_column]], y = .data[["Mean"]], group = .me_group, color = .me_group),
+        ggplot2::aes(x = .data[[time_column]], y = .data[["Mean"]], group = .me_group,
+                     color = .me_group, linetype = .me_group),
         linewidth = 1.4, inherit.aes = FALSE)
     }
   }
 
+  group_levels <- if (is.factor(plot_df$.me_group)) levels(droplevels(plot_df$.me_group))
+                  else sort(unique(as.character(plot_df$.me_group)))
+
   # Create title based on whether we're using dose information
-  if (!is.null(dose_column)) {
+  if (isTRUE(facet_by_arm)) {
+    title <- "Tumor Growth of Each Animal, by Arm"
+  } else if (!is.null(dose_column)) {
     title <- paste("Tumor Growth by Treatment and Dose")
   } else {
     title <- "Tumor Growth by Treatment Group"
@@ -408,6 +422,13 @@ plot_tumor_growth <- function(df, volume_column = "Volume", time_column = "Day",
                                 limits = c(min(0, plot_df[[time_column]], na.rm = TRUE), NA)) +
     ggplot2::scale_y_continuous(expand = ggplot2::expansion(mult = c(0, 0.10)), limits = c(0, NA)) + # Start at 0, 10% top buffer
     ggplot2::theme_classic() +
+    # R25.37 and R25.34: Okabe-Ito colours, one per arm on every plot, a
+    # shape for every arm (ggplot2's default has six and dropped the points
+    # of the seventh arm on), and line types for the mean lines.
+    ggplot2::scale_colour_manual(values = arm_colors(group_levels)) +
+    ggplot2::scale_fill_manual(values = arm_colors(group_levels)) +
+    ggplot2::scale_shape_manual(values = arm_shapes(group_levels)) +
+    ggplot2::scale_linetype_manual(values = arm_linetypes(group_levels)) +
     # Move legend to top-left with proper spacing from title
     ggplot2::theme(
       legend.position = c(0.1, 0.85),  # Nudged down from 0.9 to avoid overlap with title
@@ -416,6 +437,17 @@ plot_tumor_growth <- function(df, volume_column = "Volume", time_column = "Day",
       legend.margin = ggplot2::margin(t = 10)  # Add top margin to increase space from title
     )
   
+  # F25.4: a spider plot, one panel per arm; the panel titles name the arms,
+  # so the legend goes.
+  if (isTRUE(facet_by_arm)) {
+    plot <- plot +
+      ggplot2::facet_wrap(ggplot2::vars(.me_group),
+                          labeller = ggplot2::labeller(.me_group = ggplot2::label_wrap_gen(28))) +
+      ggplot2::theme(legend.position = "none",
+                     strip.background = ggplot2::element_blank(),
+                     strip.text = ggplot2::element_text(face = "bold"))
+  }
+
   # Add caption for extrapolation if used
   if (extrapolate_volumes) {
     captions <- c(captions, "Dashed lines represent extrapolated tumor volumes after mouse death")

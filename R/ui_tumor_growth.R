@@ -263,6 +263,7 @@ tumorGrowthUI <- function(id) {
           title = "Toggle options panel",
           tags$i(class = "fa fa-chevron-left fa-fw"), " Collapse"
         ),
+        uiOutput(ns("stale_banner")),   # R25.35
         tabsetPanel(
           id = ns("tg_results_tabs"),
 
@@ -718,7 +719,7 @@ tumorGrowthUI <- function(id) {
             br(), br(),
             # Per-mouse drill-down (CODE_REVIEW.md Round 2 F.4)
             h5(strong(icon("magnifying-glass"), " Per-mouse drill-down"),
-               tags$small(style = "color:#6c757d; margin-left:8px;",
+               tags$small(style = "color:#545b62; margin-left:8px;",
                           "Click rows in the table above to see those mice's trajectories; click again to remove one.")),
             shinycssloaders::withSpinner(
               plotOutput(ns("tg_drilldown_plot"), height = "auto")
@@ -777,6 +778,12 @@ tumorGrowthUI <- function(id) {
                       "input.tg_plot_selector == 'growth_curves'",
                       checkboxInput(ns("tg_opt_group_line"),
                                     "Show group average line", value = TRUE),
+                      # F25.4
+                      checkboxInput(ns("tg_opt_by_arm"),
+                                    tagList("One panel per arm (spider plot)", help_tip(paste(
+                                      "Each arm in its own panel, with each animal's curve.",
+                                      "The panels share their axes, so arms can be compared."))),
+                                    value = FALSE),
                       checkboxInput(ns("tg_opt_show_extrap"),
                                     "Show extrapolated curves/points", value = TRUE),
                       # R23.9: from the sidebar, where it read as a model setting.

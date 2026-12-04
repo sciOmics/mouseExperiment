@@ -92,7 +92,7 @@ dataUploadUI <- function(id) {
     # F4: one report of every analysis run in this session.
     wellPanel(
       h5(strong(icon("file-lines"), " Study report")),
-      tags$p(style = "font-size:12px; color:#6c757d;",
+      tags$p(style = "font-size:12px; color:#545b62;",
              "Every analysis you have run in this session, with its settings, tables, plots and ",
              "diagnostics, and the data check, in one HTML file to print or keep. Each tab's ",
              "Download Results has its own report too."),
@@ -227,7 +227,8 @@ column_mapping_ui <- function(col_names, detected_cols, ns = NS(NULL),
             tags$p(tags$small(HTML("V = &pi; &times; (W/2)&sup2; &times; L")))
           ),
           conditionalPanel(ns = ns, "input.volume_formula == 'sphere'",
-            tags$p(tags$small(HTML("V = (&pi;/6) &times; ((L + W) / 2)&sup3;")))
+            # The formula calculate_volume() uses: the width as the diameter.
+            tags$p(tags$small(HTML("V = (&pi;/6) &times; W&sup3;")))
           ),
           conditionalPanel(ns = ns, "input.volume_formula == 'box'",
             tags$p(tags$small(HTML("V = L &times; W &times; H")))
@@ -304,8 +305,8 @@ column_mapping_ui <- function(col_names, detected_cols, ns = NS(NULL),
 #'
 #' @param treatments Values of the mapped treatment column.
 #' @param defaults Named list of initial selections (`volume_units`,
-#'   `control_group`, `randomisation_unit`); a missing `volume_units` leaves
-#'   the units undeclared.
+#'   `control_group`, `randomisation_unit`, `seed`); a missing `volume_units`
+#'   leaves the units undeclared.
 #' @param ns Namespace function.
 #' @keywords internal
 study_design_ui <- function(treatments, defaults = list(), ns = NS(NULL)) {
@@ -343,6 +344,18 @@ study_design_ui <- function(treatments, defaults = list(), ns = NS(NULL)) {
             choices = c("Individual animals" = "mouse", "Whole cages" = "cage"),
             selected = defaults$randomisation_unit %||% "mouse")
         )
+      )
+    ),
+    # F25.7: one seed for every analysis that draws random numbers.
+    fluidRow(
+      column(4,
+        numericInput(ns("random_seed"),
+          tagList("Random seed", help_tip(paste(
+            "Bootstrap intervals, randomization tests, power simulations and Bayesian fits",
+            "draw random numbers from this seed. The same seed gives the same results; another",
+            "seed shows how much they vary from draw to draw. It is written in the report and",
+            "the R script."))),
+          value = defaults$seed %||% 20260730L, min = 1, max = .Machine$integer.max, step = 1)
       )
     ),
     # R20-D.H: the meaning of each removal reason, when that column is mapped.

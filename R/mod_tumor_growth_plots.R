@@ -86,6 +86,7 @@ add_tg_plots <- function(input, output, session, rv, ordered_tg_grps) {
         extrapolate_volumes = do_extrapolate,
         extrapolation_points = if (extra_pts > 0L) extra_pts else "all",
         group_summary_line  = isTRUE(input$tg_opt_group_line),
+        facet_by_arm        = isTRUE(input$tg_opt_by_arm),   # F25.4
         point_size          = input$tg_opt_growth_pt_size %||% 2,
         # R20.D55: the displayed plot dropped the necrotic x markers, which
         # only the observer's (fallback) plot had.
@@ -271,6 +272,7 @@ add_tg_plots <- function(input, output, session, rv, ordered_tg_grps) {
       ggplot2::theme_classic() +
       ggplot2::labs(x = "Treatment Group", y = y_label,
                     title = "Growth Rates by Treatment Group") +
+      arm_axis(nlevels(factor(rates[[grp_col_r]]))) +   # R25.34
       ggplot2::geom_hline(yintercept = null_yint, linetype = "dashed", colour = "red", linewidth = 0.5)
 
     # Error bars
@@ -398,6 +400,7 @@ add_tg_plots <- function(input, output, session, rv, ordered_tg_grps) {
                           shape = .data[[grp_col_a]])) +
         ggplot2::theme_classic() +
         ggplot2::labs(x = "Treatment", y = "AUC", title = "Area Under the Curve") +
+        arm_axis(nlevels(factor(auc_ind[[grp_col_a]]))) +   # R25.34
         ggplot2::theme(legend.title = ggplot2::element_blank())
 
       if (err_type != "none")
@@ -457,6 +460,7 @@ add_tg_plots <- function(input, output, session, rv, ordered_tg_grps) {
           ggplot2::theme_classic() +
           ggplot2::labs(x = "Treatment", y = y_label_b,
                         title = "Growth Rate Comparison") +
+          arm_axis(nlevels(factor(rates[[grp_col_b]]))) +   # R25.34
           ggplot2::theme(legend.title = ggplot2::element_blank())
 
         if (err_type != "none")

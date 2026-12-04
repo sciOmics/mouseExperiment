@@ -26,7 +26,7 @@ NULL
 settings_preset_ui <- function(ns) {
   wellPanel(
     h6(strong(icon("sliders-h"), " Settings preset (column mapping + methods)")),
-    p(style = "font-size:11px; color:#6c757d; margin: 4px 0 8px 0;",
+    p(style = "font-size:11px; color:#545b62; margin: 4px 0 8px 0;",
       "Save your column mappings, time / volume / formula settings, study ",
       "design and subset filter to a small JSON file. Load it after ",
       "uploading a dataset with the same column names to skip these steps."),
@@ -139,6 +139,10 @@ setup_settings_preset <- function(input, output, session, rv,
                      control_group = {
                        cg <- as.character(unlist(st$control_group))
                        if (length(cg) == 1L && nzchar(cg)) cg else NULL
+                     },
+                     seed = {   # F25.7
+                       sd <- suppressWarnings(as.numeric(unlist(st$seed)))
+                       if (length(sd) == 1L && is.finite(sd) && sd >= 1) as.integer(min(sd, .Machine$integer.max)) else NULL
                      })
       design <- design[!vapply(design, is.null, logical(1L))]
       # Removal-reason categories: kept for when the mapping panel is drawn,
@@ -167,6 +171,8 @@ setup_settings_preset <- function(input, output, session, rv,
         updateRadioButtons(session, "cage_labels", selected = design$cage_labels)
       if (!is.null(design$control_group))
         updateSelectInput(session, "control_group", selected = design$control_group)
+      if (!is.null(design$seed))
+        updateNumericInput(session, "random_seed", value = design$seed)
 
       # Subset filter (format 2)
       if (is.list(preset$filters)) {
@@ -212,7 +218,7 @@ setup_settings_preset <- function(input, output, session, rv,
 subset_filter_ui <- function(ns) {
   wellPanel(
     h5(strong(icon("filter"), " Subset Filter"),
-       tags$small(style = "color:#6c757d; margin-left:8px;",
+       tags$small(style = "color:#545b62; margin-left:8px;",
                   "Exclude mice, treatments, or cages from all downstream analyses.")),
     fluidRow(
       column(4,
@@ -240,7 +246,7 @@ subset_filter_ui <- function(ns) {
                    style = "margin-left: 6px;"),
       uiOutput(ns("subset_filter_status"), inline = TRUE)
     ),
-    p(style = "font-size:11px; color:#6c757d; margin:8px 0 0 0;",
+    p(style = "font-size:11px; color:#545b62; margin:8px 0 0 0;",
       "Edit the lists above, then click ", strong("Apply Filtering"),
       ". The Dataset Summary and Data Preview below update to reflect ",
       "what's currently applied. Filters apply to every analysis until you clear them.")
@@ -340,7 +346,7 @@ setup_subset_filter <- function(input, output, session, rv) {
     n_cg  <- length(rv$exclude_cages      %||% character(0))
     if (n_ids + n_tx + n_cg == 0L) {
       return(tags$span(
-        style = "color:#6c757d; margin-left: 14px; font-size: 12px;",
+        style = "color:#545b62; margin-left: 14px; font-size: 12px;",
         "No filter applied \u2014 full dataset is shown below."))
     }
     if (!is.null(rv$uploaded_data) && nrow(rv$uploaded_data) > 0L) {

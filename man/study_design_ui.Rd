@@ -10,8 +10,8 @@ study_design_ui(treatments, defaults = list(), ns = NS(NULL))
 \item{treatments}{Values of the mapped treatment column.}
 
 \item{defaults}{Named list of initial selections (\code{volume_units},
-\code{control_group}, \code{randomisation_unit}); a missing \code{volume_units} leaves
-the units undeclared.}
+\code{control_group}, \code{randomisation_unit}, \code{seed}); a missing \code{volume_units}
+leaves the units undeclared.}
 
 \item{ns}{Namespace function.}
 }

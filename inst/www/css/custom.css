@@ -130,13 +130,15 @@ body {
   html body { padding-top: 120px; }   /* over the 70 px set further down */
 }
 
-/* Disabled navbar tab styling */
+/* Disabled navbar tab styling. R25.37: dimmed and in italics, but still
+   legible (4.5:1 or more on the bar); the tab's title says why it is
+   disabled. */
 .navbar-nav > li.nav-tab-disabled > a,
 #nav-right > li.nav-tab-disabled > a {
-  opacity: 0.4 !important;
+  opacity: 1 !important;
   cursor: not-allowed !important;
-  pointer-events: none !important;
-  color: rgba(255, 255, 255, 0.4) !important;
+  color: rgba(255, 255, 255, 0.75) !important;
+  font-style: italic;
 }
 
 /* Well panel styling */
@@ -334,9 +336,10 @@ footer {
   margin-top: 40px;
 }
 
-/* Utility classes */
+/* Utility classes. R25.37: #545b62 is 5.2:1 on the grey panels (#6c757d was
+   3.6:1). */
 .text-muted {
-  color: #6c757d;
+  color: #545b62;
 }
 
 .text-center {
@@ -476,3 +479,127 @@ body {
   background: rgba(0, 115, 183, 0.06);
 }
 
+
+/* ============================================================
+   Accessibility (CODE_REVIEW.md R25.37): text at 4.5:1 or more,
+   a visible focus ring, a skip link, and labels for screen readers.
+   ============================================================ */
+
+/* Help text and links on the grey panels (#e0e0e0). */
+.well .help-block,
+.well .text-muted { color: #545b62; }
+.well a:not(.btn) { color: #1d5f99; }
+
+/* A column mapping's check (shinyFeedback colours the label inline): green,
+   red and amber at 4.5:1 or more on the grey panel (they were 1.6-3.0:1). */
+label.control-label[style*="rgb(92, 184, 92)"],
+.has-success .help-block { color: #1e6b1e !important; }
+label.control-label[style*="rgb(217, 83, 79)"] { color: #a8201a !important; }
+label.control-label[style*="rgb(240, 173, 78)"] { color: #7a4f00 !important; }
+
+/* Table captions (DT): #777 was 4.5:1 on white only. */
+table caption { color: #545b62 !important; }
+
+/* Badges and buttons with white text: darker backgrounds (4.9-6.3:1). */
+.label-info,
+.btn-info { background-color: #1f7a99; border-color: #1a6a85; color: #fff; }
+.btn-info:hover,
+.btn-info:focus { background-color: #1a6a85; border-color: #155a71; color: #fff; }
+.label-success { background-color: #2b7a2b; }
+.label-danger  { background-color: #c9302c; }
+.label-warning { background-color: #f0ad4e; color: #1f1f1f; }
+.btn-success { background-color: #007a47; border-color: #007a47; }
+.btn-success:hover { background-color: #00663b; border-color: #00663b; }
+.irs--shiny .irs-single,
+.irs--shiny .irs-from,
+.irs--shiny .irs-to { background-color: #2a6496; }
+
+/* A focus ring that shows on the dark navbar and on the page. */
+.navbar a:focus-visible,
+.navbar button:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: -2px;
+}
+a:focus-visible,
+button:focus-visible,
+.btn:focus-visible,
+summary:focus-visible {
+  outline: 2px solid #0073B7;
+  outline-offset: 2px;
+}
+
+/* The dark-mode switch: a button around the mouse logo. */
+#dark-mode-toggle {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  line-height: 1;
+}
+
+/* "Skip to the main content": shown only when it has the keyboard focus. */
+.skip-link {
+  position: absolute;
+  left: 8px;
+  top: -48px;
+  z-index: 10000;
+  padding: 8px 14px;
+  background: #ffffff;
+  color: #0b4f7c;
+  border: 2px solid #0073B7;
+  border-radius: 4px;
+  font-weight: 600;
+}
+.skip-link:focus { top: 8px; }
+
+/* Visually hidden, read by screen readers (Bootstrap 3's .sr-only). */
+.visually-hidden {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Move a group up or down without dragging. */
+.group-move-btn {
+  background: transparent;
+  border: 1px solid #ced4da;
+  border-radius: 3px;
+  color: #343a40;
+  font-size: 11px;
+  line-height: 1;
+  padding: 2px 4px;
+  cursor: pointer;
+}
+.group-move-btn:hover { background: #e9ecef; }
+
+/* ============================================================
+   Layout (CODE_REVIEW.md R25.36): plots fit their card, and the
+   options panel stacks above the results on narrow windows.
+   ============================================================ */
+.shiny-plot-output {
+  max-width: 100%;
+}
+.shiny-plot-output img {
+  max-width: 100%;
+  height: auto !important;
+}
+@media (max-width: 991.98px) {
+  .collapsible-sidebar-row .sidebar-panel-col,
+  .collapsible-sidebar-row .main-panel-col {
+    width: 100% !important;
+    float: none;
+  }
+  .collapsible-sidebar-row.sb-collapsed .sidebar-panel-col {
+    width: 0 !important;
+  }
+}
+
+/* Banner over results whose settings have changed since the run (R25.35). */
+.stale-results-banner {
+  margin-bottom: 12px;
+  font-weight: 600;
+}
