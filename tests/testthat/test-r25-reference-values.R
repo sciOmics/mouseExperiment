@@ -157,8 +157,15 @@ test_that("R25.41: the EC50 interval is drc's delta-method SE on log dose with a
   expect_equal(st$ec50, unname(ed[1, "Estimate"]))
   q <- stats::qt(0.975, stats::df.residual(st$dr_model))
   se_log <- unname(ed[1, "Std. Error"]) / st$ec50
-  expect_equal(unname(st$ec50_ci[c("lower", "upper")]),
-               st$ec50 * exp(c(-1, 1) * q * se_log), tolerance = 1e-10)
+  delta <- st$ec50 * exp(c(-1, 1) * q * se_log)
+  # The lower end is the delta method's; the upper end is it or, when larger,
+  # the profile likelihood's (v0.74.0).
+  expect_equal(unname(st$ec50_ci[["lower"]]), delta[1], tolerance = 1e-10)
+  if (identical(st$ec50_interval_method, "delta method on log dose")) {
+    expect_equal(unname(st$ec50_ci[["upper"]]), delta[2], tolerance = 1e-10)
+  } else {
+    expect_gt(unname(st$ec50_ci[["upper"]]), delta[2])
+  }
 })
 
 test_that("R25.41: the growth-delay interval is the 2.5 % and 97.5 % bootstrap quantiles", {

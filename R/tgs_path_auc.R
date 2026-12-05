@@ -71,6 +71,9 @@ tgs_path_auc <- function(auc_analysis,
     Treatment = as.character(auc_df[[treatment_column]]),
     Day       = as.numeric(auc_df[[time_column]]),
     Volume    = as.numeric(auc_df[[volume_column]]),
+    # R25.17: the cage, for the endpoint model's cage intercept (a placeholder
+    # of one label is no cage).
+    Cage      = as.character(auc_df[[cage_column]]),
     stringsAsFactors = FALSE)
   d <- d[is.finite(d$Day) & is.finite(d$Volume), , drop = FALSE]
 
@@ -89,7 +92,7 @@ tgs_path_auc <- function(auc_analysis,
          call. = FALSE)
   }
   em <- me_endpoint_model(d, zero_floor_info$value, zero_floor_info$units,
-                          "tumor_growth_statistics")   # R20-W
+                          "tumor_growth_statistics", df_day = t_end)   # R20-W; R25.17
   if (is.null(em)) {
     stop("The AUC model could not be fitted to these data.", call. = FALSE)
   }
@@ -149,7 +152,8 @@ tgs_path_auc <- function(auc_analysis,
   pairwise_df <- do.call(rbind, lapply(pairs, function(pr) {
     lr_draw <- log(auc_draw[, pr[1]]) - log(auc_draw[, pr[2]])
     lr_hat  <- log(auc_hat[[pr[1]]]) - log(auc_hat[[pr[2]]])
-    # R25.24: the draws are multivariate t with df = animals - arms; their SD
+    # R25.24: the draws are multivariate t with the model's df (animals - arms,
+    # or Satterthwaite with a cage intercept, R25.17); their SD
     # is the standard error times sqrt(df / (df - 2)), and the test is a t test.
     se      <- stats::sd(lr_draw) * if (is.finite(t_df) && t_df > 2) sqrt((t_df - 2) / t_df) else 1
     z       <- lr_hat / se
@@ -181,7 +185,7 @@ tgs_path_auc <- function(auc_analysis,
   pairwise_df$Comparison_Family <- comparison_spec$family
 
   # Omnibus: Wald test that every arm has the same log AUC, referred to F
-  # with animals - arms denominator df (R25.24).
+  # with the model's df as the denominator df (R25.24, R25.17).
   ref_arm <- if (!is.null(reference_group)) reference_group else arms[1L]
   others  <- setdiff(arms, ref_arm)
   L_hat   <- log(auc_hat[others]) - log(auc_hat[[ref_arm]])
@@ -225,7 +229,8 @@ tgs_path_auc <- function(auc_analysis,
       model                  = me_endpoint_model_info(em)$formula,
       statistical_test       = anova_table$Method,
       posthoc_method         = paste0(
-        "ratio of AUCs (", comparison_spec$family, "), t tests (animals - arms df) from ",
+        "ratio of AUCs (", comparison_spec$family, "), t tests (df: ", em$df_method %||% "animals - arms",
+        ") from ",
         "draws of the model, with ", comparison_spec$p_adjust_method, " adjustment"),
       individual_calculation = paste(
         "Per-animal trapezoidal AUCs are reported for description only: each",

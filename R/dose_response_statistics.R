@@ -56,7 +56,11 @@
 #'   \item{statistics}{Among others, the EC50 of the fitted log-logistic curve:
 #'     \code{ec50} is the dose giving half of the fitted response range
 #'     (\code{drc::ED(model, 50)}), with \code{ec50_ci}, a 95 % interval
-#'     computed on log dose so it stays positive. \code{ec50_determined} is
+#'     computed on log dose so it stays positive. Its upper end is the larger
+#'     of that and the 4-parameter curve's profile-likelihood bound (v0.74.0;
+#'     \code{ec50_interval_method} says which), because near the top dose the
+#'     delta method alone held the true EC50 in only 69-72 % of simulated
+#'     studies. \code{ec50_determined} is
 #'     FALSE when that interval spans more than a 1,000-fold range of doses or
 #'     reaches more than 10-fold beyond the tested doses (CODE_REVIEW.md
 #'     R25.29); \code{ec50_in_range} is FALSE when the EC50 or its interval
@@ -144,6 +148,7 @@ dose_response_statistics <- function(df,
                       Day       = day_num[keep],
                       Volume    = vol_num[keep],
                       stringsAsFactors = FALSE)
+  if (has_cage) d_std$Cage <- as.character(df[[cage_column]])[keep]   # R25.17
   evaluability <- me_evaluability(d_std)
   eval_day <- me_resolve_eval_day(evaluability, endpoint_day)
 
@@ -157,7 +162,7 @@ dose_response_statistics <- function(df,
   # construction of the series (R20.16).
   ctrl_dose <- me_dose_label(0)
   endpoint_model <- me_endpoint_model(d_std, me_zero_floor(volume_units, zero_floor),
-                                      volume_units, "dose_response_statistics")
+                                      volume_units, "dose_response_statistics", df_day = eval_day)
   tgi_table <- if (!is.na(ctrl_dose) && !is.null(endpoint_model)) {
     me_add_tc(dr_tgi_table(endpoint_model, evaluability, eval_day, ctrl_dose))   # F3
   } else NULL
@@ -774,6 +779,24 @@ try_nonlinear_models <- function(analysis_data, dose_column = "Dose",
       # the curve has a parameter for every dose level (nothing then checks
       # its shape).
       tested <- range(analysis_data[[dose_column]][analysis_data[[dose_column]] > 0])
+      # R25.17 follow-up (decided 2026-12-04): the upper end of the interval
+      # is also taken from the 4PL's profile likelihood. When the curve has not
+      # flattened by the top dose, a steep curve with a high plateau and a
+      # small EC50 fits about as well as a shallow one with a larger EC50; the
+      # delta method sees only the first, and its intervals near the top dose
+      # held the true EC50 in 69-72 % of simulated studies. With the profile's
+      # upper bound, 95-99 %, and nothing changed lower in the range.
+      prof_upper <- tryCatch(suppressWarnings(dr_profile_upper(dr_model_4p, fml, drc_data, tested)),
+                             error = function(e) NA_real_)
+      statistics$ec50_interval_method <- "delta method on log dose"
+      if (identical(model_type, "symmetric") && !is.null(statistics$ec50_ci)) {
+        if (!is.finite(prof_upper) || prof_upper > statistics$ec50_ci[["upper"]]) {
+          statistics$ec50_ci[["upper"]] <- if (is.na(prof_upper)) statistics$ec50_ci[["upper"]]
+                                            else prof_upper
+          statistics$ec50_interval_method <- if (is.na(prof_upper)) "delta method on log dose"
+            else "delta method on log dose; upper bound from the profile likelihood"
+        }
+      }
       n_par  <- length(stats::coef(dr_model))
       statistics$n_dose_levels <- n_dose_levels
       statistics$n_curve_parameters <- n_par
@@ -783,10 +806,21 @@ try_nonlinear_models <- function(analysis_data, dose_column = "Dose",
       # range only when its interval is, not just its estimate (TRUE in 84-91
       # % of those studies before).
       ci <- statistics$ec50_ci
+      determined_ci <- function(lo, hi) all(is.finite(c(lo, hi))) && lo > 0 && hi / lo <= 1000 &&
+        lo >= tested[1] / 10 && hi <= tested[2] * 10
       statistics$ec50_determined <- is.finite(statistics$ec50) && !is.null(ci) &&
-        all(is.finite(ci[c("lower", "upper")])) && ci[["lower"]] > 0 &&
-        ci[["upper"]] / ci[["lower"]] <= 1000 &&
-        ci[["lower"]] >= tested[1] / 10 && ci[["upper"]] <= tested[2] * 10
+        determined_ci(ci[["lower"]], ci[["upper"]])
+      # The 5PL has no profile here: its EC50 counts as determined only if the
+      # 4PL's, with the profile's upper bound, is too.
+      if (identical(model_type, "asymmetric") && isTRUE(statistics$ec50_determined)) {
+        ed4 <- tryCatch(suppressWarnings(drc::ED(dr_model_4p, 50, interval = "delta", display = FALSE)),
+                        error = function(e) NULL)
+        e4 <- if (!is.null(ed4)) unname(ed4[1, "Estimate"]) else NA_real_
+        se4 <- if (!is.null(ed4)) unname(ed4[1, "Std. Error"]) / e4 else NA_real_
+        q4 <- stats::qt(0.975, stats::df.residual(dr_model_4p))
+        statistics$ec50_determined <- is.finite(e4) && e4 > 0 && is.finite(se4) &&
+          determined_ci(e4 * exp(-q4 * se4), max(e4 * exp(q4 * se4), prof_upper))
+      }
       statistics$ec50_in_range <- is.finite(statistics$ec50) &&
         statistics$ec50 >= tested[1] && statistics$ec50 <= tested[2] &&
         (is.null(ci) || (is.finite(ci[["lower"]]) && is.finite(ci[["upper"]]) &&
@@ -1262,10 +1296,15 @@ generate_user_report <- function(stats_results, plots) {
 #' @noRd
 #' @keywords internal
 me_muffle_lbfgsb_tol <- function(expr) {
-  withCallingHandlers(expr, warning = function(w) {
+  # v0.74.0: drc reports a failed optim() through try(), which printed
+  # "Error in optim(...): L-BFGS-B needs finite values of 'fn'" to the console
+  # although the caller falls back to the unbounded fit. It is not shown.
+  out <- NULL
+  utils::capture.output(out <- withCallingHandlers(expr, warning = function(w) {
     if (grepl("L-BFGS-B uses 'factr'", conditionMessage(w), fixed = TRUE))
       invokeRestart("muffleWarning")
-  })
+  }), type = "message")
+  out
 }
 
 #' Dose labels, one per value, never in scientific notation
@@ -1301,4 +1340,60 @@ dr_fit_ll4 <- function(fml, data, fct) {
   fit <- tryCatch(suppressWarnings(drc::drm(fml, data = data, fct = fct)),
                   error = function(e) NULL)
   if (!is.null(fit) && isTRUE(stats::coef(fit)[[2L]] >= 0)) fit else NULL
+}
+
+#' The upper end of the 4PL EC50's profile-likelihood interval
+#'
+#' R25.17 follow-up (2026-12-04): refits the 4PL with its EC50 held at values
+#' above the estimate, and finds where the residual sum of squares has risen
+#' by the 95 % F(1, residual df) amount. Each refit tries drc's own start, the
+#' full fit's estimates, and a steep slope, and keeps the best; the lower
+#' asymptote is held at 0 or above, as in the main fit.
+#' @param m The 4PL fit (`dr_fit_ll4()`).
+#' @param fml,data Its formula and data.
+#' @param tested The range of the tested doses.
+#' @param level The interval level.
+#' @return The bound; `Inf` when the profile stays within the limit up to 100
+#'   times the top dose; `NA` when it cannot be computed.
+#' @noRd
+dr_profile_upper <- function(m, fml, data, tested, level = 0.95) {
+  if (is.null(m)) return(NA_real_)
+  cf <- unname(stats::coef(m))
+  if (length(cf) != 4L || !all(is.finite(cf)) || cf[4] <= 0) return(NA_real_)
+  rss0 <- sum(stats::residuals(m)^2)
+  dfr  <- stats::df.residual(m)
+  if (!is.finite(rss0) || dfr < 1) return(NA_real_)
+  crit <- stats::qf(level, 1, dfr) * rss0 / dfr
+  # drc reports a failed optim() through try(), which prints "Error in optim"
+  # to the console; the refits fail often by design, so that is captured.
+  quiet <- function(expr) {
+    out <- NULL
+    utils::capture.output(out <- suppressWarnings(suppressMessages(expr)), type = "message")
+    out
+  }
+  rss_at <- function(e) {
+    fct <- drc::LL.4(fixed = c(NA, NA, NA, e))
+    starts <- list(NULL, cf[1:3], c(sign(cf[1]) * 20, cf[2:3]))
+    rss <- vapply(starts, function(st) {
+      f <- tryCatch(quiet(if (is.null(st)) drc::drm(fml, data = data, fct = fct, lowerl = c(-Inf, 0, -Inf))
+                          else drc::drm(fml, data = data, fct = fct, start = st, lowerl = c(-Inf, 0, -Inf))),
+                    error = function(e) NULL)
+      if (is.null(f) || stats::coef(f)[[2L]] < 0) NA_real_ else sum(stats::residuals(f)^2)
+    }, numeric(1L))
+    if (all(is.na(rss))) NA_real_ else min(rss, na.rm = TRUE)
+  }
+  g <- function(le) { r <- rss_at(exp(le)); if (is.finite(r)) r - rss0 - crit else NA_real_ }
+  grid <- seq(log(cf[4]), log(tested[2] * 100), length.out = 25L)
+  prev <- grid[1L]
+  for (x in grid[-1L]) {
+    v <- g(x)
+    if (!is.finite(v)) next
+    if (v > 0) {
+      r <- tryCatch(stats::uniroot(function(z) { w <- g(z); if (is.finite(w)) w else 1 },
+                                   c(prev, x))$root, error = function(e) x)
+      return(exp(r))
+    }
+    prev <- x
+  }
+  Inf
 }

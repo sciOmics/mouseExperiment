@@ -191,11 +191,13 @@ therapeutic_window_metric <- function(df,
                    Treatment = as.character(df[[treatment_column]]),
                    Day       = as.numeric(df[[time_column]]),
                    Volume    = as.numeric(df[[volume_column]]),
+                   Cage      = cage_vec,   # R25.17
                    stringsAsFactors = FALSE)
   vd <- vd[is.finite(vd$Day) & is.finite(vd$Volume), , drop = FALSE]
   ep <- endpoint_volumes(
     vd, id_column = "MouseKey", treatment_column = "Treatment",
     time_column = "Day", volume_column = "Volume",
+    cage_column = if (cage_col_present) "Cage",
     endpoint_day = endpoint_day, endpoint_method = endpoint_method,
     arms = sort(unique(vd$Treatment)),
     # R20-W: the endpoint model's fixed floor, in the declared units (mm3
