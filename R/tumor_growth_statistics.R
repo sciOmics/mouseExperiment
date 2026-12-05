@@ -323,6 +323,9 @@ tgs_fit_lme4_models <- function(analysis_df, volume_column, time_column,
   tries <- names(re_terms)[match(random_effects_specification, names(re_terms)):
                              length(re_terms)]
   cage_re <- if (include_cage_random) paste0(" + (1 | ", bt(cage_column), ")") else ""
+  # R25.17: the cage's own growth rate, uncorrelated with its intercept.
+  if (include_cage_random && isTRUE(cage_handling$growth_rates))
+    cage_re <- paste0(cage_re, " + (0 + ", time_term, " | ", bt(cage_column), ")")
   ctrl <- lme4::lmerControl(check.nobs.vs.nlev = "ignore",
                             check.nobs.vs.nRE  = "ignore")
 
@@ -612,6 +615,17 @@ tgs_compute_auc <- function(auc_df, id_column, treatment_column, cage_column,
 #'   The detected structure, the placement chosen, and the reason are returned
 #'   in \code{summary$model_specification}; the cage ICC is in
 #'   \code{cage_analysis$icc}.
+#' @param cage_growth_rates Logical, default \code{FALSE}. With cage as a
+#'   random intercept (each cage in one arm, two or more cages per arm), also
+#'   give each cage its own growth rate, \code{(0 + time | cage)}, on the
+#'   \code{"lme4"} path. Use it when cages may differ in how fast their tumors
+#'   grow, for example with dosing or bedding by cage. Without it, the
+#'   growth-rate test assumes they do not, and \code{cage_rate_caveat} says
+#'   so. In simulations with 2 to 4 cages per arm (CODE_REVIEW.md R25.17), the
+#'   cage growth rate held the false-positive rate at 5 % when cages
+#'   differed, where the default model reached 9 to 28 %, but cost 11 to 27
+#'   points of power when they did not. Ignored, with a warning, where cage is
+#'   not a random intercept.
 #' @param comparison_family Which set of comparisons to report and adjust over:
 #'   "vs_reference" (default; each treatment against \code{reference_group}),
 #'   "all_pairs" (every pairwise comparison), or "custom" (supply
@@ -623,10 +637,14 @@ tgs_compute_auc <- function(auc_df, id_column, treatment_column, cage_column,
 #'   \code{model_type = "auc"}, which runs independent Welch t-tests rather
 #'   than fitting a joint model.
 #' @param p_adjust_method Multiplicity adjustment applied across the comparison
-#'   family: "bonferroni" (default, conservative), "holm" (step-down, less
-#'   conservative), "fdr" (Benjamini-Hochberg), "dunnett" (exact many-to-one
-#'   via the multivariate-t; requires \code{comparison_family = "vs_reference"}),
-#'   "tukey" (HSD; requires \code{comparison_family = "all_pairs"}), or "none".
+#'   family: "auto" (default; see below), "bonferroni", "holm" (step-down,
+#'   never more conservative than Bonferroni), "fdr" (Benjamini-Hochberg),
+#'   "dunnett" (exact many-to-one via the multivariate-t; requires
+#'   \code{comparison_family = "vs_reference"}), "tukey" (HSD; requires
+#'   \code{comparison_family = "all_pairs"}), or "none". "auto" is Dunnett for
+#'   \code{"vs_reference"} and Tukey for \code{"all_pairs"} on the
+#'   \code{"lme4"} path, and Holm otherwise (the AUC path, custom contrasts);
+#'   it was "bonferroni" before 0.72.0.
 #'   "dunnett" and "tukey" need comparisons from a single fitted model and are
 #'   therefore rejected for \code{model_type = "auc"}. The family and method
 #'   actually applied are returned in \code{comparison_family} and
@@ -635,6 +653,11 @@ tgs_compute_auc <- function(auc_df, id_column, treatment_column, cage_column,
 #'        for statistical comparisons. If NULL, the first treatment group alphabetically will be used.
 #' @param return_model Boolean. Should the full fitted model be returned? Default is TRUE.
 #' @param include_diagnostics Boolean. Should model diagnostic information be included? Default is TRUE.
+#' @param influence_max_animals With `include_diagnostics`, the most animals
+#'   for which the per-animal influence measures (Cook's distance, DFBETAS)
+#'   are computed: each needs a refit. Above it they are left out, and
+#'   `influence_note` says so. Default `Inf`; the dashboard uses 60
+#'   (CODE_REVIEW.md R25.32).
 #' @param plots Boolean. Should standard plots be generated and returned? Default is TRUE.
 #' @param verbose Boolean. Should detailed information be printed during analysis? Default is FALSE.
 #' @param necrotic_column Optional. Name of a column flagging necrotic
@@ -663,7 +686,10 @@ tgs_compute_auc <- function(auc_df, id_column, treatment_column, cage_column,
 #'   denominator-df approximation nor normal random effects — but it is only valid
 #'   if \code{unit} matches how the study actually randomised, so the unit is an
 #'   explicit choice rather than a default. See \code{\link{perm_spec}}.
-#'   CODE_REVIEW.md H.3.
+#'   CODE_REVIEW.md H.3. With more than two arms each arm is also tested
+#'   against \code{reference_group}, Holm-adjusted, in
+#'   \code{permutation_test$by_arm} (R24.2; see
+#'   \code{\link{trajectory_permutation_test}}).
 #'
 #' @return A list containing the following components:
 #' \describe{
@@ -675,7 +701,18 @@ tgs_compute_auc <- function(auc_df, id_column, treatment_column, cage_column,
 #'   \item{random_effects}{The random-effects structure requested and used,
 #'     and why any fallback happened.}
 #'   \item{summary}{Detailed model summary with parameter estimates}
-#'   \item{pairwise_comparisons}{Results of pairwise comparisons between treatment groups, showing treatment differences, p-values, and confidence intervals}
+#'   \item{pairwise_comparisons}{Comparisons between treatment groups with the
+#'     requested family and correction. For \code{model_type = "lme4"}, the
+#'     differences in growth rate (each arm's Treatment x Day slope, from
+#'     \code{emmeans::emtrends}, per day on the analysis scale), with
+#'     \code{Growth_Inhibition_Pct} against the reference (CODE_REVIEW.md
+#'     R25.19); for \code{"auc"}, ratios of AUCs.}
+#'   \item{growth_rate_estimates}{(lme4) Each arm's growth rate with its 95 %
+#'     interval.}
+#'   \item{level_comparisons}{(lme4) Each arm's volume at the mean study day
+#'     against the reference, the table \code{pairwise_comparisons} held
+#'     before 0.68.0, with the ratio of geometric means under the log
+#'     transform.}
 #'   \item{treatment_effects}{Estimated treatment effects on tumor growth, showing adjusted means for each treatment group}
 #'   \item{growth_rates}{Data frame containing growth rates for each subject, calculated as the slope of log-volume over time. Higher values indicate faster tumor growth.}
 #'   \item{cage_analysis}{Analysis of cage effects, including:
@@ -698,6 +735,15 @@ tgs_compute_auc <- function(auc_df, id_column, treatment_column, cage_column,
 #'   \item{auc_data}{Area under the curve data and statistics (when model_type="auc")}
 #'   \item{plots}{List of standard plots for visualizing results}
 #'   \item{data_summary}{Descriptive statistics by treatment and time point, on the volume scale whatever the transform: mean, SD, SEM and n (measured volumes only), plus the geometric mean (zeros at the floor) with `transform = "log"`}
+#'   \item{permutation_test}{(lme4) With \code{permutation_test} given, the
+#'     randomization test of the treatment-by-time interaction, as
+#'     \code{\link{trajectory_permutation_test}} returns it (with
+#'     \code{by_arm}, each arm against the reference); NULL otherwise.}
+#'   \item{cage_rate_caveat}{(lme4) When each cage holds one arm and the model
+#'     has no cage growth rates (\code{cage_growth_rates = FALSE}): the
+#'     statement that the growth-rate test assumes cages do not differ in
+#'     growth rate, and what to do if they may. Also in
+#'     \code{summary$notes}. NULL otherwise.}
 #' }
 #'
 #' @details
@@ -750,9 +796,10 @@ tumor_growth_statistics <- function(df,
                                   handle_cage_effects = c("auto", "include_if_not_collinear",
                                                           "always_include", "never_include",
                                                           "as_random_effect"),
+                                  cage_growth_rates = FALSE,
                                   comparison_family = c("vs_reference", "all_pairs", "custom"),
                                   custom_contrasts = NULL,
-                                  p_adjust_method = c("bonferroni", "holm", "fdr",
+                                  p_adjust_method = c("auto", "bonferroni", "holm", "fdr",
                                                       "dunnett", "tukey", "none"),
                                   reference_group = NULL,
                                   return_model = TRUE,
@@ -764,7 +811,8 @@ tumor_growth_statistics <- function(df,
                                   seed = NULL,
                                   permutation_test = NULL,
                                   volume_units = c("mm3", "cm3"),
-                                  zero_floor = NULL) {
+                                  zero_floor = NULL,
+                                  influence_max_animals = Inf) {
   # Check for required packages
   
   # Match arguments
@@ -774,6 +822,8 @@ tumor_growth_statistics <- function(df,
   handle_cage_effects <- match.arg(handle_cage_effects)
   comparison_family <- match.arg(comparison_family)
   p_adjust_method <- match.arg(p_adjust_method)
+  if (p_adjust_method == "auto")   # 0.72.0: one rule (me_default_p_adjust())
+    p_adjust_method <- me_default_p_adjust(comparison_family, joint = model_type == "lme4")
   necrotic_handling <- match.arg(necrotic_handling)
   volume_units <- match.arg(volume_units)
   floor_value  <- me_zero_floor(volume_units, zero_floor)     # R20.32
@@ -800,6 +850,11 @@ tumor_growth_statistics <- function(df,
   if (length(missing_cols) > 0) {
     stop("Missing required columns: ", paste(missing_cols, collapse = ", "))
   }
+  # R25.9: a day or volume column with text in it says so; R25.1: rows
+  # without a day are left out before anything uses the day.
+  df <- me_numeric_columns(df, list(time_column, volume_column), "tumor_growth_statistics")
+  df <- me_resolve_cages(df, treatment_column, id_column, cage_column, time_column, "tumor_growth_statistics")
+  df <- me_drop_dayless(df, time_column, volume_column, "tumor_growth_statistics")
 
   # When cage_column is NULL or not present in the data, create a synthetic
   # single-value placeholder so all downstream [[cage_column]] references work
@@ -823,6 +878,11 @@ tumor_growth_statistics <- function(df,
   # alphabetically first arm, which depends on the locale.) Numeric arm codes
   # crashed lme4, so arms are labels from here on.
   df[[treatment_column]] <- as.character(df[[treatment_column]])
+  # R25.45: a comparison needs two arms, and an arm needs two animals. One
+  # arm stopped inside the contrasts; an arm of one animal gave a p of 1 from
+  # a model with no denominator degrees of freedom.
+  me_check_arm_sizes(df, treatment_column, id_column, cage_column, volume_column,
+                     "tumor_growth_statistics")
   reference_group <- me_resolve_reference(df[[treatment_column]], reference_group,
                                           "tumor_growth_statistics")
   
@@ -832,6 +892,22 @@ tumor_growth_statistics <- function(df,
   # argument removed in 0.42.0 (R22.11). endpoint_method = "model" extrapolates
   # inside the model, with its uncertainty; plot_tumor_growth() keeps its own
   # extrapolation for plotting.
+
+  # R25.45: a negative volume is a recording error. It was floored silently
+  # on the log scale, gave NaN on the square-root scale and entered the AUC
+  # as measured; it is now 0 everywhere, with a warning.
+  neg <- is.finite(df[[volume_column]]) & df[[volume_column]] < 0
+  if (any(neg)) {
+    warning("tumor_growth_statistics(): ", sum(neg), " volume(s) are negative (for example ",
+            format(df[[volume_column]][neg][1]), "); they are analysed as 0. Check them in the file.",
+            call. = FALSE)
+    df[[volume_column]][neg] <- 0
+  }
+  if (model_type == "auc" && necrotic_handling == "covariate" && has_col(df, necrotic_column)) {
+    warning("tumor_growth_statistics(): necrotic_handling = \"covariate\" applies to the ",
+            "mixed model; the AUC uses every measurement as it is. Use \"exclude\" to leave ",
+            "necrotic measurements out of the AUC.", call. = FALSE)
+  }
 
   # Create a copy of the data for analysis
   analysis_df <- df
@@ -880,6 +956,8 @@ tumor_growth_statistics <- function(df,
   growth_rates <- tgs_compute_growth_rates(auc_df, treatment_column, id_column,
                                            cage_column, time_column, volume_column,
                                            zero_floor = floor_value)
+  # R24.3: without a cage column the placeholder's "1" is not a cage.
+  if (no_cage_mode && !is.null(growth_rates)) growth_rates$Cage <- NULL
 
   # CODE_REVIEW.md T1 / R20.3 -- the model's random effects grouped on the raw
   # ID, so mouse "1" in Control and mouse "1" in DrugA were one animal. With IDs
@@ -921,26 +999,46 @@ tumor_growth_statistics <- function(df,
   cage_structure <- classify_cage_structure(
     analysis_df, cage_column, id_column, treatment_column
   )
-  warn_reused_cage_labels(analysis_df, cage_column, treatment_column)   # R22.3
+  # R22.3. R24.3: not on the placeholder, which gives every arm the cage "1"
+  # and so warned on every study without a cage column.
+  if (!no_cage_mode) warn_reused_cage_labels(analysis_df, cage_column, treatment_column)
   cage_analysis$structure <- cage_structure
   cage_handling <- resolve_cage_handling(cage_structure, handle_cage_effects,
                                          verbose = verbose)
+  # R25.17 (R25-G): a growth rate per cage, on request, where cage is a
+  # random intercept.
+  cage_handling$growth_rates <- isTRUE(cage_growth_rates) && isTRUE(cage_handling$random) &&
+    model_type == "lme4"
+  if (isTRUE(cage_growth_rates) && !cage_handling$growth_rates) {
+    warning("tumor_growth_statistics(): cage_growth_rates = TRUE was not used: it needs the ",
+            "lme4 model with cage as a random intercept (each cage in one arm, two or more ",
+            "cages per arm). ", cage_handling$reason, call. = FALSE)
+  }
   cage_analysis$handling <- cage_handling
+  cage_rate_caveat <- if (model_type == "lme4" && !cage_handling$growth_rates &&
+                          me_cages_nested_replicated(cage_structure)) me_cage_rate_caveat("model")
 
-  lme4_result <- tgs_fit_lme4_models(
-    analysis_df, volume_column, time_column,
-    treatment_column, id_column, cage_column,
-    random_effects_specification, cage_handling, verbose,
-    include_necrotic_covariate = include_necrotic_covariate
-  )
-  model <- lme4_result$model
-  model_selection <- lme4_result$model_selection
-  best_model <- lme4_result$best_model
+  # R25.45: the AUC path does not use the mixed model, and fitting it first
+  # showed that model's fallback warnings, and stopped the AUC when it failed.
+  model <- NULL
+  model_selection <- NULL
+  best_model <- NULL
+  if (model_type != "auc") {
+    lme4_result <- tgs_fit_lme4_models(
+      analysis_df, volume_column, time_column,
+      treatment_column, id_column, cage_column,
+      random_effects_specification, cage_handling, verbose,
+      include_necrotic_covariate = include_necrotic_covariate
+    )
+    model <- lme4_result$model
+    model_selection <- lme4_result$model_selection
+    best_model <- lme4_result$best_model
+  }
 
   # R20.58: rows the model dropped for a missing cage, day or covariate were
   # left out without a word.
   n_usable <- sum(is.finite(analysis_df[[volume_column]]))
-  n_used   <- tryCatch(stats::nobs(model), error = function(e) n_usable)
+  n_used   <- if (is.null(model)) n_usable else tryCatch(stats::nobs(model), error = function(e) n_usable)
   if (n_used < n_usable) {
     warning("tumor_growth_statistics(): ", n_usable - n_used, " of ", n_usable,
             " measurements were left out of the model because another column it ",
@@ -950,7 +1048,7 @@ tumor_growth_statistics <- function(df,
   # Diagnostic plots
   diagnostics <- list()
   
-  if (include_diagnostics) {
+  if (include_diagnostics && !is.null(model)) {
     # Residual plots
     diagnostics$residuals <- list(
       fitted = stats::fitted(model),
@@ -992,6 +1090,8 @@ tumor_growth_statistics <- function(df,
                 call. = FALSE)
         NULL
       })
+    if (no_cage_mode && !is.null(auc_analysis$individual))   # R24.3
+      auc_analysis$individual$Cage <- NULL
   }
 
   # Return the results for AUC model
@@ -1047,7 +1147,7 @@ tumor_growth_statistics <- function(df,
     # R20.31: growth rate first, and "Treatment" at the mean study day (not day 0).
     growth_first <- tgs_growth_first_anova(
       model, time_column, treatment_column,
-      centre_day = mean(analysis_df[[time_column]]),
+      centre_day = me_model_mean_day(model, analysis_df, time_column),   # R25.1
       other_rows = anova_table,
       satterthwaite = grepl("Satterthwaite", anova_type))
     if (!is.null(growth_first)) {
@@ -1064,7 +1164,7 @@ tumor_growth_statistics <- function(df,
       # study-day quantiles (min, Q1, median, Q3, max) to capture how the
       # treatment × time interaction unfolds — marginalising at a single point
       # discards the interaction structure that is the primary analysis target.
-      mean_day <- mean(analysis_df[[time_column]])
+      mean_day <- me_model_mean_day(model, analysis_df, time_column)   # R25.1
       day_range <- unique(sort(analysis_df[[time_column]]))
       quant_days <- unique(round(stats::quantile(
         day_range,
@@ -1129,24 +1229,48 @@ tumor_growth_statistics <- function(df,
       # the default model path reported completely unadjusted p-values while
       # `p_adjust_method` documented "bonferroni" as the default. The argument
       # was never referenced anywhere in this path.
+      #
+      # R25.19 (decided 2026-12-03): the primary comparison is each arm's
+      # growth rate (the Treatment x Day slope, emtrends) against the
+      # reference's, the question the headline test answers. The comparison
+      # of log volume at the mean day answered a weaker one: with a true
+      # slope difference the F test rejected in 78 % of studies and that
+      # table in 41 % (df about cages - arms once (1 | cage) is in), so a
+      # biologist saw "growth rates differ, p = 0.002" above a table in which
+      # no arm differed. It is kept as level_comparisons, with the ratio of
+      # geometric means at that day.
+      trend_obj <- emmeans::emtrends(model, specs = treatment_column, var = time_column)
       pairwise_comp <- build_requested_contrasts(
+        trend_obj, comparison_spec,
+        reference_group  = reference_group,
+        custom_contrasts = custom_contrasts
+      )
+      level_comp <- build_requested_contrasts(
         lsmeans_obj, comparison_spec,
         reference_group  = reference_group,
         custom_contrasts = custom_contrasts
       )
+      growth_rate_estimates <- tgs_trend_table(trend_obj, treatment_column, reference_group)
 
+      family_txt <- switch(comparison_spec$family,
+        vs_reference = paste0("each group vs ", reference_group),
+        all_pairs    = "all pairwise comparisons",
+        custom       = "user-supplied contrasts")
       posthoc_method <- paste0(
-        "Estimated marginal means at the mean study day; ",
-        switch(comparison_spec$family,
-          vs_reference = paste0("each group vs ", reference_group),
-          all_pairs    = "all pairwise comparisons",
-          custom       = "user-supplied contrasts"
-        ),
-        " with ", comparison_spec$p_adjust_method, " adjustment"
+        "Growth-rate differences (each arm's Treatment x Day slope, emtrends); ",
+        family_txt, " with ", comparison_spec$p_adjust_method, " adjustment"
+      )
+      level_method <- paste0(
+        "Estimated marginal means at the mean study day (day ", format(round(mean_day, 1)),
+        "); ", family_txt, " with ", comparison_spec$p_adjust_method, " adjustment"
       )
 
     } else {
       pairwise_comp <- NULL
+      level_comp    <- NULL
+      growth_rate_estimates <- NULL
+      level_method  <- NA
+      trend_obj     <- NULL
       treatment_effects    <- NULL
       emm_time_df          <- NULL
       posthoc_method <- NA
@@ -1193,10 +1317,13 @@ tumor_growth_statistics <- function(df,
                  "slope" = paste0("(", time_column, " | ", id_column, ")"),
                  "slope_uncorrelated" = paste0("(", time_column, " || ", id_column, ")"),
                  "none" = "None"),
-          if (isTRUE(cage_handling$random)) paste0(" + (1 | ", cage_column, ")") else ""),
+          if (isTRUE(cage_handling$random)) paste0(" + (1 | ", cage_column, ")") else "",
+          if (isTRUE(cage_handling$growth_rates))
+            paste0(" + (0 + ", time_column, " | ", cage_column, ")") else ""),
         cage_effects   = handle_cage_effects,
         cage_structure = cage_structure$structure,
         cage_placement = if (isTRUE(cage_handling$fixed)) "fixed effect"
+                         else if (isTRUE(cage_handling$growth_rates)) "random intercept and growth rate"
                          else if (isTRUE(cage_handling$random)) "random intercept"
                          else "omitted",
         cage_reason    = cage_handling$reason
@@ -1223,7 +1350,10 @@ tumor_growth_statistics <- function(df,
       notes = c(
         if(transform != "none") paste("Volume data was", transform, "transformed prior to analysis") else "No transformation applied to volume data",
         paste("Cage design:", cage_structure$description),
-        paste("Cage handling:", cage_handling$reason)
+        paste("Cage handling:", cage_handling$reason),
+        if (isTRUE(cage_handling$growth_rates))
+          "Each cage also has its own growth rate (cage_growth_rates = TRUE).",
+        cage_rate_caveat
       )
     )
     
@@ -1247,14 +1377,27 @@ tumor_growth_statistics <- function(df,
     # CODE_REVIEW.md DIAGNOSTICS gap (13) — LMM influence diagnostics
     # (Cook's distance + DFBETAS). Refits the model leaving each observation
     # out; can be slow on large designs, so gated on include_diagnostics.
-    lmm_infl <- if (include_diagnostics) build_lmm_influence(model, groups = id_column) else NULL
+    # R25.32: one refit per animal: 46 s at 300 animals and 11 min at 1,200 in
+    # the dashboard's Shiny process. Above `influence_max_animals` it is left out
+    # with a note.
+    n_animals_fit <- tryCatch(as.integer(lme4::ngrps(model)[[id_column]]),
+                              error = function(e) NA_integer_)
+    skip_influence <- isTRUE(n_animals_fit > influence_max_animals)
+    lmm_infl <- if (include_diagnostics && !skip_influence) {
+      build_lmm_influence(model, groups = id_column)
+    } else NULL
+    influence_note <- if (include_diagnostics && skip_influence) sprintf(paste0(
+      "Influence (Cook's distance, DFBETAS) was not computed: it refits the model once ",
+      "per animal, and this study has %d animals (the limit is %s). Run ",
+      "tumor_growth_statistics() in R for it."), n_animals_fit, format(influence_max_animals))
 
     # CODE_REVIEW.md R3.17 / G.2 — report the cage-level intraclass correlation
     # so the reader can see how much the clustering mattered. The design effect
     # on the effective sample size is 1 + (mice_per_cage - 1) * ICC.
     cage_analysis$icc <- if (isTRUE(cage_handling$random)) {
       # R20.68: at the mean study day, like the Treatment test.
-      cage_icc(model, cage_column, time_column, at = mean(analysis_df[[time_column]]))
+      cage_icc(model, cage_column, time_column,
+               at = me_model_mean_day(model, analysis_df, time_column))
     } else NULL
 
     # CODE_REVIEW.md H.3 — randomisation test of the interaction, run only when
@@ -1272,7 +1415,8 @@ tumor_growth_statistics <- function(df,
           transform        = transform,
           spec             = permutation_test,
           verbose          = verbose,
-          zero_floor       = floor_value
+          zero_floor       = floor_value,
+          reference_group  = reference_group   # R24.2: each arm against it
         ),
         error = function(e) {
           warning("Permutation test skipped: ", conditionMessage(e),
@@ -1318,12 +1462,20 @@ tumor_growth_statistics <- function(df,
       # R14.4: was the raw emmGrid. Consumers guarding with is.data.frame()
       # silently skipped it, which is how the adjustment scope went missing
       # from the table header on the default path.
-      pairwise_comparisons = me_pairwise_frame(
+      pairwise_comparisons = tgs_rate_inhibition(me_pairwise_frame(
         pairwise_comp, comparison_spec,
         adjusted_col = "p.value",
-        adjust_scope = posthoc_method),
+        adjust_scope = posthoc_method), trend_obj, treatment_column, reference_group),
+      # R25.19: each arm's growth rate, and the comparison of volume at the
+      # mean day as the ratio of geometric means there.
+      growth_rate_estimates = growth_rate_estimates,
+      level_comparisons = tgs_level_ratio(me_pairwise_frame(
+        level_comp, comparison_spec,
+        adjusted_col = "p.value",
+        adjust_scope = level_method), transform, mean_day),
       posthoc = list(
         method = posthoc_method,
+        level_method = level_method,
         # R20.59: the same seeded summary as pairwise_comparisons, so the
         # two tables agree.
         pairwise = if (!is.null(pairwise_comp)) as.data.frame(me_contrast_summary(pairwise_comp)) else NULL
@@ -1340,6 +1492,8 @@ tumor_growth_statistics <- function(df,
       diag_re_qq_plot          = diag_re_qq_plot,
       diag_cooks_distance      = if (!is.null(lmm_infl)) lmm_infl$cooks_distance,
       diag_dfbetas             = if (!is.null(lmm_infl)) lmm_infl$dfbetas,
+      influence_note           = influence_note,   # R25.32
+      cage_rate_caveat         = cage_rate_caveat, # R25.17
       data_summary = data_summary,
       plots = plots_list,
       permutation_test = perm_result,
@@ -1348,4 +1502,82 @@ tumor_growth_statistics <- function(df,
 
     return(me_result(results, "me_tumor_growth"))
   }
+}
+
+#' Each arm's growth rate from emtrends -- CODE_REVIEW.md R25.19
+#' @param trend_obj An emtrends grid over the treatment.
+#' @return Treatment, Growth_Rate (per day, on the analysis scale), SE, df,
+#'   Lower_CL, Upper_CL; NULL without a grid.
+#' @noRd
+tgs_trend_table <- function(trend_obj, treatment_column, reference_group = NULL) {
+  if (is.null(trend_obj)) return(NULL)
+  s <- as.data.frame(summary(trend_obj))
+  rate_col <- grep("\\.trend$", names(s), value = TRUE)[1]
+  lim <- me_emm_limits(s)
+  out <- data.frame(Treatment = as.character(s[[treatment_column]]),
+                    Growth_Rate = s[[rate_col]], SE = s$SE, df = s$df,
+                    Lower_CL = lim$lower, Upper_CL = lim$upper,
+                    stringsAsFactors = FALSE)
+  if (!is.null(reference_group) && reference_group %in% out$Treatment) {
+    out <- out[order(out$Treatment != reference_group), , drop = FALSE]
+  }
+  rownames(out) <- NULL
+  out
+}
+
+#' Growth-rate inhibition against the reference -- CODE_REVIEW.md R25.19
+#'
+#' For each "arm - reference" row of the growth-rate comparisons,
+#' `Growth_Inhibition_Pct` = 100 x (1 - arm rate / reference rate), with a
+#' delta-method 95 % interval (unadjusted): how much slower the arm grows, on
+#' the scale of a TGI. Rows that are not against the reference, or a
+#' reference that does not grow, have NA.
+#' @noRd
+tgs_rate_inhibition <- function(pw, trend_obj, treatment_column, reference_group) {
+  if (!is.data.frame(pw) || !nrow(pw) || is.null(trend_obj) || is.null(reference_group)) return(pw)
+  s <- as.data.frame(summary(trend_obj))
+  rate_col <- grep("\\.trend$", names(s), value = TRUE)[1]
+  arms <- as.character(s[[treatment_column]])
+  b <- stats::setNames(s[[rate_col]], arms)
+  V <- tryCatch(stats::vcov(trend_obj), error = function(e) NULL)
+  if (is.null(V)) return(pw)
+  dimnames(V) <- list(arms, arms)
+  lab <- as.character(pw[[intersect(c("contrast", "Contrast"), names(pw))[1]]])
+  pw$Growth_Inhibition_Pct <- NA_real_
+  pw$Growth_Inhibition_Lower <- NA_real_
+  pw$Growth_Inhibition_Upper <- NA_real_
+  ref <- reference_group
+  for (i in seq_along(lab)) {
+    parts <- trimws(strsplit(lab[i], " - ", fixed = TRUE)[[1]])
+    parts <- gsub("^\\(|\\)$", "", parts)
+    if (length(parts) != 2L || parts[2] != ref || !parts[1] %in% arms) next
+    a <- parts[1]
+    if (!is.finite(b[[ref]]) || b[[ref]] <= 0) next
+    r <- b[[a]] / b[[ref]]
+    g <- c(1 / b[[ref]], -b[[a]] / b[[ref]]^2)
+    se <- sqrt(as.numeric(t(g) %*% V[c(a, ref), c(a, ref)] %*% g))
+    pw$Growth_Inhibition_Pct[i]   <- 100 * (1 - r)
+    pw$Growth_Inhibition_Lower[i] <- 100 * (1 - (r + 1.959964 * se))
+    pw$Growth_Inhibition_Upper[i] <- 100 * (1 - (r - 1.959964 * se))
+  }
+  pw$Estimand <- "growth-rate difference (per day, on the analysis scale)"
+  pw
+}
+
+#' The comparison at the mean day, with the ratio of geometric means
+#' @noRd
+tgs_level_ratio <- function(pw, transform, mean_day) {
+  if (!is.data.frame(pw) || !nrow(pw)) return(pw)
+  pw$Day <- mean_day
+  if (identical(transform, "log")) {
+    lo <- intersect(c("lower.CL", "asymp.LCL"), names(pw))[1]
+    hi <- intersect(c("upper.CL", "asymp.UCL"), names(pw))[1]
+    pw$Ratio <- exp(pw$estimate)
+    if (!is.na(lo)) pw$Ratio_Lower <- exp(pw[[lo]])
+    if (!is.na(hi)) pw$Ratio_Upper <- exp(pw[[hi]])
+  }
+  pw$Estimand <- if (identical(transform, "log")) {
+    "ratio of geometric means at the mean study day"
+  } else "difference of means at the mean study day (analysis scale)"
+  pw
 }

@@ -4,17 +4,35 @@
 \alias{validate_uploaded_file}
 \title{Validate uploaded data file}
 \usage{
-validate_uploaded_file(file_path, file_ext)
+validate_uploaded_file(
+  file_path,
+  file_ext,
+  sheet = 1,
+  reshape = TRUE,
+  value_name = "Volume"
+)
 }
 \arguments{
 \item{file_path}{Path to uploaded file}
 
 \item{file_ext}{File extension}
+
+\item{sheet}{A workbook's sheet, by name or number.}
+
+\item{reshape}{Reshape a sheet with a column per day (TRUE), or keep it as
+it is.}
+
+\item{value_name}{What the day columns hold when their names do not say.}
 }
 \value{
-List with valid (logical), message (char), and data (df)
+List with valid (logical), message (char), data (df), notes (what
+reading decided), sheets (a workbook's sheets, or NULL), sheet (the sheet
+read, or NULL) and wide (NULL, or list(day_columns, value_name, applied)
+when the data have a column per day).
 }
 \description{
-Validate uploaded data file
+Reads a CSV file (\code{\link[=read_study_csv]{read_study_csv()}}) or one sheet of an Excel workbook
+(\code{\link[=read_study_excel]{read_study_excel()}}, F25.1), and turns a sheet with a column per day into
+one row per measurement (\code{\link[=wide_to_long]{wide_to_long()}}, F25.2) unless \code{reshape} is FALSE.
 }
 \keyword{internal}

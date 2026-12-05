@@ -14,7 +14,8 @@ trajectory_permutation_test(
   transform = c("log", "sqrt", "none"),
   spec = perm_spec(),
   verbose = FALSE,
-  zero_floor = 2
+  zero_floor = 2,
+  reference_group = NULL
 )
 }
 \arguments{
@@ -35,12 +36,22 @@ trajectory_permutation_test(
 the log (CODE_REVIEW.md R20.32): 2 for mm3 (the default), 0.002 for cm3.
 \code{\link[=tumor_growth_statistics]{tumor_growth_statistics()}} passes its own floor, so both test the same
 response.}
+
+\item{reference_group}{Optional: the reference arm. With more than two
+arms, each other arm is also tested against it (CODE_REVIEW.md R24.2).
+The overall test asks whether the arms' trajectories differ at all; it
+does not say which arms differ. Each arm's test is the same test on only
+that arm's and the reference's units, so it asks whether that arm's
+growth differs from the reference's. Its p-values are corrected over the
+arms by Holm's method. \code{\link[=tumor_growth_statistics]{tumor_growth_statistics()}} passes its own
+reference. Each arm's test refits the models as often as the overall
+test, on fewer animals; \code{perm_spec(by_arm = FALSE)} skips them.}
 }
 \value{
 A list with:
 \item{p_value}{Two-sided permutation p-value, \verb{(1 + #\{T* >= T\}) / (1 + n_perm)}
 so it is never exactly zero.}
-\item{observed_statistic}{The LRT statistic on the real labels.}
+\item{observed_statistic}{The F statistic on the real labels.}
 \item{perm_statistics}{The \code{n_perm} null-distribution values.}
 \item{unit, n_units, n_perm}{What was permuted and how many of them.}
 \item{exhaustive}{\code{TRUE} when every distinct assignment was enumerated, so
@@ -57,9 +68,23 @@ interpreting a null result as evidence of no effect.}
 \item{n_distinct_assignments}{Multinomial count of distinct labellings.}
 \item{n_distinct_statistics}{Distinct statistic values, i.e.
 \code{n_distinct_assignments} divided by the label symmetry.}
-\item{lrt_p_asymptotic}{The chi-square LRT p-value, for comparison. A large
-discrepancy against \code{p_value} is a signal that the asymptotic approximation
-is not to be trusted on this dataset.}
+\item{cage_caveat}{With \code{unit = "mouse"} and each cage in one arm: the
+statement that the test then assumes cages do not differ in growth rate
+(R25.17; under cage-level rate differences it rejected a true null in
+12-19 \% of simulated studies). NULL otherwise.}
+\item{n_animals_without_rate}{Animals measured on fewer than two days,
+left out of the statistic. (\code{lrt_p_asymptotic}, the old statistic's
+chi-square p-value, was removed in 0.72.0: it was not a valid p-value,
+CODE_REVIEW.md R25.28.)}
+\item{by_arm}{With \code{reference_group} and more than two arms, one row per
+other arm (R24.2): \code{Treatment}, \code{Reference}, \code{N_Arm} and \code{N_Reference}
+(the units permuted), \code{Statistic}, \code{P_Value} (that arm against the
+reference), \code{P_Adjusted} (Holm, over the arms), \code{Min_Attainable_P},
+\code{Min_Attainable_P_Adjusted} (the smallest p-value after Holm's
+correction, R25.23), \code{Exact} and \code{Note} (why a row has no p-value, or
+that p < 0.05 cannot be reached). Otherwise NULL.}
+\item{reference_group, p_adjust_method}{The reference (NULL without one)
+and \code{"holm"}.}
 }
 \description{
 Tests the global null that treatment has no effect on the growth trajectory, by
@@ -94,12 +119,23 @@ discovered.
 
 \section{Test statistic}{
 
-The likelihood-ratio statistic comparing the full model
-(\code{response ~ treatment * time + (1 | id)}) against the reduced model without the
-interaction (\code{response ~ treatment + time + (1 | id)}), both fitted by ML. Large
-values indicate the trajectories diverge. The statistic is only used to rank
-permutations, so its own distributional properties do not matter — that is the
-point of the approach.
+Each animal's growth rate is the least-squares slope of its (transformed)
+volume on day. The statistic is the one-way analysis-of-variance F of those
+rates between the arms, so every animal counts equally, however long it was
+followed. Large values mean the arms grow at different rates. The statistic
+is only used to rank permutations, so its own distributional properties do
+not matter: that is the point of the approach. An animal measured on fewer
+than two days has no rate and is left out of the statistic (a warning says
+how many); with \code{unit = "cage"} its cage is still permuted.
+
+Before 0.72.0 the statistic was the likelihood ratio of two random-intercept
+models, with and without the treatment x time interaction. That weighted
+each animal by the spread of its measurement days, so animals removed early
+at the volume limit, usually the fast growers, counted less. The review's
+simulations (8 animals per arm, a 25 \% difference in rate, with removals)
+measured power 0.525 for it and 0.575 to 0.58 for statistics that weight
+animals equally; without removals they were equal. The rates are computed
+once, so a permutation costs no model fit.
 }
 
 \examples{
@@ -107,6 +143,14 @@ trajectory_permutation_test(
   master_synthetic_data,
   spec = perm_spec(unit = "mouse", n_perm = 199, seed = 1)
 )
+\donttest{
+# Each arm against the vehicle as well (R24.2).
+pt <- trajectory_permutation_test(
+  master_synthetic_data, reference_group = "Vehicle",
+  spec = perm_spec(unit = "mouse", n_perm = 99, seed = 1)
+)
+pt$by_arm
+}
 }
 \seealso{
 \code{\link[=perm_spec]{perm_spec()}}, \code{\link[=tumor_growth_statistics]{tumor_growth_statistics()}}

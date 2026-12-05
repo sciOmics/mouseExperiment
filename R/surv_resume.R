@@ -11,6 +11,10 @@ launch_surv_bayes_job <- function(sid, bayes_params,
     sid <- make_local_sid()
     rv$session_id <- sid
   }
+  if (job_queue_full()) {   # R25.30
+    rv$surv_running <- FALSE
+    return(invisible(notify_queue_full()))
+  }
   # R20.D7: one Bayesian fit per browser at a time.
   if (!is.null(busy <- active_job(sid))) {
     rv$surv_running <- FALSE
@@ -89,6 +93,7 @@ register_surv_resume <- function(input, output, session, rv) {
       n_chains         = p$n_chains,
       n_warmup         = p$n_warmup,
       n_iter           = p$n_iter,
+      seed             = p$seed %||% 42L,   # F25.7: written in the R script
       backend          = p$backend,
       # R20.D18: the model is not sent back (see tg_resume.R).
       return_model     = FALSE,

@@ -13,26 +13,36 @@ If you're adding a new analysis module: read sections 4-5.
 
 | Extension | Notes |
 |---|---|
-| `.csv` | UTF-8 encoded. Comma separator. First row is the header. Quoted strings handled per `utils::read.csv` defaults |
-| `.rda`, `.RData` | Not supported (removed in v26.09.001). Export the data frame with `write.csv()` first |
-| `.xlsx`, `.xls` | Not supported. Convert to CSV first |
-| `.tsv` | Not supported. Convert to CSV first |
+| `.csv`, `.tsv`, `.txt` | Comma-, semicolon- or tab-separated, read by `read_study_csv()`. First row is the header |
+| `.xlsx`, `.xls`, `.xlsm` | One sheet, read by `read_study_excel()` (the readxl package). A workbook with several sheets offers a choice of sheet |
+| `.rda`, `.RData` and other files | Not supported. Export an R data frame with `write.csv()` first |
 
-Files up to 30 MB are accepted (`run_dashboard()` sets `shiny.maxRequestSize`). Comma-, semicolon- and tab-separated files are read, with a decimal comma when the delimiter is a semicolon or tab, in UTF-8, UTF-16 or Latin-1. A row whose number of fields differs from the header is reported with its line number; quote any value that contains the delimiter.
+Files up to 30 MB are accepted (`run_dashboard()` sets `shiny.maxRequestSize`).
+
+**CSV files.** Each column's decimal mark is decided from its own values (§5), in UTF-8, Windows-1252 or UTF-16. A row whose number of fields differs from the header is reported with its line number; quote any value that contains the delimiter.
+
+**Workbooks.** Cells are read as Excel stores them: numbers as numbers, date cells as dates (YYYY-MM-DD), so there is no decimal mark or date format to guess. Rows above the header (a title, a blank line) are skipped: the header is the first row at least half as full as the fullest. An Excel workbook saved with a `.csv` name is read as a workbook.
 
 ### Wide format
 
-The dashboard does **not** accept wide format (one column per timepoint). If your spreadsheet has columns `Day_0`, `Day_7`, `Day_14`, …, pivot to long format before uploading:
+A sheet with one row per animal and a column per day is turned into one row per measurement (`wide_to_long()`), and Data Upload says so. Untick "One row per animal with a column per day" to use the sheet as it is.
+
+- **The day columns** are three or more columns whose names give a day or a date, and whose values are numbers:
+  - **Day numbers**, with or without "Day" or "D": `Day 0`, `D7`, `day_14`, `21`. `D-1` is day -1.
+  - **Dates**: `2025-03-24`, `24/03/2025`, `24-Mar`, or a date cell in Excel.
+- **The measure.** Whatever else a name says is what the column holds: `Day 0 L` and `Day 0 W` are a length and a width (then calculate the volume as usual), and `Vol D7` is a volume. Units in the name are ignored. Columns that say nothing else hold what "The day columns hold" is set to: tumor volume by default, or body weight, length or width.
+- **The other columns** (ID, treatment, cage, dose, ...) are repeated on each of the animal's rows.
+- **Empty cells**, after an animal leaves the study, give no row. Text in a day cell ("dead") is left out, with a note.
+
+In R:
 
 ```r
-library(tidyr)
-long_df <- wide_df %>%
-  pivot_longer(starts_with("Day_"),
-               names_to = "Day",
-               names_prefix = "Day_",
-               values_to = "Volume") %>%
-  mutate(Day = as.numeric(Day))
+wide <- read_study_csv("calipers.csv")     # or read_study_excel("calipers.xlsx")
+long <- wide_to_long(wide)                  # finds the day columns
+long <- wide_to_long(wide, value_name = "Weight")   # columns of body weights
 ```
+
+The R script of an analysis replays the same steps from the uploaded file.
 
 ---
 
@@ -57,9 +67,12 @@ The Data Upload tab maps columns interactively, so the column names in your file
 | **Dose** | Dose-response analysis | `Dose`, `Dose_Level`, `Concentration`, `Conc` |
 | **Weight** | Toxicity analysis (body weight) | `Weight`, `Mass`, `Body_Weight`, `Animal_Weight`, `Animal Mass` |
 | **Survival event** | Survival analysis | `Survival_Censor`, `Event`, `Censor`, `Survival_Event` |
-| **Survival time** | Survival analysis with a separate event column | `Survival_Time`, `Time_To_Event`, `Days_To_Event` |
 | **Necrotic** | Necrosis handling in TG (exclude / covariate / none) | `Necrotic` (binary 0/1 or TRUE/FALSE) |
 | **Sex** | Toxicity covariate | `Sex`, `Gender` |
+
+### The data template
+
+The Data tab's **Download data template** (or `data_template()` in R, since v0.64.0) gives a CSV with every column the dashboard reads, named so that each is detected, filled in for eight example animals: `ID`, `Treatment`, `Day`, `Volume` (the required columns, first), then `Date`, `Length`, `Width`, `Cage`, `Dose`, `Weight`, `Sex`, `Necrotic`, `Survival_Censor` and `Removal_Reason`. Delete the columns a study does not record. Help, "Collecting and recording data", has the practices that keep a study's records analysable (CODE_REVIEW.md R24.7, issue #51).
 
 ### Example minimal valid input
 
@@ -80,7 +93,7 @@ The same mouse appears once per timepoint (long format). Treatment and Cage repe
 
 ### Date columns → study day conversion
 
-When the time comes from a Date column ("Calculate from Date column" on Data Upload), `study_days()` in `R/helpers_data.R` reads the dates. Study day is the number of days since the **reference date**, which you enter as YYYY-MM-DD. `mouseExperiment::calculate_dates()` then computes Day from unambiguous YYYY-MM-DD values.
+When the time comes from a Date column ("Calculate from Date column" on Data Upload), `study_days()` in `R/helpers_data.R` reads the dates. Study day is the number of days since the **reference date**, entered as YYYY-MM-DD. The box starts at the earliest date in the column (a demo's own date where it has one); change it to the day of implantation or randomization if that is Day 0. For dates without a year, or whose day/month order is not yet decided, it starts empty. `mouseExperiment::calculate_dates()` then computes Day from unambiguous YYYY-MM-DD values.
 
 The whole column is read, not just the first row (R20.D1):
 
@@ -96,19 +109,22 @@ The whole column is read, not just the first row (R20.D1):
 Under the reference date, Data Upload says how the dates were read ("Dates read as DD/MM/YYYY ('15/03/2025' can only be DD/MM/YYYY)"), and it warns when:
 - values could not be read as dates (those rows get no Day and are left out);
 - measurements fall before the reference date (negative days);
+- the first measurement is more than 100 days after the reference date (a reference date from another year or study);
 - year-less dates were placed in a different year (the study crosses New Year);
 - the column mixes layouts.
 
 ### Volume calculation from length + width
 
-When `Length` and `Width` columns are mapped but `Volume` isn't, the dashboard runs `mouseExperiment::calculate_volume()` with one of four formulas:
+When `Length` and `Width` columns are mapped but `Volume` isn't, the dashboard runs `mouseExperiment::calculate_volume()` with one of six formulas:
 
 | Formula | Equation | When to use |
 |---|---|---|
 | Ellipsoid (default) | V = (L × W² × π) / 6 | Standard solid-tumor estimate |
 | Modified Ellipsoid | V = (L × W²) / 2 | "Rounded down" ellipsoid; used in some legacy preclinical SOPs |
+| Ellipsoid (3-axis) | V = (π / 6) × L × W × H | When a height was measured (without a height column, H = W) |
 | Cylinder | V = (π × W² × L) / 4 | Tumors that are clearly elongated rather than spherical |
-| Sphere | V = (π × W³) / 6 | When you only measured width and the tumor is roughly spherical |
+| Sphere | V = (π × W³) / 6 | When the tumor is roughly spherical; uses the shorter of the two measurements |
+| Box | V = L × W × H | A rectangular approximation (without a height column, H = W) |
 
 Dimensions are auto-corrected so the longer measurement is always L (handles "I measured them in the wrong order" data). The pre-correction values are preserved in the original columns; only the derived Volume reflects the corrected geometry.
 
@@ -118,17 +134,17 @@ Per-row NA handling depends on the analysis:
 
 | Analysis | NA handling |
 |---|---|
-| TG LME4 | NA rows dropped per-mouse; mice with < 3 observations are excluded with a warning |
+| TG LME4 | Rows with a missing volume are dropped; every animal stays in the model, however few its measurements. The per-animal growth rates (`growth_rates`) need 3 measurements |
 | TG AUC | NA volumes are dropped. The AUC is integrated from each arm's fitted curve, so a missing measurement does not remove the animal |
 | Survival | NA in `Time` or `Event` drops the mouse from the survival fit |
 | Toxicity | NA in weight at baseline drops the mouse (no baseline ⇒ no % change) |
-| Dose-Response | NA dose drops the row (no missing-dose imputation) |
+| Dose-Response | A missing dose in the control arm is read as 0; elsewhere a row with no dose is left out of the curve fit |
 
-NA in the Treatment column is always fatal — the mouse can't be assigned to a group.
+A row with no treatment is left out of the analysis, with a warning; the data check lists it as a problem.
 
 ### Treatment-name normalization
 
-The dashboard does not normalize treatment names automatically. `"Control"`, `"control"`, and `"CTRL"` are three different groups. If you have mixed-case data, normalize before upload:
+The dashboard does not normalize treatment names automatically. `"Control"`, `"control"`, and `"CTRL"` are three different groups; the data check reports names that differ only in case or spaces. If you have mixed-case data, normalize before upload:
 
 ```r
 df$Treatment <- tolower(df$Treatment)
@@ -152,80 +168,98 @@ The Study Design panel below the column mapping holds the settings every tab use
 
 ### Cage assignment
 
-Cage should be constant per animal across all timepoints. If a single mouse appears in multiple cages across rows, the dashboard uses the most-frequent cage and emits a warning.
+Cage should be constant per animal across all timepoints. An animal recorded in one cage and later in another (the same arm and ID) is read as one animal that moved, and keeps its first cage throughout, with a warning; a row with no cage takes the animal's cage (§5, "How the analyses read animals").
 
 ---
 
 ## 4. Column auto-detection logic
 
-`detect_columns()` in `R/helpers.R` runs at upload time. For each concept, it tries a list of candidate names against the actual headers (case-insensitive). The exact lists:
+`detect_columns()` in `R/helpers_data.R` runs at upload time. Each column name is read as words: lower case, split at spaces, underscores, dots and other punctuation, and at camelCase (`MouseID` is "mouse id"); a trailing unit is ignored (`Length_mm`, `Tumor Volume (mm3)`, `Body Weight (g)`). For each role it tries these names:
 
-| Concept | Patterns tried |
+| Role | Names tried |
 |---|---|
-| ID | `id`, `mouse_id`, `animal_id`, `subject`, `mouse tag`, `ear tag`, `tag` |
-| Day | `day`, `time`, `timepoint`, `day_number` |
-| Volume | `volume`, `tumor_volume`, `tumor volume`, `tv` |
-| Length | `length`, `tumor_length`, `tumor length` (`startsWith` fallback catches `"Tumor Length (mm)"`) |
-| Width | `width`, `tumor_width`, `tumor width` |
-| Treatment | `treatment`, `group`, `treatment_group` |
-| Cage | `cage`, `cage_id` |
-| Date | `date`, `measurement_date` |
-| Dose | `dose`, `dose_level`, `concentration`, `conc` |
-| Survival time | `survival_time`, `time_to_event`, `days_to_event` |
-| Survival event | `survival_event`, `event`, `survival_censor`, `censor` |
-| Weight | `weight`, `mass`, `body_weight`, `animal_weight`, `animal mass` |
-| Sex | `sex`, `gender` |
+| ID | `id`, `mouse id`, `animal id`, `mouse`, `animal`, `subject`, `subject id`, `mouse tag`, `ear tag`, `tag` |
+| Day | `day`, `days`, `study day`, `time`, `timepoint`, `day number` |
+| Volume | `volume`, `tumor volume`, `tumour volume`, `tv` |
+| Length | `length`, `tumor length` |
+| Width | `width`, `tumor width` |
+| Treatment | `treatment`, `group`, `treatment group`, `arm`, `treatment arm` |
+| Cage | `cage`, `cage id` |
+| Date | `date`, `measurement date` |
+| Dose | `dose`, `dose level`, `concentration`, `conc` |
+| Survival event | `survival event`, `event`, `survival censor`, `censor` |
+| Weight | `weight`, `body weight`, `mouse weight`, `mass`, `body mass`, `bw` |
+| Sex | `sex`, `gender`, `m/f` |
+| Necrotic | `necrotic`, `necrosis`, `necr`, `is necrotic`, `necrotic flag` |
+| Removal reason | `removal reason`, `reason`, `cause of death`, `fate` |
 
-Detection is deterministic: the first matching candidate (in the order listed) wins. If you have both `Day` and `Timepoint` columns, the dashboard picks `Day`.
+Names that match exactly are taken first, for every role. Then a role still open takes a column whose name contains one of its names as whole words (`Final Tumor Length` for Length; `Width` is never the ID). A column takes one role at most. A role found from a word within a longer name is listed on Data Upload as a suggestion to check, and its box is marked "please check" until you choose a column.
 
-The auto-detection result is always overridable in the Data Upload tab's column-mapping dropdowns — you don't have to rename your data to match.
+The result can always be changed in the Data Upload tab's column-mapping boxes; you don't have to rename your data.
 
 ---
 
 ## 5. Validation rules
 
-`validate_uploaded_file()` and `check_required_cols()` in `R/helpers_data.R` enforce these at upload time. Validation failures appear in the Data Upload status panel; the analysis tabs stay disabled until validation passes.
+### Reading the file
 
-### File-level
+`read_study_csv()` in `R/prepare_study.R` reads a CSV file, and `read_study_excel()` a workbook (§1). What they decide is listed under the upload message.
 
-| Check | Behavior |
+| Case | Behavior |
 |---|---|
-| File extension | Must be `.csv`. Other extensions are rejected with a message asking for a CSV file |
-| File parses | `read.csv` must succeed. Parse errors surface verbatim in the error alert |
+| File extension | `.csv`, `.tsv` or `.txt` is read as delimited text; `.xlsx`, `.xls` or `.xlsm` as a workbook. Other extensions are rejected with a message asking for a CSV file or a workbook |
+| An Excel workbook named `.csv` | Read as a workbook (`read_study_csv()` itself stops and points to `read_study_excel()`) |
+| Separator | Comma, semicolon or tab, from the file |
+| Encoding | UTF-8 when the whole file is valid UTF-8, otherwise Windows-1252 (Excel's) |
+| Missing values | Empty cells, `NA`, `N/A`, `n/a`, `#N/A`, `na`, `NaN`, `-`, `NULL` |
+| Decimal mark | Decided for each column from its values (`101,5` or `0.25`); a column such as `1,234`, which could be either, follows the rest of the file and is listed |
+| A column that is mostly numbers, with some text (`<50`) | Read as text and listed; the analyses say which values are not numbers, and stop when most are not |
+| IDs such as `007` | Kept as text |
+| Empty rows and unnamed empty columns | Dropped (empty rows are counted) |
 | Non-empty | Must have ≥ 1 row of data after the header |
-| Headers present | First row must contain non-NA strings |
 
 ### Column-level (per analysis)
 
 | Analysis | Required columns mapped |
 |---|---|
-| TG, all model types | ID, Day (or Date + time_method = "computed"), Volume (or Length + Width), Treatment |
-| Survival | ID, Treatment, Time (or Date), Survival event column OR a volume threshold to derive events |
+| TG, all model types | ID, Day (or Date), Volume (or Length + Width), Treatment |
+| Survival | ID, Treatment, Day (or Date), Survival event column OR a volume threshold to derive events |
 | Toxicity | ID, Day, Treatment, Weight |
 | Dose-Response | ID, Day, Treatment, Volume, Dose |
 | Synergy | ID, Day, Treatment, Volume; treatment groups must include the named drug A, drug B, combo, and control |
 | Power Analysis | None (purely simulation-based) |
 
-### Cell-level
+### Dates
 
-| Column | Validation |
+Dates are read in the formats listed in section 3, the day/month order decided from the whole column. A column of numbers (Excel's serial dates, such as `45740`) is rejected with a message saying how to save it as dates. The Reference Date box starts at the earliest date in the column (a demo's own date where it has one); a first measurement more than 100 days after it is reported.
+
+### Cells and rows
+
+Nothing is rejected at upload beyond the file checks above. The **Data check** on Data Upload (`check_study_data()`) lists what is probably wrong, with each row's line in the file:
+
+| Severity | Finding |
 |---|---|
-| ID | Non-NA, non-empty string |
-| Day | Non-negative numeric (or convertible from Date) |
-| Volume | Numeric ≥ 0 (negatives rejected; 0 allowed for pre-treatment baseline) |
-| Weight | Numeric > 0 |
-| Treatment | Non-NA, non-empty string |
-| Survival event | Either `0`/`1` integer OR `TRUE`/`FALSE` logical; other values rejected |
-| Date | Parseable as a date in one of the four supported formats |
-| Necrotic | Coerced from `0`/`1`, `TRUE`/`FALSE`, `Yes`/`No`, or `Y`/`N` |
+| Problem | Arm names differing only in case or spaces (`Vehicle`, `vehicle`, `Vehicle `): they are read as separate arms |
+| Problem | Missing ID, arm or day (empty rows are not counted) |
+| Problem | A value in a numeric column that is not a number |
+| Problem | Duplicate measurement: one animal twice on one day |
+| Problem | Negative volume; body weight of zero or below |
+| Problem | Animal changes cage: the same arm and ID in one cage, then another |
+| Problem | Animal changes arm: the same ID (and cage) in one arm, then another, while both arms were on study |
+| Check | No volume; no cage; an event value other than 0 or 1; a large jump (including one value a tenth of its neighbors); width above length; weight drop; measured after its event; a single measurement; a missed measurement |
+| Note | Day before 0; volumes that look like cm3 or weights that look like kilograms; staggered start; small arm; IDs reused across arms; cage labels reused across arms; a cage holding several arms |
 
-### Cross-row consistency
+### How the analyses read animals
 
-| Check | Behavior |
+An animal is its arm, ID and cage. The analyses apply two rules, with a warning each time:
+
+| Case | Behavior |
 |---|---|
-| Same ID, same Treatment across timepoints | Required. Violation rejects the upload with the row numbers |
-| Same ID, same Cage across timepoints | Warning (most-frequent wins) |
-| Same ID, multiple identical timepoints | Warning (duplicate measurement; the dashboard averages by default) |
+| The same arm and ID in two cages, one after the other in time | One animal moved between cages: it keeps its first cage throughout. The same arm and ID in two cages on the same days is two animals sharing an ear tag |
+| A row with no cage, for an animal whose other rows have one | The row takes the animal's cage |
+| The same ID in two arms | Two animals (the data check reports an ID that moves from one arm to another) |
+| Rows with a measurement but no day | Left out, with a count |
+| Duplicate measurements | Counted as found; `tumor_growth_statistics()` warns |
 
 ---
 
@@ -233,9 +267,7 @@ The auto-detection result is always overridable in the Data Upload tab's column-
 
 After upload, the **Subset Filter** panel on the Data Upload tab lets you exclude animals, treatments, or cages without re-uploading. Animals are listed as "ID (arm, cage C)" and excluded by treatment + ID + cage, so excluding ear tag 3 in one arm leaves animal 3 in the other arms. The exclusion lists are applied at the start of every analysis via `apply_subset_filter(df, rv)` (in `R/helpers_data.R`).
 
-Exclusion lists are session-local: they are not part of the F.7 cookie-keyed registry. The settings preset (format 2, v26.09.003) saves them together with the column mappings, methods and study design. Load a preset after uploading the dataset it describes.
-
-This was added in v26.06.002 as CODE_REVIEW.md F.5.
+Exclusion lists are session-local: they are not part of the F.7 cookie-keyed registry. The settings preset saves them together with the column mappings, methods and study design. Load a preset after uploading the dataset it describes (CODE_REVIEW.md F.5).
 
 ---
 

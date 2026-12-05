@@ -121,7 +121,11 @@ local({
   skip_on_cran()   # fits a Stan model (R22.17)
     skip_bayes_surv()
     te <- get_surv_result()$treatment_effects
-    expect_true(all(is.finite(te$Median_Survival) & te$Median_Survival > 0))
+    # R25.26: an arm with no events (Control here) has no median the data
+    # support; it is NA.
+    ev <- te$Events > 0
+    expect_true(all(is.finite(te$Median_Survival[ev]) & te$Median_Survival[ev] > 0))
+    expect_true(all(is.na(te$Median_Survival[!ev])))
   })
 
   # ── posterior_summary ──────────────────────────────────────────────────────

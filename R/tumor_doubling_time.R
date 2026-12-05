@@ -28,6 +28,9 @@ tumor_doubling_time <- function(df,
                                 treatment_column = "Treatment",
                                 id_column = "ID",
                                 cage_column = NULL) {
+  # R25.9: a numeric column with text in it says so, instead of losing values.
+  df <- me_numeric_columns(df, list(time_column, volume_column), "tumor_doubling_time")
+  df <- me_resolve_cages(df, treatment_column, id_column, cage_column, time_column, "tumor_doubling_time")
   # Validate inputs
   required <- c(time_column, volume_column, treatment_column, id_column)
   missing <- setdiff(required, colnames(df))
@@ -53,9 +56,12 @@ tumor_doubling_time <- function(df,
     treatment <- sdata[[treatment_column]][1]
     cage_val  <- if (cage_col_present) sdata[[cage_column]][1] else NA_character_
 
-    # Need positive volumes for log transform, and at least 3 points
-    positive <- sdata[[volume_column]] > 0
-    sdata_pos <- sdata[positive, ]
+    # Need positive volumes for log transform, and at least 3 points.
+    # R25.45: NA volumes (and days) do not count; `v > 0` kept them as NA rows,
+    # so 2 measured and 2 missing volumes gave a doubling time with r2 = 1.
+    v <- sdata[[volume_column]]
+    positive <- is.finite(v) & v > 0 & is.finite(sdata[[time_column]])
+    sdata_pos <- sdata[positive, , drop = FALSE]
 
     if (nrow(sdata_pos) < 3) {
       result_list[[i]] <- data.frame(

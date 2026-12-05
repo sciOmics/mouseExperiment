@@ -4,13 +4,16 @@
 \alias{tg_plot_steps}
 \title{Tumor Growth's redrawn plots as script steps (F9)}
 \usage{
-tg_plot_steps(growth = NULL, posterior = NULL)
+tg_plot_steps(growth = NULL, posterior = NULL, delay = NULL)
 }
 \arguments{
 \item{growth}{The growth curves' record: list(plot, style).}
 
 \item{posterior}{The posterior distributions' call, on the script's
 \code{result} (R23.12).}
+
+\item{delay}{A growth-delay run's Kaplan-Meier curves: list(plot, style),
+the call on the script's \code{result} (R24.5).}
 }
 \description{
 Tumor Growth's redrawn plots as script steps (F9)

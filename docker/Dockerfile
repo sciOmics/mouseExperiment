@@ -71,12 +71,12 @@ RUN R -q -e " \
   options(warn = 2); \
   pkgs <- c( \
     'remotes', \
-    'anytime', 'bayesplot', 'brms', 'car', 'clinfun', 'coin', 'coxphf', \
+    'bayesplot', 'brms', 'car', 'clinfun', 'coin', 'coxphf', \
     'dplyr', 'drc', 'emmeans', 'ggplot2', 'ggpubr', 'lme4', 'lmerTest', \
     'posterior', 'rlang', 'rstan', 'survival', \
     'shiny', 'shinycssloaders', 'shinyFeedback', 'shinyjs', 'DT', 'tidyr', \
     'scales', 'survminer', 'colourpicker', 'sortable', 'htmlwidgets', \
-    'logger', 'jsonlite', 'wesanderson', 'future', 'promises' \
+    'logger', 'jsonlite', 'wesanderson', 'future', 'promises', 'readxl' \
   ); \
   install.packages(pkgs); \
   missing <- setdiff(pkgs, rownames(installed.packages())); \

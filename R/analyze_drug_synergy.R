@@ -158,6 +158,9 @@ analyze_drug_synergy <- function(df,
                                volume_units = c("mm3", "cm3"),
                                zero_floor = NULL) {
 
+  # R25.9: a numeric column with text in it says so, instead of losing values.
+  df <- me_numeric_columns(df, list(volume_column, time_column), "analyze_drug_synergy")
+  df <- me_resolve_cages(df, treatment_column, id_column, cage_column, time_column, "analyze_drug_synergy")
   endpoint_method <- match.arg(endpoint_method)
   volume_units <- match.arg(volume_units)
 
@@ -479,17 +482,18 @@ synergy_model_ci <- function(em, arms, t, point, n_draws = 2000L, seed = NULL) {
 #' @keywords internal
 synergy_model_tests <- function(em, t, combo, others) {
   xc <- me_endpoint_X(em, combo, t)
-  z <- stats::qnorm(0.975)
+  df <- em$df %||% Inf   # R25.24: a t reference, the model's df (R25.17: Satterthwaite with cages)
+  z <- stats::qt(0.975, df)
   do.call(rbind, lapply(others, function(g) {
     cv  <- xc - me_endpoint_X(em, g, t)
     est <- as.numeric(cv %*% em$beta)
     se  <- sqrt(as.numeric(cv %*% em$V %*% t(cv)))
-    p   <- 2 * stats::pnorm(-abs(est / se))
+    p   <- 2 * stats::pt(-abs(est / se), df)
     data.frame(Comparison = paste("Combo vs", g), P_Value = p,
                Significant = p < 0.05,
                Volume_Ratio = exp(est), CI_Lower = exp(est - z * se),
                CI_Upper = exp(est + z * se),
-               Method = "Wald test of the log volume ratio, endpoint model",
+               Method = "t test of the log volume ratio, endpoint model",
                stringsAsFactors = FALSE)
   }))
 }

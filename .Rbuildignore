@@ -4,7 +4,6 @@
 ^\.gitignore$
 ^\.Rhistory$
 ^\.git$
-^CODE_REVIEW\.md$
 ^CHANGELOG\.md$
 ^\.claude$
 ^\.waylog$

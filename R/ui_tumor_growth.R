@@ -25,51 +25,87 @@ tumorGrowthUI <- function(id) {
                        "curve, over a window that every arm covers; animals that die early",
                        "still count through all their measurements. Bayesian LMM: the LME4",
                        "model with posterior distributions and credible intervals; it runs in",
-                       "the background and takes seconds to a few minutes."))),
+                       "the background and takes seconds to a few minutes. Growth delay: no",
+                       "model; how much later each arm's tumours reach a volume than the",
+                       "reference arm's (T \u2212 C), with Kaplan-Meier curves."))),
                      choices = c("Linear Mixed-Effects (LME4)"           = "lme4",
                                 "Area Under Curve (AUC)"                 = "auc",
-                                "Bayesian LMM (brms)"                    = "bayes"),
+                                "Bayesian LMM (brms)"                    = "bayes",
+                                "Growth delay (time to volume)"          = "delay"),
                      selected = "lme4"),
 
           # 2. Reference Group: the study's control group (R20-D.H)
           uiOutput(ns("tg_reference_note")),
 
-          # 3. Post-hoc Comparisons
-          selectInput(ns("tg_comparison_type"),
-                     tagList("Post-hoc Comparisons", help_tip(paste(
-                       "vs Reference Group compares each arm with the control group.",
-                       "All Comparisons compares every pair of arms."))),
-                     choices = c("vs Reference Group" = "reference",
-                                "All Comparisons" = "tukey"),
-                     selected = "reference"),
-          # CODE_REVIEW.md R3.D3 — p_adjust_method was documented by the backend
-          # with four options and exposed by the UI with none, so users got
-          # whichever correction each code path happened to hardcode. The
-          # backend now honours the argument (backend R3.1), so surface it.
-          # Backend H.3 -- opt-in because each permutation refits the model, and
-          # because the unit has to be a deliberate statement about the design
-          # rather than a default someone accepts without reading.
-          checkboxInput(ns("tg_run_perm"),
-                       tagList("Run randomisation test of treatment \u00d7 time", help_tip(paste(
-                         "A permutation test of whether the arms' growth rates differ, which",
-                         "needs neither the model's degrees-of-freedom approximation nor",
-                         "normal random effects. Each permutation refits the model, so it",
-                         "takes longer."))),
-                       value = FALSE),
-          conditionalPanel(ns = ns, condition = "input.tg_run_perm == true",
-            uiOutput(ns("tg_perm_unit_note")),
-            numericInput(ns("tg_perm_n"), "Permutations",
-                        value = 999, min = 99, max = 9999, step = 100)
+          # 3. Post-hoc Comparisons, the randomisation test and the correction:
+          # the models' (R24.5: growth delay has its own settings, below).
+          conditionalPanel(ns = ns, condition = "input.tg_model_type != 'delay'",
+            selectInput(ns("tg_comparison_type"),
+                       tagList("Post-hoc Comparisons", help_tip(paste(
+                         "vs Reference Group compares each arm with the control group.",
+                         "All Comparisons compares every pair of arms."))),
+                       choices = c("vs Reference Group" = "reference",
+                                  "All Comparisons" = "tukey"),
+                       selected = "reference"),
+            # CODE_REVIEW.md R3.D3 — p_adjust_method was documented by the backend
+            # with four options and exposed by the UI with none, so users got
+            # whichever correction each code path happened to hardcode. The
+            # backend now honours the argument (backend R3.1), so surface it.
+            # Backend H.3 -- opt-in because the unit has to be a deliberate statement
+            # about the design rather than a default someone accepts without
+            # reading. (Since 0.72.0 a permutation refits no model.)
+            checkboxInput(ns("tg_run_perm"),
+                         tagList("Run randomisation test of treatment \u00d7 time", help_tip(paste(
+                           "A permutation test of whether the arms' growth rates differ, which",
+                           "needs neither the model's degrees-of-freedom approximation nor",
+                           "normal random effects. With more than two arms, each arm can also",
+                           "be tested against the reference (Holm-adjusted). It compares the",
+                           "arms' growth rates with each animal counted equally, however long",
+                           "it was followed."))),
+                         value = FALSE),
+            conditionalPanel(ns = ns, condition = "input.tg_run_perm == true",
+              uiOutput(ns("tg_perm_unit_note")),
+              numericInput(ns("tg_perm_n"), "Permutations",
+                          value = 999, min = 99, max = 9999, step = 100),
+              # R24.14: the per-arm tests repeat the permutations for each arm.
+              checkboxInput(ns("tg_perm_by_arm"),
+                           tagList("Also test each arm against the reference", help_tip(paste(
+                             "With more than two arms: the overall test says whether any arm",
+                             "grows differently, not which. Each arm's test permutes only that",
+                             "arm's and the reference's animals, and its p-value is corrected",
+                             "over the arms (Holm). Untick it for the overall test alone."))),
+                           value = TRUE)
+            ),
+
+            selectInput(ns("tg_p_adjust"),
+                       tagList("Multiple-comparison correction", help_tip(paste(
+                         "Applied over exactly the comparisons shown. Dunnett (vs reference)",
+                         "and Tukey (all pairs) use the correlation between comparisons, so",
+                         "they are less conservative than Bonferroni or Holm. The AUC model",
+                         "offers Holm, Bonferroni, FDR or none."))),
+                       choices = tg_p_adjust_choices("lme4"),
+                       selected = "dunnett")
           ),
 
-          selectInput(ns("tg_p_adjust"),
-                     tagList("Multiple-comparison correction", help_tip(paste(
-                       "Applied over exactly the comparisons shown. Dunnett (vs reference)",
-                       "and Tukey (all pairs) use the correlation between comparisons, so",
-                       "they are less conservative than Bonferroni or Holm. The AUC model",
-                       "offers Holm, Bonferroni, FDR or none."))),
-                     choices = tg_p_adjust_choices("lme4"),
-                     selected = "dunnett"),
+          # R24.5: growth delay, run with Run Analysis like the models. Its
+          # settings were on the Growth Delay tab, which recomputed at every
+          # change.
+          conditionalPanel(ns = ns, condition = "input.tg_model_type == 'delay'",
+            uiOutput(ns("tg_delay_volume_ui")),
+            numericInput(ns("tg_delay_n_boot"),
+                         tagList("Interval resamples", help_tip(paste(
+                           "Bootstrap resamples of the animals within each arm, for the 95%",
+                           "intervals of T \u2212 C and the specific growth delay. 0 for no",
+                           "intervals."))),
+                         value = 1000, min = 0, max = 10000, step = 100),
+            selectInput(ns("tg_delay_p_adjust"),
+                        tagList("Multiple-comparison correction", help_tip(paste(
+                          "Of the log-rank p-values, each arm against the reference,",
+                          "over the arms."))),
+                        choices = c("Holm" = "holm", "Bonferroni" = "bonferroni",
+                                    "FDR (Benjamini-Hochberg)" = "fdr", "None" = "none"),
+                        selected = "holm")
+          ),
 
           # 4. Data Transformation (LME4 only)
           conditionalPanel(ns = ns,
@@ -103,7 +139,19 @@ tumorGrowthUI <- function(id) {
                                   "Always include" = "always_include",
                                   "Never include" = "never_include",
                                   "As random effect" = "as_random_effect"),
-                       selected = "auto")
+                       selected = "auto"),
+            # R25.17 (R25-G): opt in; the default model assumes cages do not
+            # differ in growth rate, and the result says so.
+            checkboxInput(ns("tg_cage_growth_rates"),
+                         tagList("Cages may differ in growth rate", help_tip(paste(
+                           "Gives each cage its own growth rate in the model. Use it when",
+                           "tumors in one cage may grow faster or slower than in another, for",
+                           "example with dosing or bedding by cage. With 2 to 4 cages per arm it",
+                           "keeps false positives at 5 % when cages differ (the default model",
+                           "reached 9 to 28 % in simulations), but it costs power when they do",
+                           "not: 11 to 27 percentage points. It applies when each cage holds one",
+                           "arm and arms have two or more cages."))),
+                         value = FALSE)
           ),
 
           # 7. Random Effects (LME4 and Bayesian)
@@ -205,8 +253,9 @@ tumorGrowthUI <- function(id) {
           ),
 
           # Necrotic handling: rendered server-side, shown once a necrotic column
-          # is mapped on Data Upload (R20-D.V)
-          uiOutput(ns("necrotic_handling_ui")),
+          # is mapped on Data Upload (R20-D.V). Growth delay uses every volume.
+          conditionalPanel(ns = ns, condition = "input.tg_model_type != 'delay'",
+            uiOutput(ns("necrotic_handling_ui"))),
 
           br(),
 
@@ -225,6 +274,7 @@ tumorGrowthUI <- function(id) {
           title = "Toggle options panel",
           tags$i(class = "fa fa-chevron-left fa-fw"), " Collapse"
         ),
+        uiOutput(ns("stale_banner")),   # R25.35
         tabsetPanel(
           id = ns("tg_results_tabs"),
 
@@ -237,15 +287,16 @@ tumorGrowthUI <- function(id) {
                 div(class = "panel panel-default",
                   div(class = "panel-heading", h4(class = "panel-title", "Overview")),
                   div(class = "panel-body",
-                    p("The Tumor Growth tab provides three statistical modeling approaches selectable from the ",
+                    p("The Tumor Growth tab offers three statistical models and the growth delay, selectable from the ",
                       strong("Statistical Model"), " dropdown:"),
                     tags$ul(
                       tags$li(strong("Linear Mixed-Effects Model (LME4)"), " \u2014 fits a mixed-effects model to repeated tumor volume measurements. Accounts for inter-animal variability and unequal observation times. Recommended for most longitudinal datasets."),
                       tags$li(strong("Area Under Curve (AUC)"), " \u2014 compares each arm\u2019s total tumor burden as the area under its fitted growth curve, over the window in which every arm still has enough animals on study."),
-                      tags$li(strong("Bayesian LMM (brms)"), " \u2014 the LME4 model fitted by MCMC, returning full posterior distributions instead of point estimates and p-values.")
+                      tags$li(strong("Bayesian LMM (brms)"), " \u2014 the LME4 model fitted by MCMC, returning full posterior distributions instead of point estimates and p-values."),
+                      tags$li(strong("Growth delay (time to volume)"), " \u2014 no model: how much later each arm\u2019s tumours reach a chosen volume than the reference arm\u2019s (T \u2212 C), with Kaplan-Meier curves of the time to that volume.")
                     ),
                     p(tags$small(class = "text-muted",
-                      "R14.3: this tab does ", strong("not"), " report Tumor Growth Inhibition. ",
+                      "This tab does ", strong("not"), " report Tumor Growth Inhibition. ",
                       "TGI is an endpoint summary \u2014 a ratio of two group means on one day \u2014 ",
                       "while every model here estimates a growth ", em("trajectory"), ", and ",
                       "collapsing a trajectory to a single-day ratio discards most of what was ",
@@ -326,10 +377,13 @@ tumorGrowthUI <- function(id) {
 
                     hr(),
                     h5(strong("Randomisation Test")),
-                    p("An optional exact test of the Treatment \u00d7 Day interaction that avoids both the ",
+                    p("An optional permutation test of the Treatment \u00d7 Day interaction that avoids both the ",
                       "denominator-degrees-of-freedom approximation and the assumption of normally distributed ",
-                      "random effects. Treatment labels are permuted and the model refitted; the p-value is the ",
-                      "proportion of permutations giving a statistic at least as extreme as the observed one."),
+                      "random effects. Each animal's growth rate is the slope of its volume over time, and the ",
+                      "statistic is the F of those rates between the arms, each animal counted equally. Treatment ",
+                      "labels are permuted and the statistic recomputed; the p-value is the ",
+                      "proportion of permutations giving a statistic at least as extreme as the observed one. It is ",
+                      "exact when every relabelling is enumerated; otherwise it is estimated from the permutations drawn."),
                     div(class = "alert alert-warning", style = "font-size:0.9em;",
                       icon("triangle-exclamation"), " ",
                       strong("You must state the unit that was randomised."), " If animals were assigned to arms ",
@@ -424,7 +478,8 @@ tumorGrowthUI <- function(id) {
 
                     h5(strong("Method")),
                     p("The Bayesian LMM fits the same formula as LME4 using full Bayesian inference via ",
-                      tags$a("brms", href = "https://paul-buerkner.github.io/brms/", target = "_blank"),
+                      tags$a("brms", href = "https://paul-buerkner.github.io/brms/", target = "_blank",
+                             rel = "noopener"),
                       " / Stan. Instead of point estimates and p-values, every parameter has a ",
                       strong("posterior distribution"), ": a probability distribution over plausible values ",
                       "given the data and priors."),
@@ -437,7 +492,7 @@ tumorGrowthUI <- function(id) {
                       "parameter lies within the interval \u2014 unlike a frequentist confidence ",
                       "interval, which is a statement about the procedure rather than the parameter."),
                     p(tags$small(class = "text-muted",
-                      "R14.7: two different interval types appear under the same ",
+                      "Two different interval types appear under the same ",
                       code("Lower_95_CrI"), " / ", code("Upper_95_CrI"), " headings, and it is ",
                       "worth knowing which you are reading. The ", strong("Summary"),
                       " tab reports raw model parameters straight from brms: an ",
@@ -494,13 +549,50 @@ tumorGrowthUI <- function(id) {
 
                     div(class = "alert alert-info", style = "margin-top:10px;",
                       icon("clock"), " ",
-                      strong("Computation time:"), " the first fit of a model compiles its Stan code (about two minutes on mouseexperiment.com, less on a fast computer); ",
+                      strong("Computation time:"), " the first fit of a model compiles its Stan code (about two minutes on the hosted dashboard, less on a fast computer); ",
                       "a later fit whose model has the same structure (same number of arms, random effects and prior preset) ",
-                      "reuses the compiled model and starts sampling at once; on mouseexperiment.com compiled models ",
-                      "are kept across restarts and updates of the server. ",
+                      "reuses the compiled model and starts sampling at once; the hosted dashboard keeps compiled models ",
+                      "across restarts and updates of its server. ",
                       "Fits run one at a time on a background worker, so the app stays responsive while a model runs; ",
                       "the progress window shows how many fits are ahead of yours."
                     )
+                  )
+                ),
+
+                # ── Growth Delay Mode (R24.5) ────────────────────────────────
+                div(class = "panel panel-default",
+                  div(class = "panel-heading",
+                    h4(class = "panel-title", tags$span(class = "label label-primary", "Growth Delay Mode"),
+                       " \u2014 Time to Volume")),
+                  div(class = "panel-body",
+                    p("The classic delay endpoint, from the measured volumes without a model. Each animal's ",
+                      "time is the day its tumour reached the volume set in the sidebar, interpolated on the ",
+                      "log scale between the two measurements around it; an animal that never reached it is ",
+                      "censored at its last measurement. Each arm's median time is the Kaplan-Meier median, so ",
+                      "censored animals count."),
+                    tags$dl(class = "dl-horizontal",
+                      tags$dt("T \u2212 C"),
+                      tags$dd("An arm's median time minus the reference arm's, in days, with a 95 % interval from ",
+                              "a bootstrap over the animals within each arm; also as a percentage of the ",
+                              "reference's median. \u201cNot reached\u201d: fewer than half the arm's animals reached ",
+                              "the volume."),
+                      tags$dt("Specific growth delay"),
+                      tags$dd("T \u2212 C divided by the reference arm's volume doubling time: the delay in ",
+                              "doublings, comparable across tumour models that grow at different rates."),
+                      tags$dt("p (log-rank)"),
+                      tags$dd("Each arm's times against the reference arm's, corrected over the arms. It treats ",
+                              "animals as independent, so it overstates the evidence when whole cages were ",
+                              "randomised."),
+                      tags$dt("Kaplan-Meier curves"),
+                      tags$dd("Under Plots, \u201cTime to Volume\u201d: each arm's share of animals not yet at the ",
+                              "volume, by day. A curve crosses one half at the arm's median; the gap to the ",
+                              "reference's crossing is T \u2212 C.")
+                    ),
+                    div(class = "alert alert-info", style = "font-size:0.9em; margin-bottom:0;",
+                      icon("circle-info"), " ",
+                      "Choose a volume that the reference arm's tumours reach while most animals are still ",
+                      "on study: if fewer than half the reference's animals reach it, there is no delay to ",
+                      "measure. The Growth Delay, Plots, Summary and Download Results tabs show the run.")
                   )
                 ),
 
@@ -604,7 +696,9 @@ tumorGrowthUI <- function(id) {
             shinycssloaders::withSpinner(
               DT::DTOutput(ns("tg_comparisons_table"))
             ),
-            downloadButton(ns("download_tg_comparisons"), "Download Comparisons")
+            downloadButton(ns("download_tg_comparisons"), "Download Comparisons"),
+            # R25.19: volume at the mean day, below the growth-rate differences.
+            uiOutput(ns("tg_level_comparisons_ui"))
           ),
           
           tabPanel("Treatment Effects",
@@ -640,7 +734,7 @@ tumorGrowthUI <- function(id) {
             br(), br(),
             # Per-mouse drill-down (CODE_REVIEW.md Round 2 F.4)
             h5(strong(icon("magnifying-glass"), " Per-mouse drill-down"),
-               tags$small(style = "color:#6c757d; margin-left:8px;",
+               tags$small(style = "color:#545b62; margin-left:8px;",
                           "Click rows in the table above to see those mice's trajectories; click again to remove one.")),
             shinycssloaders::withSpinner(
               plotOutput(ns("tg_drilldown_plot"), height = "auto")
@@ -673,15 +767,9 @@ tumorGrowthUI <- function(id) {
             fluidRow(
               column(3,
                 wellPanel(
+                  # R24.5: a growth-delay run offers its own plots instead.
                   selectInput(ns("tg_plot_selector"), "Plot Type",
-                    choices = c(
-                      "Tumor Growth Curves"      = "growth_curves",
-                      "Growth Rates Plot"        = "growth_rate",
-                      "Area Under the Curve Plot" = "auc",
-                      "Waterfall Plot"           = "waterfall",
-                      "Effect Size Forest Plot"  = "effect_forest",
-                      "Posterior Distributions (Bayesian)" = "posterior"
-                    )
+                    choices = tg_plot_choices()
                   ),
                   ctrl_section("group-order", "sort", "Groups",
                     uiOutput(ns("tg_group_order_color_ui"))
@@ -705,8 +793,17 @@ tumorGrowthUI <- function(id) {
                       "input.tg_plot_selector == 'growth_curves'",
                       checkboxInput(ns("tg_opt_group_line"),
                                     "Show group average line", value = TRUE),
+                      # F25.4
+                      checkboxInput(ns("tg_opt_by_arm"),
+                                    tagList("One panel per arm (spider plot)", help_tip(paste(
+                                      "Each arm in its own panel, with each animal's curve.",
+                                      "The panels share their axes, so arms can be compared."))),
+                                    value = FALSE),
+                      # R25.45 (review 6.6): off by default. Projected volumes after an
+                      # animal left the study reached 8,800 mm3 for animals removed at
+                      # a volume limit; they are an option, not the first view.
                       checkboxInput(ns("tg_opt_show_extrap"),
-                                    "Show extrapolated curves/points", value = TRUE),
+                                    "Show extrapolated curves/points", value = FALSE),
                       # R23.9: from the sidebar, where it read as a model setting.
                       conditionalPanel(ns = ns, "input.tg_opt_show_extrap == true",
                         numericInput(ns("tg_extrapolation_points"),
@@ -726,6 +823,14 @@ tumorGrowthUI <- function(id) {
                                     "Show effect size", value = FALSE),
                       checkboxInput(ns("tg_opt_forest_show_ci"),
                                     "Show 95% CI",      value = FALSE)
+                    ),
+                    # R24.5: the Kaplan-Meier curves' options.
+                    conditionalPanel(ns = ns,
+                      "input.tg_plot_selector == 'delay_km'",
+                      checkboxInput(ns("tg_opt_delay_median"),
+                                    "Show the median line (one half)", value = TRUE),
+                      checkboxInput(ns("tg_opt_delay_censored"),
+                                    "Mark animals that never reached the volume (+)", value = TRUE)
                     ),
                     # R23.12: the posterior's options.
                     conditionalPanel(ns = ns,
@@ -785,8 +890,18 @@ tumorGrowthUI <- function(id) {
                         selected = "linear"
                       ),
                       numericInput(ns("tg_opt_xstart"), "X-axis start (Day)",
-                                   value = 0, min = 0, step = 1)
+                                   value = 0, min = 0, step = 1),
+                      y_range_inputs(ns, "tg_ylim_growth")   # R24.6
                     ),
+                    # R24.6: each plot keeps its own range; their units differ.
+                    conditionalPanel(ns = ns, "input.tg_plot_selector == 'growth_rate'",
+                      y_range_inputs(ns, "tg_ylim_rates")),
+                    conditionalPanel(ns = ns, "input.tg_plot_selector == 'auc'",
+                      y_range_inputs(ns, "tg_ylim_auc")),
+                    conditionalPanel(ns = ns, "input.tg_plot_selector == 'waterfall'",
+                      y_range_inputs(ns, "tg_ylim_waterfall")),
+                    conditionalPanel(ns = ns, "input.tg_plot_selector == 'delay_km'",
+                      y_range_inputs(ns, "tg_ylim_delay")),
                     sliderInput(ns("tg_opt_text_size"), "Text size (pt)",
                                 min = 10, max = 24, value = 16, step = 1),
                     conditionalPanel(ns = ns,
@@ -856,6 +971,12 @@ tumorGrowthUI <- function(id) {
                   h4("Posterior Distributions"),
                   shinycssloaders::withSpinner(
                     plotOutput(ns("tg_plot_posterior"), width = "auto", height = "auto")
+                  )
+                ),
+                conditionalPanel(ns = ns,"input.tg_plot_selector == 'delay_km'",
+                  h4("Time to Volume (Kaplan-Meier)"),
+                  shinycssloaders::withSpinner(
+                    plotOutput(ns("tg_plot_delay"), width = "auto", height = "auto")
                   )
                 ),
 

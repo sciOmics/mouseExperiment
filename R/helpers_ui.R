@@ -45,10 +45,10 @@ show_analysis_modal <- function(
           style = "width:100%;"
         )
       ),
-      shiny::tags$p(detail, style = "color:#888; font-size:0.9em; margin-bottom:0;"),
+      shiny::tags$p(detail, style = "color:#545b62; font-size:0.9em; margin-bottom:0;"),
       # Filled in by the Bayesian job poller: queue position or elapsed time.
       shiny::tags$p(id = "mE-job-status",
-                    style = "color:#666; font-size:0.85em; margin:8px 0 0;")
+                    style = "color:#545b62; font-size:0.85em; margin:8px 0 0;")
     )
   ))
 }
@@ -91,8 +91,22 @@ status_alert <- function(msg, type = "danger") {
   )
   # R20.D21: "spinner fa-spin" as the icon *name* logged "does not correspond
   # to a known icon" on every info alert; the spin is a class.
+  # R25.37: screen readers announce it (an error at once, the rest politely).
   shiny::div(class = paste0("alert alert-", type),
+             role = if (identical(type, "danger")) "alert" else "status",
              shiny::icon(icon_name, class = if (type == "info") "fa-spin"), msg)
+}
+
+#' The "Beta" badge (CODE_REVIEW.md R24.8, issue #52)
+#'
+#' Shown beside the name in the navigation bar and in the start-up
+#' Disclaimer's title.
+#' @return A \code{span} tag.
+#' @keywords internal
+beta_badge <- function() {
+  shiny::tags$span(class = "beta-badge",
+                   title = "mouseExperiment is in beta: features and results may still change",
+                   "Beta")
 }
 
 #' Multiple-comparison corrections offered for a tumour-growth model
@@ -130,8 +144,30 @@ translate_error <- function(msg) {
       "The server ran out of memory while building the Bayesian model, so the fit could not ",
       "start. Try again in a few minutes. If it keeps happening, use the frequentist model, ",
       "or run the dashboard on your own computer with mouseExperiment::run_dashboard()."))
+  # RcppEigen 0.5 and StanHeaders (me_brm()): the package's message names the
+  # cmdstanr backend, which the dashboard does not offer.
+  if (grepl("which rstan uses to compile every model", msg, fixed = TRUE))
+    return(stan_eigen_clash_message(dashboard = TRUE))
   if (grepl("not found in|not found$|object .* not found", msg, perl = TRUE))
     return("A required column was not found. Check your column mappings in Data Upload.")
+  # R25.45 (review 5): internal errors a biologist could not act on.
+  if (grepl("NAs are not allowed in subscripted assignments", msg, fixed = TRUE))
+    return(paste0(
+      "Some rows have an empty treatment, animal or day. Fill them in, or remove those ",
+      "rows, and run the analysis again."))
+  if (grepl("contrasts can be applied only to factors with 2 or more levels|There is only 1 group",
+            msg, perl = TRUE))
+    return(paste0(
+      "This analysis compares arms, and only one arm is left in the data. Check the ",
+      "exclusions under Data Upload and the treatment column."))
+  if (grepl("is not a factor", msg, fixed = TRUE))
+    return(paste0(
+      "A column was not read as a list of groups. If its name has spaces or symbols, ",
+      "rename it (for example Treatment_Group) and upload the file again."))
+  if (grepl("No rows with dose 0", msg, fixed = TRUE))
+    return(paste0(
+      msg, " The dose column must hold numbers: write 30, not \"30 mg/kg\" (the unit can go ",
+      "in the column name)."))
   if (grepl("singular|singular fit", msg, ignore.case = TRUE))
     return(paste0(
       "Model fitting failed (singular fit). ",
@@ -151,6 +187,18 @@ translate_error <- function(msg) {
       "The model encountered missing or invalid values. ",
       "Check your data for NA values or zero-variance groups."
     ))
+  msg
+}
+
+#' The package's warnings, in the dashboard's terms (R25.45, review 5)
+#'
+#' The package speaks in arguments ("consider transform = \"sqrt\""); the
+#' dashboard user sees the control it means.
+#' @param msg Character vector of warning messages.
+#' @keywords internal
+translate_warning <- function(msg) {
+  msg <- gsub("consider transform = \"sqrt\"",
+              "consider the Square Root data transformation (in the options panel)", msg, fixed = TRUE)
   msg
 }
 
@@ -181,16 +229,17 @@ safe_analysis <- function(expr, module = "unknown") {
       })
       elapsed <- proc.time()[["elapsed"]] - t0
       log_info(sprintf("analysis_complete | module=%s | elapsed_s=%.2f", module, round(elapsed, 2)))
-      warns <- unique(warns)
-      for (w in warns) log_warn(sprintf("analysis_warning | module=%s | %s", module, w))
+      warns <- unique(translate_warning(warns))
+      # R25.7: warnings quote arm and column names; the log keeps a fingerprint.
+      for (w in warns) log_warn(sprintf("analysis_warning | module=%s | id=%s", module, log_text_id(w)))
       if (length(warns) && is.list(result)) result$analysis_warnings <- warns
       result
     },
     error = function(e) {
       elapsed <- proc.time()[["elapsed"]] - t0
       raw_msg <- conditionMessage(e)
-      log_error(sprintf("analysis_failed | module=%s | elapsed_s=%.2f | error=%s",
-                        module, round(elapsed, 2), raw_msg))
+      log_error(sprintf("analysis_failed | module=%s | elapsed_s=%.2f | %s",
+                        module, round(elapsed, 2), log_condition(e)))
       list(error = TRUE, message = translate_error(raw_msg))
     }
   )
@@ -240,13 +289,40 @@ completion_status <- function(results, success_msg = "Analysis completed success
 study_reference <- function(rv, labels) {
   labels <- unique(as.character(stats::na.omit(labels)))
   if (!length(labels)) return(NULL)
-  ctrl <- rv$settings$control_group %||% ""
-  if (nzchar(ctrl)) {
-    if (ctrl %in% labels) return(ctrl)
-    with_dose <- labels[startsWith(labels, paste0(ctrl, " "))]
-    if (length(with_dose)) return(sort(with_dose)[1L])
-  }
+  own <- control_labels(rv, labels)
+  if (length(own)) return(own[1L])
   pick_reference_group(labels)
+}
+
+#' The labels that are the study's control group
+#'
+#' CODE_REVIEW.md R25.3: the control's "Treatment Dose" label was found by
+#' prefix, so with arms "Vehicle" and "Vehicle + RT" and a dose column,
+#' "Vehicle + RT 0" sorted first and became the reference of every comparison,
+#' while the note confirmed it. The labels are now the control's own rows'
+#' labels, built as the analysis builds them; without the data, a label is the
+#' control's when what follows the name is a dose.
+#'
+#' @param rv Shared reactiveValues.
+#' @param labels Group labels the analysis uses.
+#' @return The matching labels, sorted (empty when there is no control group).
+#' @keywords internal
+control_labels <- function(rv, labels) {
+  ctrl <- rv$settings$control_group %||% ""
+  if (!nzchar(ctrl)) return(character(0))
+  if (ctrl %in% labels) return(ctrl)
+  d    <- rv$processed_data %||% rv$uploaded_data
+  tx   <- rv$settings$col_treatment %||% rv$tx_col
+  dose <- rv$settings$col_dose
+  own <- if (!is.null(d) && has_col(d, tx) && has_col(d, dose)) {
+    unique(arm_labels(d[as.character(d[[tx]]) %in% ctrl, , drop = FALSE], tx, dose))
+  } else character(0)
+  hit <- labels[labels %in% own]
+  if (!length(hit)) {
+    rest <- substring(labels, nchar(ctrl) + 2L)
+    hit <- labels[startsWith(labels, paste0(ctrl, " ")) & grepl("^([-+]?[0-9.,]|NA$)", rest)]
+  }
+  sort(hit)
 }
 
 #' Read-only note naming a tab's reference group
@@ -266,7 +342,7 @@ reference_note <- function(rv, ref) {
                          "Reference group: set ", where, "."))
   }
   ctrl <- rv$settings$control_group %||% ""
-  is_ctrl <- nzchar(ctrl) && (identical(ref, ctrl) || startsWith(ref, paste0(ctrl, " ")))
+  is_ctrl <- nzchar(ctrl) && ref %in% control_labels(rv, ref)   # R25.3
   shiny::tags$p(style = "font-size:12px;", "Reference group: ", shiny::strong(ref),
     if (is_ctrl) paste0(" (", where, ").")
     else if (nzchar(ctrl)) shiny::tags$span(class = "text-warning", paste0(
@@ -342,4 +418,113 @@ evaluability_note <- function(ev, day = NULL, arms_label = "all arms") {
       shiny::strong("Not evaluated: "),
       paste(sprintf("day %s (%s)", format(excl$Day), excl$Arms), collapse = "; "),
       "."))
+}
+
+#' The study's random seed (F25.7)
+#'
+#' Set once on Data Upload (Study Design) and used by every analysis that
+#' draws random numbers: bootstrap intervals, permutation tests, simulations
+#' and Bayesian fits. The same seed gives the same results. It is written in
+#' the R script and in the run's settings.
+#' @param rv Shared reactiveValues.
+#' @return An integer from 1 to 2147483647; 20260730 when none is set.
+#' @keywords internal
+analysis_seed <- function(rv) {
+  clamp_count(shiny::isolate(rv$settings$seed), 1, .Machine$integer.max, 20260730L)
+}
+
+#' A count from an input, within the input's own limits
+#'
+#' CODE_REVIEW.md R25.30: a numericInput's `min` and `max` are kept by the
+#' browser only. A value sent past them (a synergy bootstrap ten times its
+#' maximum, chains and iterations far above theirs) reached the analysis. Every
+#' count the server uses goes through this, with the limits the input shows.
+#'
+#' @param x The input's value.
+#' @param min,max The input's limits.
+#' @param default Used when `x` is missing or not a number.
+#' @return An integer in `[min, max]`.
+#' @keywords internal
+clamp_count <- function(x, min, max, default) {
+  x <- suppressWarnings(as.numeric(x))
+  if (length(x) != 1L || !is.finite(x)) x <- default
+  as.integer(round(base::min(base::max(x, min), max)))
+}
+
+# ---- R25.35: results whose settings have changed since the run ---------------
+
+#' The input IDs in a module's options panel (R25.35)
+#'
+#' Read from the module's UI: every `id` and `name` inside its
+#' `.sidebar-panel-col`, without the module's namespace. Labels and outputs
+#' come along; they are not inputs, so they read as NULL and drop out.
+#' @param ui The module's UI (e.g. `tumorGrowthUI("tg")`).
+#' @param id The module's namespace.
+#' @return Character vector.
+#' @keywords internal
+sidebar_input_ids <- function(ui, id) {
+  html <- tryCatch(paste(as.character(
+    htmltools::tagQuery(ui)$find(".sidebar-panel-col")$selectedTags()), collapse = " "),
+    error = function(e) "")
+  pre <- paste0(id, "-")
+  hits <- regmatches(html, gregexpr(paste0("(id|name)=\"", pre, "[^\"]+\""), html))[[1]]
+  ids <- unique(sub("\"$", "", sub(paste0("^(id|name)=\"", pre), "", hits)))
+  ids[!grepl("-label$", ids)]
+}
+
+#' Show a banner when a tab's settings have changed since its results were run
+#'
+#' CODE_REVIEW.md R25.35: after the control group, an exclusion, the column
+#' mapping or a tab option was changed without running again, the old tables
+#' stayed on screen under "Analysis completed successfully!" while the
+#' options panel named the new settings. The settings are recorded when Run
+#' is pressed (for a background job, the result arrives later) and compared
+#' with the current ones; the banner names the difference in general terms.
+#' @param input,output The module's input and output.
+#' @param rv Shared reactiveValues.
+#' @param result The name of the module's result in `rv`, e.g. "tg_results".
+#' @param run_id The module's Run button.
+#' @param ids The module's option inputs ([sidebar_input_ids()]).
+#' @param uses_data Whether the tab analyses the uploaded data (FALSE for Power).
+#' @keywords internal
+watch_stale_results <- function(input, output, rv, result, run_id, ids, uses_data = TRUE) {
+  data_hash <- shiny::reactive(if (uses_data && !is.null(rv$uploaded_data)) rlang::hash(rv$uploaded_data))
+  snapshot <- function() {
+    vals <- lapply(stats::setNames(nm = ids), function(i) {
+      v <- input[[i]]
+      if (inherits(v, "shinyActionButtonValue")) NULL else v
+    })
+    list(inputs = vals[!vapply(vals, is.null, logical(1))],
+         data = if (uses_data) list(settings = rv$settings, data = data_hash(),
+                                    excluded = list(rv$exclude_ids, rv$exclude_treatments,
+                                                    rv$exclude_cages)))
+  }
+  pending <- NULL
+  ran <- shiny::reactiveVal(NULL)
+  shiny::observeEvent(input[[run_id]], {
+    pending <<- snapshot()
+  }, priority = 100, ignoreInit = TRUE)
+  # A result that changes without a new run (a background part joining it, a
+  # resumed job) keeps the settings of the run it belongs to.
+  shiny::observeEvent(rv[[result]], {
+    if (is.null(rv[[result]])) {
+      ran(NULL)
+    } else if (!is.null(pending)) {
+      ran(pending)
+      pending <<- NULL
+    } else if (is.null(ran())) {
+      ran(snapshot())
+    }
+  }, ignoreNULL = FALSE, ignoreInit = TRUE)
+  output$stale_banner <- shiny::renderUI({
+    r <- ran()
+    res <- rv[[result]]
+    if (is.null(r) || is.null(res) || isTRUE(res$error)) return(NULL)
+    if (identical(snapshot(), r)) return(NULL)
+    shiny::div(class = "alert alert-warning stale-results-banner", role = "status",
+               shiny::icon("triangle-exclamation"),
+               " Settings changed since this run. The results below are from the earlier",
+               " settings: press Run Analysis to update them.")
+  })
+  invisible(NULL)
 }

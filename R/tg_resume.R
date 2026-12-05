@@ -20,6 +20,10 @@ launch_tg_bayes_job <- function(sid, bayes_params,
     sid <- make_local_sid()
     rv$session_id <- sid
   }
+  if (job_queue_full()) {   # R25.30
+    rv$tg_running <- FALSE
+    return(invisible(notify_queue_full()))
+  }
   # R20.D7: one Bayesian fit per browser at a time. Repeated clicks used to
   # queue several full fits on the one worker.
   if (!is.null(busy <- active_job(sid))) {
@@ -107,6 +111,7 @@ register_tg_resume <- function(input, output, session, rv) {
       n_chains                     = bayes_params$n_chains,
       n_warmup                     = bayes_params$n_warmup,
       n_iter                       = bayes_params$n_iter,
+      seed                         = bayes_params$seed %||% 42L,   # F25.7
       backend                      = bayes_params$backend,
       necrotic_column              = bayes_params$necrotic_col,
       necrotic_handling            = bayes_params$necrotic_handling,

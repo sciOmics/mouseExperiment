@@ -14,7 +14,8 @@ build_shape_vector(input, prefix, groups)
 \item{groups}{Character vector of group names.}
 }
 \value{
-Named integer vector of pch codes, or NULL if none set.
+Named integer vector of pch codes; a group without a menu gets its
+\code{\link[=arm_shapes]{arm_shapes()}} default.
 }
 \description{
 Reads \code{input[[paste0(prefix, "_", make.names(group))]]} for each group.

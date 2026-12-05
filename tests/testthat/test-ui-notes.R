@@ -11,7 +11,7 @@ html <- function(x) paste(as.character(x), collapse = "\n")
 test_that("the About tab sends bug reports and feature requests to GitHub Issues", {
   ui <- html(g("citationUI")())
   expect_match(ui, 'href="https://github.com/sciOmics/mouseExperiment/issues"', fixed = TRUE)
-  # 0.40.0: not by email.
+  # 0.40.0: not by email. (0.70.0 added an address; 0.72.0 withdrew it.)
   expect_false(grepl("mailto:", ui, fixed = TRUE))
 })
 

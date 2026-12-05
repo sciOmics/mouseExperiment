@@ -38,13 +38,46 @@ test_that("R20.51: every non-Bayesian README example runs", {
     code <- paste(b, collapse = "\n")
     if (grepl("bayesian_", code)) next
     env <- new.env(parent = globalenv())
-    res <- tryCatch({
-      suppressMessages(suppressWarnings(eval(parse(text = code), envir = env)))
+    # In an empty temporary folder: an example may write a file, as
+    # data_template("my_study.csv") does (R24.7), and it must not land in tests/.
+    # R25.45 (review 12.2): warnings are collected, not suppressed; the
+    # examples raise none, and one that starts to is a README to fix.
+    warns <- character(0)
+    res <- withr::with_dir(withr::local_tempdir(), tryCatch({
+      withCallingHandlers(suppressMessages(eval(parse(text = code), envir = env)),
+                          warning = function(w) {
+                            warns <<- c(warns, conditionMessage(w))
+                            invokeRestart("muffleWarning")
+                          })
       "ok"
-    }, error = function(e) conditionMessage(e))
+    }, error = function(e) conditionMessage(e)))
     expect_identical(res, "ok", info = paste0("README block failed:\n", code))
+    expect_identical(warns, character(0), info = paste0("README block warned:\n", code))
     ran <- ran + 1L
   }
   expect_gte(ran, 7L)
   grDevices::graphics.off()
+})
+
+test_that("R25.45: the README's Bayesian examples run, and converge as written", {
+  skip_on_cran()
+  skip_if_not_installed("brms")
+  blocks <- Filter(function(b) grepl("bayesian_", paste(b, collapse = "\n")), readme_usage_blocks())
+  expect_gte(length(blocks), 1L)
+  for (b in blocks) {
+    code <- paste(b, collapse = "\n")
+    env <- new.env(parent = globalenv())
+    res <- withr::with_dir(withr::local_tempdir(), tryCatch({
+      suppressMessages(suppressWarnings(eval(parse(text = code), envir = env)))
+      "ok"
+    }, error = function(e) conditionMessage(e)))
+    expect_identical(res, "ok", info = paste0("README block failed:\n", code))
+    # Each fitted result in the block has clean sampler diagnostics.
+    for (nm in ls(env)) {
+      obj <- get(nm, envir = env)
+      nd <- if (is.list(obj)) obj$nuts_diagnostics
+      if (!is.null(nd) && "clean" %in% names(nd))
+        expect_true(isTRUE(as.logical(nd$clean[1])), info = paste("not converged:", nm, "\n", code))
+    }
+  }
 })

@@ -109,8 +109,8 @@ toxicityUI <- function(id) {
               numericInput(ns("tox_tol_threshold"),
                 tagList("Tolerability threshold (% weight loss)", help_tip(paste(
                   "An arm is Tolerated when the 95% interval for its mean worst weight",
-                  "loss lies below this threshold, Not tolerated when it lies at or above",
-                  "it, and Unclear when it contains it."))),
+                  "loss lies below this threshold and no animal reached it, Not tolerated",
+                  "when the interval lies at or above it, and Unclear otherwise."))),
                 value = 20, min = 5, max = 50, step = 1)
             ),
 
@@ -132,6 +132,7 @@ toxicityUI <- function(id) {
           title = "Toggle options panel",
           tags$i(class = "fa fa-chevron-left fa-fw"), " Collapse"
         ),
+        uiOutput(ns("stale_banner")),   # R25.35
 
         tabsetPanel(
           id = ns("tox_results_tabs"),
@@ -178,7 +179,7 @@ toxicityUI <- function(id) {
                     tags$p(tags$b("Covariates (optional):")),
                     tags$ul(
                       tags$li(strong("Tumor Volume"), " \u2014 controls for tumor-driven weight changes independent of drug toxicity. Offered only when 'Subtract estimated tumor weight' is off: with tumour mass subtracted, adjusting for volume as well would count tumour burden twice."),
-                      tags$li(strong("Sex"), " \u2014 adjusts for sex-specific baseline weight differences."),
+                      tags$li(strong("Sex"), " \u2014 adjusts for sex-specific baseline weight differences. Offered only when the data have both sexes."),
                       tags$li(strong("Initial Mass"), " \u2014 adjusts for pre-treatment weight variation across animals.")
                     ),
 
@@ -227,28 +228,27 @@ toxicityUI <- function(id) {
                     h5(strong("Tolerability")),
                     p("Each animal's worst weight loss is its largest drop below its own first weighing, in percent, ",
                       "over its whole record (weight gain counts as no loss). The arm's ", strong("worst weight loss"),
-                      " is the mean over its animals, with a 95% interval from resampling animals. ",
+                      " is the mean over its animals, with a 95% t interval. ",
                       strong("Over threshold"), " counts the animals whose own worst loss reached the threshold."),
                     tags$dl(class = "dl-horizontal",
-                      tags$dt("Tolerated"), tags$dd("the interval lies below the tolerability threshold"),
+                      tags$dt("Tolerated"), tags$dd("the interval lies below the tolerability threshold, and no animal reached it"),
                       tags$dt("Not tolerated"), tags$dd("the interval lies at or above it"),
-                      tags$dt("Unclear"), tags$dd("the interval contains it")
+                      tags$dt("Unclear"), tags$dd("the interval contains it, or some animals reached the threshold although the mean is below it")
                     ),
-                    p("The flag describes the arm's average animal, so a Tolerated arm can still have an animal over ",
-                      "the threshold; read the two columns together. Weighings between calliper days count: for the ",
+                    p("Read the flag with the Over threshold column. Weighings between calliper days count: for the ",
                       "tumour-mass correction, each animal's volume is interpolated between its calliper readings."),
 
                     hr(),
                     h5(strong("Reading the two axes")),
                     p("The Therapeutic Window table and plot set each arm's TGI (efficacy) beside its worst weight ",
                       "loss (tolerability). They are read separately: the table is not a ranking. A ratio of the two ",
-                      "was reported before version 26.09.005; it was withdrawn because an arm that loses no weight ",
+                      "was reported by earlier versions; it was withdrawn because an arm that loses no weight ",
                       "needed an arbitrary floor, and one number cannot show both effects."),
                     tags$dl(class = "dl-horizontal",
                       tags$dt("Intervals"),
                       tags$dd("Under the model estimand, TGI intervals come from draws of the fitted model; under ",
-                              "the observed estimands, from resampling animals. Weight-loss intervals always come ",
-                              "from resampling animals."),
+                              "the observed estimands, from resampling animals. Weight-loss intervals are t intervals ",
+                              "of each arm's mean."),
                       tags$dt("Interval draws"),
                       tags$dd("Number of draws or resamples behind those intervals. Set to 0 to skip, which returns ",
                               "point estimates with no interval."),
@@ -372,8 +372,14 @@ toxicityUI <- function(id) {
                     conditionalPanel(ns = ns,
                       "output.tox_model_type_val == 'bw' && input.tox_bw_plot_selector == 'trajectory'",
                       sliderInput(ns("tox_traj_line_width"), "Line width",
-                                  min = 0.5, max = 3, value = 1, step = 0.25)
-                    )
+                                  min = 0.5, max = 3, value = 1, step = 0.25),
+                      y_range_inputs(ns, "tox_ylim_traj")   # R24.6
+                    ),
+                    conditionalPanel(ns = ns,
+                      "output.tox_model_type_val == 'bw' && input.tox_bw_plot_selector == 'km'",
+                      y_range_inputs(ns, "tox_ylim_km")),
+                    conditionalPanel(ns = ns, "output.tox_model_type_val == 'et'",
+                      y_range_inputs(ns, "tox_ylim_twm"))
                   ),
                   ctrl_section("tox-export", "arrows-alt", "Plot Size / Export",
                     fluidRow(
@@ -544,6 +550,10 @@ toxicityUI <- function(id) {
 toxicity_server <- function(id, rv) {
   moduleServer(id, function(input, output, session) {
 
+    # R25.35: a banner when the settings have changed since the results ran.
+    watch_stale_results(input, output, rv, "tox_results", "run_tox_analysis",
+                        sidebar_input_ids(toxicityUI(id), id))
+
   # R20.D6: the body-weight model's Cancel button, and Resume from the banner.
   register_bayes_resume(
     kind = "bw_model", tab_name = "Toxicity",
@@ -710,16 +720,12 @@ toxicity_server <- function(id, rv) {
 
   observe({
     req(rv$processed_data)
-    has_vol <- !is.null(rv$vol_col)  && rv$vol_col  != ""
     has_sex <- !is.null(rv$sex_col) && rv$sex_col != ""
-    available <- "initial_mass"
-    if (has_vol) available <- c("volume", available)
-    if (has_sex) available <- c(available, "sex")
-    # R23.18: with tumour mass subtracted, Tumor Volume is not offered.
-    if (isTRUE(input$tox_adjust_tumor)) available <- setdiff(available, "volume")
-    choices  <- c("Tumor Volume" = "volume", "Sex" = "sex", "Initial Mass" = "initial_mass")
-    choices  <- choices[choices %in% available]
-    selected <- intersect(isolate(input$tox_covariates) %||% character(0), available)
+    choices <- tox_covariate_choices(
+      has_volume  = !is.null(rv$vol_col) && rv$vol_col != "",
+      sex         = if (has_sex) rv$processed_data[[rv$sex_col]],
+      adjust_tumor = isTRUE(input$tox_adjust_tumor))
+    selected <- intersect(isolate(input$tox_covariates) %||% character(0), choices)
     updateCheckboxGroupInput(session, "tox_covariates", choices = choices, selected = selected)
   })
 
@@ -869,7 +875,7 @@ toxicity_server <- function(id, rv) {
       # bootstrap. Defaults are the statistically correct ones; "survivors"
       # exists only to reproduce pre-0.8.0 figures. CODE_REVIEW.md R3.D9.
       ep_method <- input$tox_endpoint_method %||% "model"
-      n_boot_tw <- as.integer(input$tox_n_boot %||% 2000L)
+      n_boot_tw <- clamp_count(input$tox_n_boot, 0, 20000, 2000)   # R25.30
       tol_thr   <- as.numeric(input$tox_tol_threshold %||% 20)
       if (length(tol_thr) != 1L || !is.finite(tol_thr) || tol_thr <= 1 || tol_thr >= 100) {
         output$tox_status_msg <- renderUI(status_alert(
@@ -888,7 +894,7 @@ toxicity_server <- function(id, rv) {
         # units even when the mass correction (and so `units`) is off.
         zero_floor = if (identical(backend_volume_units(rv), "cm3")) 0.002 else NULL,
         tolerability_threshold = tol_thr,
-        endpoint_method = ep_method, n_boot = n_boot_tw, seed = 20260730L
+        endpoint_method = ep_method, n_boot = n_boot_tw, seed = analysis_seed(rv)
       )
       results$twm <- safe_analysis(module = "et_twm",
                                    do.call(mouseExperiment::therapeutic_window_metric, twm_args))
@@ -1123,4 +1129,21 @@ toxicity_server <- function(id, rv) {
   add_tox_download_handlers(input, output, session, rv, plots = tox_plots)
 
   }) # end moduleServer
+}
+
+#' The body-weight model's covariates on offer
+#'
+#' Tumor Volume needs a volume column and is not offered with tumour mass
+#' subtracted (R23.18). Sex needs a sex column with both sexes in it
+#' (R24.12): with one, it cannot be a covariate. Initial Mass is always
+#' offered.
+#' @param has_volume A volume column is mapped.
+#' @param sex The sex column's values, or NULL when none is mapped.
+#' @param adjust_tumor "Subtract estimated tumor weight" is on.
+#' @return The named choices for the Covariates checkboxes.
+#' @keywords internal
+tox_covariate_choices <- function(has_volume, sex = NULL, adjust_tumor = TRUE) {
+  sexes <- unique(as.character(sex[!is.na(sex)]))
+  choices <- c("Tumor Volume" = "volume", "Sex" = "sex", "Initial Mass" = "initial_mass")
+  choices[c(has_volume && !adjust_tumor, length(sexes) >= 2L, TRUE)]
 }

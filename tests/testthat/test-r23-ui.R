@@ -63,9 +63,16 @@ test_that("R23.4/R23.5: a Bayesian fit swaps ANOVA for Posterior Summary; no tab
   sv <- ui_html("survivalUI")
   sdiag <- substr(sv, regexpr('data-value="Diagnostics"', sv), nchar(sv))
   expect_match(sdiag, "m-surv_pp_check_plot", fixed = TRUE)
-  # The server hides and shows; it no longer appends tabs.
+  # The server hides and shows; it no longer appends tabs. Which tabs, since
+  # R24.5 (growth delay): tg_tab_visibility().
+  vis <- g("tg_tab_visibility")
+  expect_false(vis("bayes", "lme4")[["ANOVA"]])
+  expect_true(vis("bayes", "lme4")[["Posterior Summary"]])
+  expect_false(vis(NULL, "bayes")[["ANOVA"]])
+  expect_true(vis("lme4", "lme4")[["ANOVA"]])
+  expect_false(vis("lme4", "lme4")[["Posterior Summary"]])
   src <- dash_source("R", "mod_tumor_growth.R")
-  expect_match(src, 'hideTab(inputId = "tg_results_tabs", target = "ANOVA")', fixed = TRUE)
+  expect_match(src, 'hideTab(inputId = "tg_results_tabs", target = tab)', fixed = TRUE)
   expect_false(grepl("appendTab", src, fixed = TRUE))
   expect_false(grepl("appendTab", dash_source("R", "mod_survival.R"), fixed = TRUE))
   # Each column of the posterior summary is explained beside it (R23.7).
@@ -193,9 +200,12 @@ test_that("R23.18/R23.19: no covariate by default, no Tumor Volume while mass is
     session$setInputs(tox_adjust_tumor = FALSE)
     expect_identical(html_of(output$tox_covariate_note), "")
   })
+  # R24.12: the rule lives in tox_covariate_choices(), which the observer calls.
+  ch <- g("tox_covariate_choices")
+  expect_false("volume" %in% ch(has_volume = TRUE, adjust_tumor = TRUE))
+  expect_true("volume" %in% ch(has_volume = TRUE, adjust_tumor = FALSE))
   src <- dash_source("R", "mod_toxicity.R")
-  expect_match(src, 'if (isTRUE(input$tox_adjust_tumor)) available <- setdiff(available, "volume")',
-               fixed = TRUE)
+  expect_match(src, "adjust_tumor = isTRUE(input$tox_adjust_tumor)", fixed = TRUE)
   expect_match(src, 'est_method   <- "REML"', fixed = TRUE)
 })
 

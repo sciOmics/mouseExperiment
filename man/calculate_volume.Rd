@@ -28,7 +28,8 @@ calculate_volume(
 \item "modified_ellipsoid": V = (length × width²) / 2
 \item "ellipsoid_3axis": V = (length × width × height × π) / 6 (requires height_column)
 \item "cylinder": V = (π × width² × length) / 4
-\item "sphere": V = (π × width³) / 6 (uses only the width/diameter)
+\item "sphere": V = (π × width³) / 6, with the shorter of length and
+width as the diameter
 \item "box": V = length × width × height (requires height_column)
 }}
 }
@@ -41,7 +42,9 @@ Calculate tumor volume using length and width measurements
 \details{
 This function calculates tumor volume using different formulas common in preclinical oncology research.
 For two-dimensional measurements (length and width), the function ensures the longer dimension
-is used as length and the shorter as width, regardless of how they are labeled in the input data.
+is used as length and the shorter as width, regardless of how they are labeled in the input data;
+a message says in how many rows the two were swapped. A negative length, width or height gives
+a missing volume, with a warning (it gave a positive volume before 0.71.0).
 
 When 3D formulas are used and the height_column is not provided, the height is estimated as equal to
 the width (a common approximation in models like ellipsoid_3axis).

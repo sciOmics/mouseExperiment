@@ -23,8 +23,11 @@ report_esc <- function(x) {
 #' @param caption Optional caption.
 #' @keywords internal
 report_table <- function(df, caption = NULL) {
+  level <- attr(df, "conf_level")
   df <- tryCatch(as.data.frame(df), error = function(e) NULL)
   if (is.null(df) || nrow(df) == 0L) return("<p><em>(empty)</em></p>")
+  # R23.23 here too (R25.45, review 6.6): "Lower 95% CI", not lower.CL.
+  names(df) <- interval_col_labels(names(df), if (is.null(level)) 0.95 else level)
   df <- format_df_for_display(df)
   # R20.D15: one header cell per column.
   header <- paste0("<tr>", paste0("<th>", vapply(colnames(df), report_esc, character(1L)), "</th>",
@@ -86,7 +89,7 @@ report_section <- function(title, items, header = character(0), size = list()) {
 #' @keywords internal
 report_document <- function(file, title, sections) {
   html <- paste0(
-    "<!doctype html><html><head><meta charset=\"utf-8\"><title>", report_esc(title), "</title>",
+    "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>", report_esc(title), "</title>",
     "<style>",
     "body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; ",
     "max-width: 1100px; margin: 20px auto; padding: 0 16px; color: #222; }",
@@ -100,7 +103,7 @@ report_document <- function(file, title, sections) {
     ".meta { background: #f8f9fa; border-left: 4px solid #2166AC; padding: 8px 14px; ",
     "font-size: 0.85em; white-space: pre-wrap; }",
     ".caption { font-style: italic; color: #666; margin: 2px 0 4px 0; }",
-    "footer { color: #999; margin-top: 40px; font-size: 0.8em; border-top: 1px solid #ddd; padding-top: 10px; }",
+    "footer { color: #666; margin-top: 40px; font-size: 0.8em; border-top: 1px solid #ddd; padding-top: 10px; }",
     "@media print { section { page-break-after: always; } }",
     "</style></head><body>",
     paste(sections, collapse = ""),
@@ -151,6 +154,19 @@ study_report_sections <- function(registry) {
 #' @keywords internal
 tg_report_settings <- function(res) {
   rs <- res$run_settings %||% list()
+  # R24.5: a growth-delay run has no model.
+  if (identical(res$model_type_used, "delay")) {
+    return(list(
+      model_type      = "growth delay (time to volume)",
+      volume          = paste(format(res$volume), switch(rs$volume_units %||% "", mm3 = "mm3",
+                                                         cm3 = "cm3", "")),
+      reference_group = res$reference_group %||% rs$reference_group %||% "",
+      interval        = if (isTRUE(res$n_boot >= 2L)) sprintf("95%%, %d bootstrap resamples", res$n_boot)
+                        else "none",
+      log_rank        = if (identical(res$p_adjust_method, "none")) "not corrected"
+                        else paste("corrected over the arms by", pretty_adjust(res$p_adjust_method)),
+      n_rows          = rs$n_rows %||% NA))
+  }
   re <- res$random_effects
   list(
     model_type      = res$model_type_used %||% rs$model_type %||% "",

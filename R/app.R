@@ -53,15 +53,57 @@ dashboard_packages <- function() {
     "htmlwidgets")
 }
 
-#' Whether this server records usage analytics
+#' The usage-analytics tracker this server asks for
 #'
-#' Off unless the server asks for it (`MOUSEEXPERIMENT_ANALYTICS=true`, as on
-#' mouseexperiment.com, or `options(mouseExperiment.analytics = TRUE)`). A
-#' local run then loads nothing from the analytics server.
+#' The package names no analytics server. A server that records usage with
+#' Umami sets `MOUSEEXPERIMENT_ANALYTICS_SRC` to the URL of the tracker script
+#' and `MOUSEEXPERIMENT_ANALYTICS_ID` to the website id.
+#' `MOUSEEXPERIMENT_ANALYTICS_DOMAINS` (optional, comma-separated host names)
+#' limits counting to pages served under those names. Unless the first two are
+#' set, as on any local run, the dashboard loads no tracker.
+#' @return The tracker's `<script>` tag, or `NULL`.
 #' @keywords internal
 dashboard_analytics <- function() {
-  isTRUE(getOption("mouseExperiment.analytics",
-                   identical(tolower(Sys.getenv("MOUSEEXPERIMENT_ANALYTICS")), "true")))
+  setting <- function(name) {
+    trimws(Sys.getenv(paste0("MOUSEEXPERIMENT_ANALYTICS_", name)))
+  }
+  src <- setting("SRC")
+  id <- setting("ID")
+  domains <- setting("DOMAINS")
+  if (!nzchar(src) || !nzchar(id)) return(NULL)
+  shiny::tags$script(
+    async = NA,
+    src = src,
+    `data-website-id` = id,
+    # R20.D12: count only the names the server lists.
+    `data-domains` = if (nzchar(domains)) domains
+  )
+}
+
+#' Link-preview tags for the hosted dashboard
+#'
+#' The Open Graph and Twitter tags that let a shared link show a title and an
+#' image. They need the dashboard's public address, which the package does not
+#' hold: the server gives it in `MOUSEEXPERIMENT_PUBLIC_URL` (for example
+#' `https://example.org`). Without it, as on any local run, there are none.
+#' @return A `tagList`, or `NULL`.
+#' @keywords internal
+dashboard_preview_tags <- function() {
+  url <- sub("/+$", "", trimws(Sys.getenv("MOUSEEXPERIMENT_PUBLIC_URL")))
+  if (!nzchar(url)) return(NULL)
+  image <- paste0(url, "/images/og_preview.png")
+  shiny::tagList(
+    shiny::tags$meta(property = "og:type",         content = "website"),
+    shiny::tags$meta(property = "og:url",          content = paste0(url, "/")),
+    shiny::tags$meta(property = "og:title",        content = "mouseExperiment Dashboard"),
+    shiny::tags$meta(property = "og:description",  content = "Interactive survival and phenotype analysis for mouse experiment data. Easy data upload, curve fitting, and statistical analysis for preclinical research."),
+    shiny::tags$meta(property = "og:image",        content = image),
+    shiny::tags$meta(property = "og:image:width",  content = "1200"),
+    shiny::tags$meta(property = "og:image:height", content = "630"),
+    shiny::tags$meta(name = "twitter:card",        content = "summary_large_image"),
+    shiny::tags$meta(name = "twitter:title",       content = "mouseExperiment Dashboard"),
+    shiny::tags$meta(name = "twitter:description", content = "Interactive survival and phenotype analysis for mouse experiment data."),
+    shiny::tags$meta(name = "twitter:image",       content = image))
 }
 
 #' Remind the operator about the reverse proxy's timeouts
@@ -72,7 +114,7 @@ dashboard_analytics <- function() {
 #' The proxy's configuration cannot be read from inside the container, so the
 #' app logs a reminder at startup.
 #'
-#' R20.D28 / VPS V3.22: the reminder fired only when `SHINY_PORT` or
+#' R20.D28: the reminder fired only when `SHINY_PORT` or
 #' `SHINY_SERVER_VERSION` was set. The production containers run R directly
 #' with neither, so it never fired where it matters. It now fires whenever the
 #' app binds a non-local address, which is what it does behind a proxy.
@@ -90,8 +132,7 @@ startup_proxy_reminder <- function(host) {
   message("[startup] Bayesian fits can take minutes; verify that the proxy uses")
   message("[startup] proxy_read_timeout >= 3600s (NPM \"Advanced\" tab) AND")
   message("[startup] allow_websocket_upgrade = true. Otherwise long fits drop their")
-  message("[startup] websocket and surface as Shiny's disconnect overlay. On the VPS,")
-  message("[startup] scripts/99-diagnose-shiny-dashboard.sh checks both.")
+  message("[startup] websocket and surface as Shiny's disconnect overlay.")
   message(strrep("=", 78))
   invisible(TRUE)
 }
@@ -150,30 +191,30 @@ dashboard_app <- function() {
   v <- function(path) sprintf("%s?v=%s", path, asset_ver)
 
   ui <- navbarPage(
+    # R25.37: the dark-mode switch is a button (the logo was an image the
+    # keyboard could not reach), and says whether it is on.
     title = tags$span(id = "nav-brand", "mouseExperiment",
-               tags$img(src   = "images/mouse_icon.png",
-                        id    = "nav-brand-icon",
-                        title = "Toggle dark mode",
-                        alt   = "Toggle dark mode")),
+               tags$button(type = "button", id = "dark-mode-toggle",
+                           title = "Dark mode", `aria-label` = "Dark mode",
+                           `aria-pressed` = "false",
+                           tags$img(src = "images/mouse_icon.png", id = "nav-brand-icon",
+                                    alt = "")),
+               beta_badge()),   # R24.8 (issue #52)
+    windowTitle = "mouseExperiment",
     id       = "main_nav",
     position = "fixed-top",
+    lang     = "en",   # R25.37
     header = tagList(
+      # R25.37: a skip link, and the page's one h1 for screen readers.
+      tags$a(class = "skip-link", href = "#main-content", "Skip to the main content"),
+      tags$h1(class = "visually-hidden", "mouseExperiment: analysis of mouse tumor studies"),
       shinyjs::useShinyjs(),
       shinyFeedback::useShinyFeedback(),
 
       tags$head(
         tags$meta(name = "viewport", content = "width=device-width, initial-scale=1"),
-        tags$meta(property = "og:type",        content = "website"),
-        tags$meta(property = "og:url",         content = "https://mouseexperiment.com/"),
-        tags$meta(property = "og:title",       content = "mouseExperiment Dashboard"),
-        tags$meta(property = "og:description", content = "Interactive survival and phenotype analysis for mouse experiment data. Easy data upload, curve fitting, and statistical analysis for preclinical research."),
-        tags$meta(property = "og:image",       content = "https://mouseexperiment.com/images/og_preview.png"),
-        tags$meta(property = "og:image:width",  content = "1200"),
-        tags$meta(property = "og:image:height", content = "630"),
-        tags$meta(name = "twitter:card",        content = "summary_large_image"),
-        tags$meta(name = "twitter:title",       content = "mouseExperiment Dashboard"),
-        tags$meta(name = "twitter:description", content = "Interactive survival and phenotype analysis for mouse experiment data."),
-        tags$meta(name = "twitter:image",       content = "https://mouseexperiment.com/images/og_preview.png"),
+        # Link-preview tags, only where the server gives its public address.
+        dashboard_preview_tags(),
         tags$link(rel = "stylesheet", href = v("css/custom.css")),
         tags$link(rel = "stylesheet", href = v("css/dark.css")),
         # session-id.js must load first so the mE_session cookie is set
@@ -184,6 +225,7 @@ dashboard_app <- function() {
         tags$script(src = v("js/darkmode.js")),
         tags$script(src = v("js/overlay.js")),
         tags$script(src = v("js/help-tips.js")),
+        tags$script(src = v("js/a11y.js")),
         tags$script(HTML(
           "$(document).ready(function(){",
           "  if(window.innerWidth>768)return;",
@@ -203,15 +245,8 @@ dashboard_app <- function() {
           "  o.on('click','#mobile-dismiss',function(){o.remove();});",
           "});"
         )),
-        # Usage analytics only where the server enables them (dashboard_analytics()).
-        if (dashboard_analytics()) tags$script(
-          async = NA,
-          src = "https://analytics.mouseexperiment.com/script.js",
-          `data-website-id` = "f820d0f9-9d2b-4048-b34f-078aa2fea7da",
-          # R20.D12: count production only. Staging (and local runs) were
-          # recorded under the production website id.
-          `data-domains` = "mouseexperiment.com,www.mouseexperiment.com"
-        ),
+        # Usage analytics only where the server asks for them.
+        dashboard_analytics(),
         tags$script(src = v("js/umami-events.js"))
       ),
       # F.7 — resume banner sits above the navbar tabs. Renders nothing
@@ -272,7 +307,13 @@ dashboard_app <- function() {
     shiny::showModal(
       shiny::modalDialog(
         title = shiny::tagList(
-          shiny::icon("triangle-exclamation"), " Disclaimer"
+          shiny::icon("triangle-exclamation"), " Disclaimer", beta_badge()
+        ),
+        # R24.8 (issue #52)
+        shiny::p(
+          shiny::strong("mouseExperiment is in beta."), " Its features, defaults and",
+          " results may still change between releases, so note the version you used:",
+          " it is under About and in every download."
         ),
         shiny::p(
           shiny::strong("mouseExperiment"), " is provided \"as is\" for research purposes only,",
@@ -282,6 +323,25 @@ dashboard_app <- function() {
           " of outputs from this software.",
           " All results must be independently validated before use in publications, reports,",
           " regulatory submissions, clinical decisions, or any other application."
+        ),
+        # R25.7: what happens to uploaded data, and the private alternative.
+        shiny::p(
+          shiny::strong("Your data."), " An uploaded file stays in your session: it is",
+          " not saved on the server, it is not shared with other users, and it goes when",
+          " the session ends. For unpublished or confidential studies, run the dashboard on",
+          " your own computer instead: install the mouseExperiment R package and run",
+          " ", shiny::code("run_dashboard()"), "; nothing then leaves your computer.",
+          " Privacy under About gives the detail."
+        ),
+        # R25.46: what to report, and where. GitHub Issues only (0.40.0; the
+        # email address of 0.70.0 was withdrawn in 0.72.0).
+        shiny::p(
+          shiny::strong("Feedback."), " Tell us what does not work, what is unclear and what",
+          " is missing on ",
+          shiny::tags$a("GitHub Issues", href = "https://github.com/sciOmics/mouseExperiment/issues",
+                        target = "_blank", rel = "noopener"),
+          ". Issues are public, so please show a problem with a demo dataset or a few",
+          " made-up rows, not with unpublished study data."
         ),
         shiny::p(
           "By clicking ", shiny::strong("I Understand"),
@@ -312,13 +372,22 @@ dashboard_app <- function() {
     analysis_tabs <- c("Tumor Growth", "Survival", "Toxicity",
                        "Dose Response", "Drug Synergy")
 
-    # Disable all analysis tabs on startup
-    shinyjs::runjs(paste(
-      sprintf("window.disableNavTab('%s');", analysis_tabs),
-      collapse = "\n"
-    ))
+    # Disable all analysis tabs on startup. R25.37: each disabled tab says why.
+    no_data <- "Load data on the Data tab first."
+    disable_tabs <- function(tabs, why = no_data) {
+      shinyjs::runjs(paste(sprintf("window.disableNavTab(%s, %s);", vapply(tabs, js_string, ""),
+                                   js_string(why)), collapse = "\n"))
+    }
+    disable_tabs(analysis_tabs)
     # Power Analysis is always accessible (a priori modes need no data)
     shinyjs::runjs("window.enableNavTab('Power Analysis');")
+
+    # R25.37: the study's arms, so that an arm has one colour on every tab
+    # (arm_colors()), also where a tab shows only some of the arms.
+    observe({
+      set_session_arms(session, rv$uploaded_data, rv$settings$col_treatment,
+                       rv$settings$col_dose, rv$settings$control_group)
+    })
 
     # Enable / disable analysis tabs reactively
     observe({
@@ -333,7 +402,7 @@ dashboard_app <- function() {
         if (surv_mapped) {
           shinyjs::runjs("window.enableNavTab('Survival');")
         } else {
-          shinyjs::runjs("window.disableNavTab('Survival');")
+          disable_tabs("Survival", "Map an event column on the Data tab to use this tab.")
         }
 
         # Toxicity: only when a weight column is mapped
@@ -343,7 +412,7 @@ dashboard_app <- function() {
         if (wt_mapped) {
           shinyjs::runjs("window.enableNavTab('Toxicity');")
         } else {
-          shinyjs::runjs("window.disableNavTab('Toxicity');")
+          disable_tabs("Toxicity", "Map a body weight column on the Data tab to use this tab.")
         }
 
         # Drug Synergy: available once data is loaded
@@ -357,14 +426,11 @@ dashboard_app <- function() {
         if (dose_mapped) {
           shinyjs::runjs("window.enableNavTab('Dose Response');")
         } else {
-          shinyjs::runjs("window.disableNavTab('Dose Response');")
+          disable_tabs("Dose Response", "Map a dose column on the Data tab to use this tab.")
         }
 
       } else {
-        shinyjs::runjs(paste(
-          sprintf("window.disableNavTab('%s');", analysis_tabs),
-          collapse = "\n"
-        ))
+        disable_tabs(analysis_tabs)
       }
     })
 

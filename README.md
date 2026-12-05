@@ -10,12 +10,12 @@ An R package for statistical analysis of mouse tumor growth experiments. Covers 
 - **Drug synergy** — Bliss Independence with bootstrap intervals, plus an over-time variant
 - **Dose-response** — Hill / Emax curve fitting (drc) for one agent's dose series, EC50 with a log-dose interval, two-sided Jonckheere–Terpstra trend test
 - **Therapeutic window** — TGI against worst weight loss per arm, each with an interval, plus a tolerability flag at a declared threshold
-- **Power analysis** — Analytic (t-test / ANOVA) and LMM simulation; multiplicity- and attrition-aware (`n_comparisons`, `dropout_rate`)
+- **Power analysis** — Analytic for a volume endpoint (a t-test per comparison with the control, Dunnett or Bonferroni) and for a survival endpoint (log-rank, Schoenfeld), and LMM simulation; multiplicity- and attrition-aware (`n_comparisons`, `dropout_rate`)
 - **Randomisation tests** — `trajectory_permutation_test()` tests the treatment × time interaction without the denominator-df or normality approximations. You declare the unit of randomisation via `perm_spec(unit = "mouse" | "cage")`, because a permutation test is only valid if it mirrors how the study randomised; small designs are enumerated exhaustively for an exact p-value, and the design's resolution floor is reported so a null result cannot be over-read
-- **Bayesian diagnostics** — Rhat, ESS, NUTS divergences / max_treedepth / E-BFMI, Bayes R², PPC coverage, PSIS-LOO with Pareto-k, posterior P(effect ≠ 0)
+- **Bayesian diagnostics** — Rhat, ESS, NUTS divergences / max_treedepth / E-BFMI, Bayes R², PPC coverage, PSIS-LOO with Pareto-k, posterior probability of direction (`P_direction`)
 - **Comprehensive plots** — KM curves, growth trajectories, synergy bar charts, dose-response curves, forest plots, MCMC diagnostics
 - **Config helpers** — `tg_priors()` and `tg_mcmc()` bundle prior + MCMC arguments so Bayesian entry-point signatures stay readable
-- **Dashboard** — `run_dashboard()` opens an interactive Shiny app: upload a CSV, map its columns and run each analysis from the browser, with downloadable tables and plots, an HTML report for each analysis and for the whole study, and an R script that reproduces each run. The hosted version is at [mouseexperiment.com](https://mouseexperiment.com)
+- **Dashboard** — `run_dashboard()` opens an interactive Shiny app: upload a CSV file or an Excel workbook, map its columns and run each analysis from the browser, with downloadable tables and plots, an HTML report for each analysis and for the whole study, and an R script that reproduces each run. The hosted version is at [mouseexperiment.com](https://mouseexperiment.com)
 - **Code-coverage** — `covr::package_coverage()` baseline; one-line `Rscript coverage.R` for HTML / stdout reports
 
 ## Current status
@@ -23,7 +23,7 @@ An R package for statistical analysis of mouse tumor growth experiments. Covers 
 | Item | State |
 |---|---|
 | Version | see `DESCRIPTION` |
-| Review | `CODE_REVIEW.md`, cumulative rounds, the latest last |
+| Changes | [`CHANGELOG.md`](CHANGELOG.md), the latest first |
 | Checks | `R CMD check` and the test suite run on every push and nightly (GitHub Actions) |
 | README | every non-Bayesian code block below is run by `tests/testthat/test-readme.R` |
 
@@ -51,6 +51,20 @@ install.packages("cmdstanr",
                  repos = c("https://mc-stan.org/r-packages/", getOption("repos")))
 cmdstanr::install_cmdstan()
 ```
+
+**Known issue: RcppEigen 0.5 (December 2026).** RcppEigen 0.5.0.1-1, released
+on CRAN on December 3, 2026, does not work with StanHeaders 2.39.1.1 on some
+systems (Linux among them), and there rstan cannot compile any model. The
+Bayesian functions then stop with a message that says so. Until a StanHeaders
+release fixes this, install RcppEigen 0.3.4.0.2, the release before, and
+restart R:
+
+```r
+install.packages("RcppEigen", repos = "https://packagemanager.posit.co/cran/2026-12-02")
+```
+
+`backend = "cmdstanr"` is not affected, and neither are the frequentist
+analyses.
 
 ## Dashboard
 
@@ -88,6 +102,9 @@ head(d)
 
 m <- master_synthetic_data  # already has Day and Volume
 evaluable_days(m, volume_column = "Volume")$last_day
+
+# Starting a new study: every column the dashboard reads, with example rows
+data_template("my_study.csv")
 ```
 
 ### Tumor growth
@@ -99,23 +116,23 @@ m <- master_synthetic_data
 tg <- tumor_growth_statistics(m, reference_group = "Vehicle",
                               p_adjust_method = "holm")
 tg$anova                   # Type III F-tests (Satterthwaite)
-tg$pairwise_comparisons    # each arm vs Vehicle, Holm-adjusted
+tg$pairwise_comparisons    # each arm's growth rate vs Vehicle's, Holm-adjusted
+tg$level_comparisons       # volume at the mean study day vs Vehicle
 tg$random_effects          # structure requested and used
 plot_tumor_growth(m)
 plot_growth_rate(tg$growth_rates)
 ```
 
 ```r
-# Bayesian LMM (compiles a Stan model on first use, about 30 s)
+# Bayesian LMM (compiles a Stan model on first use; about a minute in all)
 library(mouseExperiment)
 m <- master_synthetic_data
 fit <- bayesian_tumor_growth(
-  subset(m, Treatment %in% c("Vehicle", "Drug_A High")),
-  cage_column = "Cage",
-  priors = tg_priors(strength = "weakly_informative"),
-  mcmc   = tg_mcmc(chains = 4, warmup = 1000, iter = 500, seed = 42))
+  m, cage_column = "Cage", reference_group = "Vehicle",
+  mcmc = tg_mcmc(chains = 4, warmup = 1000, iter = 500, seed = 42))
 fit$treatment_effects      # group means with 95 % credible intervals
 fit$mcmc_diagnostics       # Rhat, ESS, convergence flag
+fit$nuts_diagnostics       # divergent transitions (none here), treedepth, E-BFMI
 fit$loo_diagnostics        # elpd_loo, Pareto-k
 ```
 
@@ -137,7 +154,8 @@ surv <- survival_statistics(per_animal, time_column = "Time",
                             event_column = "Event", reference_group = "Vehicle",
                             verbose = FALSE)
 surv$results               # hazard ratios, intervals, p-values, medians
-surv$method_used           # "coxphf" (Firth) by default
+surv$method_used           # "coxphf" here: two arms have no events, so Firth's
+                           # penalized Cox is used; otherwise "cox"
 ```
 
 ```r
@@ -229,6 +247,7 @@ apriori_power_simulation(n_per_group = c(6L, 10L), n_simulations = 50L, seed = 1
 | `bayesian_tumor_growth()` | Bayesian LMM via brms |
 | `tumor_doubling_time()` | Doubling time estimation |
 | `growth_delay()` | Tumour growth delay: T − C in the median time to a volume, with an interval, a log-rank test and the specific growth delay |
+| `plot_growth_delay()` | Kaplan-Meier curves of the time to that volume |
 | `plot_tumor_growth()` | Growth trajectory plot |
 | `plot_growth_rate()` | Growth-rate forest plot |
 
@@ -269,15 +288,17 @@ apriori_power_simulation(n_per_group = c(6L, 10L), n_simulations = 50L, seed = 1
 | Function | Description |
 |----------|-------------|
 | `tg_priors(strength, b, intercept, sd, sigma)` | Prior-config object — bundles the five prior arguments |
-| `tg_mcmc(chains, warmup, iter, seed, backend)` | MCMC-config object — bundles the four MCMC arguments |
-| `clear_compiled_model_cache()` | Empties the session's cache of compiled Stan models; a fit whose model has the same structure as an earlier one reuses its compiled model and skips the ~20 s compile (v0.28.0) |
+| `tg_mcmc(chains, warmup, iter, seed, backend)` | MCMC-config object — bundles the five MCMC arguments |
+| `clear_compiled_model_cache()` | Empties the session's cache of compiled Stan models; a fit whose model has the same structure as an earlier one reuses its compiled model and skips the compile, about 25 s (v0.28.0) |
 
 ### Preparing data
 The dashboard prepares an upload with these, in this order; its R script can replay them.
 
 | Function | Description |
 |----------|-------------|
-| `read_study_csv()` | Read a CSV with any of comma, semicolon or tab, a decimal comma, and UTF-8, Latin-1 or UTF-16 |
+| `read_study_csv()` | Read a CSV with any of comma, semicolon or tab, a decimal comma, and UTF-8, Windows-1252 or UTF-16 |
+| `read_study_excel()` | Read one sheet of an Excel workbook (needs readxl); `excel_sheet_names()` lists the sheets |
+| `wide_to_long()` | One row per measurement from a sheet with one row per animal and a column per day |
 | `apply_exclusions()` | Remove excluded animals (by arm, ID and cage), arms and cages (a whole cage, or one arm's) |
 | `label_cages()` | Cage labels made unique when cages are numbered within each arm: "C1" becomes "Vehicle C1" |
 | `study_days()` | Study Day from a date column; the whole column decides day/month order |
@@ -285,13 +306,14 @@ The dashboard prepares an upload with these, in this order; its R script can rep
 | `label_arms()` | Arms labelled by treatment and dose, e.g. "Drug_A 10" |
 | `survival_events()` | One row per animal with its time and event, from an event column or a volume limit, with deaths from removal reasons |
 | `check_study_data()` | Likely errors (duplicates, negative volumes, rows that cannot be placed), things to check (jumps, missed days, weight drops) and design notes, with each row's line |
+| `data_template()` | A template of every column the dashboard reads, filled in for eight example animals (the Data tab's "Download data template") |
 
 ### Utilities
 | Function | Description |
 |----------|-------------|
 | `calculate_dates()` | Date-to-day conversion from one given date format |
 | `calculate_auc()` | Trapezoidal AUC |
-| `style_plot()` | A plot styled as the dashboard does: theme, colours, shapes, labels, legend, log scale, x range |
+| `style_plot()` | A plot styled as the dashboard does: theme, colours, shapes, labels, legend, log scale, x and y ranges |
 
 ## Datasets
 
@@ -334,7 +356,7 @@ Rscript coverage.R              # coverage baseline (excludes Bayesian fits by
 Report bugs, request features and ask questions on
 [GitHub Issues](https://github.com/sciOmics/mouseExperiment/issues). Issues are public, so
 please don't attach unpublished study data: a few made-up rows, or a demo dataset, are enough.
-Report security problems privately, as [SECURITY.md](docs/dashboard/SECURITY.md) describes.
+Report security problems privately, as [SECURITY.md](.github/SECURITY.md) describes.
 
 ## License
 

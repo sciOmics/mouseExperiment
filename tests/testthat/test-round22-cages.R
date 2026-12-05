@@ -72,8 +72,9 @@ test_that("R22.3: Tumor Growth warns on reused labels, and label_cages() makes c
   for (col in c("estimate", "SE"))
     expect_equal(fixed$pairwise_comparisons[[col]], orig$pairwise_comparisons[[col]],
                  tolerance = 1e-4, info = col)
-  # Read as shared cages, every p-value was smaller.
-  expect_true(all(reused$pairwise_comparisons$p.value < fixed$pairwise_comparisons$p.value))
+  # Read as shared cages, every p-value at the mean day was smaller (R25.19:
+  # that comparison is level_comparisons now).
+  expect_true(all(reused$level_comparisons$p.value < fixed$level_comparisons$p.value))
   expect_false(any(grepl(reuse_warning, warnings_of(tumor_growth_statistics(
     label_cages(w), reference_group = "Vehicle", cage_column = "Cage", plots = FALSE)), fixed = TRUE)))
 })

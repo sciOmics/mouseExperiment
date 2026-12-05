@@ -4,7 +4,7 @@
 \alias{history_export_zip}
 \title{Write saved runs into one ZIP, a folder each}
 \usage{
-history_export_zip(zipfile, session, rv, entries, fmt = "png")
+history_export_zip(zipfile, session, rv, entries, fmt = "png", opts = list())
 }
 \description{
 Each run is shown in its tab for the moment it takes to collect what that

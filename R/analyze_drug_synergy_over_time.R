@@ -42,8 +42,13 @@
 #'     study are analysed; the others are listed in \code{excluded} with the
 #'     arms that failed (CODE_REVIEW.md R20.1, R20-K).}
 #'   \item{peak_bliss_synergy}{The row of \code{synergy_summary} with the largest
-#'     Bliss difference among evaluable days; a 0-row data frame when no day is
-#'     evaluable (a single agent never inhibited growth).}
+#'     Bliss difference among the days whose 95 % interval for it lies above
+#'     zero (CODE_REVIEW.md R25.21); a 0-row data frame when there is no such
+#'     day. Without intervals, the largest Bliss difference among evaluable
+#'     days, as before.}
+#'   \item{per_day_note}{Each day's verdict is its own test, not corrected over
+#'     the days: on exactly additive data some day showed synergy or
+#'     antagonism in 10-14 % of simulated studies.}
 #'   \item{drug_a_name, drug_b_name, combo_name}{Names of treatment groups for plotting}
 #' }
 #'
@@ -102,6 +107,9 @@ analyze_drug_synergy_over_time <- function(df,
                                       volume_units = c("mm3", "cm3"),
                                       zero_floor = NULL) {
 
+  # R25.9: a numeric column with text in it says so, instead of losing values.
+  df <- me_numeric_columns(df, list(volume_column, time_column), "analyze_drug_synergy_over_time")
+  df <- me_resolve_cages(df, treatment_column, id_column, cage_column, time_column, "analyze_drug_synergy_over_time")
   endpoint_method <- match.arg(endpoint_method)
   volume_units <- match.arg(volume_units)
   floor_value  <- me_zero_floor(volume_units, zero_floor)
@@ -142,6 +150,8 @@ analyze_drug_synergy_over_time <- function(df,
     Day       = as.numeric(df[[time_column]]),
     Volume    = as.numeric(df[[volume_column]]),
     stringsAsFactors = FALSE)
+  if (!is.null(cage_column) && cage_column %in% names(df))
+    d_std$Cage <- as.character(df[[cage_column]])   # R25.17
   d_std <- d_std[is.finite(d_std$Day) & is.finite(d_std$Volume), , drop = FALSE]
   evaluability <- me_evaluability(d_std, arms)
   all_timepoints <- evaluability$days
@@ -162,7 +172,8 @@ analyze_drug_synergy_over_time <- function(df,
   # One endpoint model for every day, so the days are estimates from the same
   # fit rather than from a refit per day.
   endpoint_model <- if (endpoint_method == "model") {
-    me_endpoint_model(d_std, floor_value, volume_units, "analyze_drug_synergy_over_time")
+    me_endpoint_model(d_std, floor_value, volume_units, "analyze_drug_synergy_over_time",
+                      df_day = max(all_timepoints))
   } else NULL
 
   if (isTRUE(verbose)) {
@@ -257,6 +268,12 @@ analyze_drug_synergy_over_time <- function(df,
   # cannot be the peak. With no evaluable day there is no peak: a 0-row frame.
   evaluable_days <- synergy_summary[is.finite(synergy_summary$Bliss_Difference), ,
                                     drop = FALSE]
+  # R25.21: the peak is a day whose interval lies above zero. The dashboard
+  # headlined "peak synergy" on a day whose interval was [-67, 312].
+  lo <- evaluable_days$Bliss_Difference_Lower
+  if (!is.null(lo) && any(is.finite(lo))) {
+    evaluable_days <- evaluable_days[is.finite(lo) & lo > 0, , drop = FALSE]
+  }
   peak_bliss_synergy <- evaluable_days[which.max(evaluable_days$Bliss_Difference), ,
                                        drop = FALSE]
   
@@ -286,6 +303,11 @@ analyze_drug_synergy_over_time <- function(df,
     timepoint_results = timepoint_results,
     synergy_summary = synergy_summary,
     peak_bliss_synergy = peak_bliss_synergy,
+    per_day_note = paste0(
+      "Each day's verdict is its own test, not corrected over the ", nrow(synergy_summary),
+      " days: on exactly additive data some day shows synergy or antagonism in about ",
+      "one study in ten. Read a single day's verdict with that in mind; the ",
+      "Holm-adjusted p-value columns are corrected over the days."),
     # The rule, the evaluable days and the days it excluded, with the arms
     # that failed it (R20-K).
     evaluability = evaluability,

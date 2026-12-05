@@ -121,6 +121,9 @@ test_that("R3.14: longitudinal input to survival_statistics is rejected", {
 
 test_that("R3.27: an all-events group does not trigger the Firth path", {
   df <- make_surv_df(zero_event_group = FALSE)   # every animal has an event
+  # R25.2: DrugB's events all at day 35, after every other event, is a monotone
+  # likelihood, which goes to Firth now; here they overlap the others.
+  df$Day[df$Treatment == "DrugB"] <- c(14, 16, 18, 20, 13, 17, 19, 15)
   res <- suppressWarnings(suppressMessages(
     survival_statistics(df, reference_group = "Control", verbose = FALSE)
   ))
@@ -421,12 +424,13 @@ test_that("R3.1: family and adjustment are validated against each other", {
                regexp = "only defined for")
   expect_error(tg_pvals(df, comparison_family = "custom"),
                regexp = "requires `custom_contrasts`")
-  # Tukey/Dunnett need a joint model; the AUC path has none.
+  # Tukey/Dunnett are not implemented on the AUC path (message reworded in
+  # 0.71.0: the path has not used Welch t-tests since R20.4).
   expect_error(
     suppressWarnings(suppressMessages(tumor_growth_statistics(
       df, model_type = "auc", comparison_family = "all_pairs",
       p_adjust_method = "tukey", plots = FALSE, verbose = FALSE))),
-    regexp = "single fitted model"
+    regexp = "not available for the AUC"
   )
 })
 
@@ -945,10 +949,9 @@ test_that("H.3: the randomisation unit changes the answer, as it must", {
   expect_equal(rc_$n_units, 6L)
   expect_gt(rc_$p_value, rm_$p_value)
 
-  # Both are dramatically more conservative than the asymptotic chi-square LRT,
-  # which is the point of running them at all.
-  expect_lt(rm_$lrt_p_asymptotic, rm_$p_value)
-  expect_lt(rm_$lrt_p_asymptotic, 1e-10)
+  # 0.72.0: the old statistic's chi-square p (not a valid p-value, R25.28)
+  # is no longer returned.
+  expect_null(rm_$lrt_p_asymptotic)
 })
 
 test_that("H.3: resolution limits are reported, not left to be discovered", {
@@ -1057,7 +1060,9 @@ test_that("B7.1: every frequentist path reports canonical provenance", {
     expect_identical(m$model_type_used, mt)
     # Multiplicity provenance travels with the result.
     expect_identical(m$comparison_family, "vs_reference")
-    expect_identical(m$p_adjust_method, "bonferroni")
+    # 0.72.0: the default follows one rule, Dunnett on the model path and Holm
+    # on the AUC path (it was Bonferroni on both).
+    expect_identical(m$p_adjust_method, if (mt == "lme4") "dunnett" else "holm")
   }
 })
 

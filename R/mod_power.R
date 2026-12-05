@@ -126,7 +126,16 @@ powerAnalysisUI <- function(id) {
           # ---- A PRIORI LMM SIMULATION controls ------------------------------
           conditionalPanel(ns = ns, condition = "input.pw_mode == 'apriori_lmm'",
 
-            h4("Tumor Growth Parameters"),
+            # R25.45 (review 2.6): the defaults were optimistic (a 75 % smaller
+            # tumor at day 14, measured daily, with little noise: power 0.80 at 5
+            # animals per arm). They are now a moderate effect measured twice a
+            # week: power about 0.43, 0.65, 0.80 and 0.85 at 5, 8, 10 and 12.
+            # In a tooltip, as the sidebar's other explanations (26.10.009).
+            h4(tagList("Tumor Growth Parameters", help_tip(paste(
+              "The starting values are a moderate effect (tumors about 40% smaller than",
+              "the control's at day 14) measured every 3 days. Replace them with values from",
+              "your own pilot or earlier studies. No cage structure is simulated: animals are",
+              "independent, so where cages differ the power here is too high.")))),
 
             numericInput(ns("pw_lmm_baseline_mean"),
                          "Baseline tumor volume (mean)",
@@ -140,12 +149,14 @@ powerAnalysisUI <- function(id) {
                          value = 20, min = 0.1, step = 0.1),
             numericInput(ns("pw_lmm_ctrl_rate"),
                          tagList("Control log-growth rate (/day)", help_tip(paste(
-                           "Growth rates are on the log scale: 0.15 \u2248 16% daily volume",
-                           "increase."))),
-                         value = 0.15, min = 0, step = 0.01),
+                           "Growth rates are on the log scale: 0.12 \u2248 13% daily volume",
+                           "increase, doubling in about 6 days."))),
+                         value = 0.12, min = 0, step = 0.01),
             numericInput(ns("pw_lmm_tx_effect"),
-                         "Treatment rate reduction (/day, log-scale)",
-                         value = 0.10, min = 0, step = 0.01),
+                         tagList("Treatment rate reduction (/day, log-scale)", help_tip(paste(
+                           "0.04 makes the treated tumors about 40% smaller than the control's",
+                           "at day 14 (1 - exp(-0.04 \u00d7 14))."))),
+                         value = 0.04, min = 0, step = 0.01),
 
             hr(),
 
@@ -156,10 +167,12 @@ powerAnalysisUI <- function(id) {
                          value = 0.20, min = 0, step = 0.01),
             numericInput(ns("pw_lmm_rand_slope_sd"),
                          "Random slope SD (log-scale)",
-                         value = 0.05, min = 0, step = 0.01),
+                         value = 0.03, min = 0, step = 0.01),
             numericInput(ns("pw_lmm_resid_sd"),
-                         "Residual SD (log-scale)",
-                         value = 0.10, min = 0.01, step = 0.01),
+                         tagList("Residual SD (log-scale)", help_tip(paste(
+                           "Measurement noise on the log scale; caliper measurements are",
+                           "commonly 0.1 to 0.2."))),
+                         value = 0.15, min = 0.01, step = 0.01),
 
             hr(),
 
@@ -174,13 +187,13 @@ powerAnalysisUI <- function(id) {
                       placeholder = "e.g.\u202f5,\u202f8,\u202f10,\u202f12,\u202f15"),
             numericInput(ns("pw_lmm_n_timepoints"),
                          "Number of measurement days",
-                         value = 15, min = 2, max = 100, step = 1),
+                         value = 8, min = 2, max = 100, step = 1),
             numericInput(ns("pw_lmm_day_start"),
                          "First measurement day",
                          value = 0, min = 0, step = 1),
             numericInput(ns("pw_lmm_day_interval"),
                          "Interval between days",
-                         value = 1, min = 1, step = 1),
+                         value = 3, min = 1, step = 1),
             numericInput(ns("pw_lmm_dropout_limit"),
                          tagList("Euthanasia volume limit (blank = none)", help_tip(paste(
                            "Set your IACUC limit to plan against a study that loses",
@@ -677,7 +690,7 @@ power_server <- function(id, rv) {
       # R20.D17: plan against the analysis that will be run -- k - 1
       # vs-control comparisons with a correction -- and against attrition.
       p_adj   <- input$pw_ap_p_adjust %||% "bonferroni"
-      n_comp  <- max(1L, as.integer(input$pw_ap_n_comparisons %||% (n_groups - 1L)))
+      n_comp  <- clamp_count(input$pw_ap_n_comparisons, 1, 20, n_groups - 1L)   # R25.30
       dropout <- min(max(as.numeric(input$pw_ap_dropout %||% 0), 0), 90) / 100
 
       show_analysis_modal("Computing a priori power\u2026", "Results will appear automatically when complete.")
@@ -806,8 +819,8 @@ power_server <- function(id, rv) {
       }
 
       tp_start    <- input$pw_lmm_day_start    %||% 0
-      tp_interval <- input$pw_lmm_day_interval %||% 1
-      n_tp        <- input$pw_lmm_n_timepoints %||% 15
+      tp_interval <- input$pw_lmm_day_interval %||% 3
+      n_tp        <- clamp_count(input$pw_lmm_n_timepoints, 2, 100, 8)   # R25.30
       timepoints  <- seq(tp_start, by = tp_interval, length.out = n_tp)
 
       # R20.D6: on the background worker. Run in the Shiny process it froze
@@ -815,7 +828,7 @@ power_server <- function(id, rv) {
       # and the Power tab is open before any upload.
       sim_args <- list(
         n_per_group         = n_per_grp_lmm,
-        n_groups            = as.integer(input$pw_lmm_n_groups %||% 2),
+        n_groups            = clamp_count(input$pw_lmm_n_groups, 2, 8, 2),
         baseline_volume     = input$pw_lmm_baseline_mean %||% 100,
         baseline_sd         = input$pw_lmm_baseline_sd   %||% 20,
         # These fallbacks must stay on the log scale. They previously read
@@ -823,21 +836,21 @@ power_server <- function(id, rv) {
         # the backend abandoned when the data-generating model moved to the log
         # scale. Had one fired, control_growth_rate = 15/day would have made
         # exp(15 * t) overflow to Inf and the fit fail with an opaque error.
-        control_growth_rate = input$pw_lmm_ctrl_rate     %||% 0.15,
-        treatment_effect    = input$pw_lmm_tx_effect     %||% 0.10,
-        random_slope_sd     = input$pw_lmm_rand_slope_sd %||% 0.05,
+        control_growth_rate = input$pw_lmm_ctrl_rate     %||% 0.12,
+        treatment_effect    = input$pw_lmm_tx_effect     %||% 0.04,
+        random_slope_sd     = input$pw_lmm_rand_slope_sd %||% 0.03,
         random_intercept_sd = input$pw_lmm_rand_int_sd   %||% 0.20,
-        residual_sd         = input$pw_lmm_resid_sd      %||% 0.10,
+        residual_sd         = input$pw_lmm_resid_sd      %||% 0.15,
         timepoints          = timepoints,
         dropout_limit       = {
           dl <- suppressWarnings(as.numeric(input$pw_lmm_dropout_limit))
           if (length(dl) != 1L || is.na(dl) || dl <= 0) Inf else dl
         },
         alpha               = alpha_vals,
-        n_simulations       = as.integer(input$pw_lmm_n_sims %||% 500),
+        n_simulations       = clamp_count(input$pw_lmm_n_sims, 50, 2000, 500),
         # R20-AA: seeded like the other resampling analyses, so a rerun, and
         # the R script, give the same power. It drew a new stream each run.
-        seed                = 20260730L
+        seed                = analysis_seed(rv)
       )
       launch_background_job(
         kind = "power_sim",
@@ -890,7 +903,7 @@ power_server <- function(id, rv) {
       if (nrow(ok) > 0L) {
         min_n <- min(ok$N_Per_Group, na.rm = TRUE)
         tags$p(
-          tags$strong("Recommended N per group:"), " ",
+          tags$strong("N per group needed:"), " ",
           tags$span(class = "badge", min_n),
           tags$br(),
           tags$small(class = "text-muted",
@@ -898,7 +911,7 @@ power_server <- function(id, rv) {
         )
       } else {
         tags$p(
-          tags$strong("Recommended N per group:"), " not reached",
+          tags$strong("N per group needed:"), " not reached",
           tags$br(),
           tags$small(class = "text-muted",
             sprintf("None of the simulated N values reached power \u2265 %.0f%%; extend the range.", 100 * target))
@@ -908,17 +921,32 @@ power_server <- function(id, rv) {
       st <- res$scenario_table
       n_col <- intersect(c("Required_N", "N_Required"), colnames(st))[1]
       if (!is.na(n_col) && any(is.finite(st[[n_col]]))) {
-        min_n <- min(st[[n_col]][is.finite(st[[n_col]])], na.rm = TRUE)
+        # R25.25: the range across the scenarios, each end with its effect
+        # size. "Recommended N (smallest scenario)" headlined the N for the
+        # largest effect offered (9 at d = 1.5, where d = 0.8 needs 26).
+        ok  <- is.finite(st[[n_col]])
+        rng <- range(st[[n_col]][ok])
+        eff_col <- intersect(c("Effect_Size", "Hazard_Ratio"), colnames(st))[1]
+        at <- function(n) {
+          i <- which(ok & st[[n_col]] == n)[1L]
+          if (is.na(eff_col)) return(NULL)
+          sprintf(" (%s %s)", if (eff_col == "Effect_Size") "effect size" else "hazard ratio",
+                  format(signif(st[[eff_col]][i], 3)))
+        }
         tags$p(
-          tags$strong("Recommended N per group (smallest scenario):"), " ",
-          tags$span(class = "badge", min_n),
+          tags$strong("N per group needed:"), " ",
+          if (rng[1] == rng[2]) tags$span(class = "badge", rng[1])
+          else tagList(tags$span(class = "badge", rng[1]), at(rng[1]), " to ",
+                       tags$span(class = "badge", rng[2]), at(rng[2])),
           tags$br(),
           tags$small(class = "text-muted",
-            sprintf("From the scenario with the most favourable (effect, alpha) combination at target power = %.0f%%.", 100 * target))
+            sprintf(paste0("Across the scenarios, for power \u2265 %.0f%%. The N depends ",
+                           "mostly on the effect size assumed: see the Scenario Table."),
+                    100 * target))
         )
       } else {
         tags$p(
-          tags$strong("Recommended N per group:"), " see Scenario Table"
+          tags$strong("N per group needed:"), " see Scenario Table"
         )
       }
     }

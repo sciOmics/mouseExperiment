@@ -56,6 +56,7 @@ doseResponseUI <- function(id) {
           title = "Toggle options panel",
           tags$i(class = "fa fa-chevron-left fa-fw"), " Collapse"
         ),
+        uiOutput(ns("stale_banner")),   # R25.35
         tabsetPanel(
           id = ns("dr_results_tabs"),
 
@@ -340,6 +341,11 @@ doseResponseUI <- function(id) {
                                 "In plot - bottom right" = "inplot_br"),
                     selected = "right"
                   ),
+                  # R24.6: each plot keeps its own range; their units differ.
+                  conditionalPanel(ns = ns, "input.dr_plot_selector == 'scatter'",
+                    y_range_inputs(ns, "dr_ylim_scatter")),
+                  conditionalPanel(ns = ns, "input.dr_plot_selector == 'tgi'",
+                    y_range_inputs(ns, "dr_ylim_tgi")),
                   hr(),
                   h6(style = "font-size: 1.15rem; font-weight: 700; text-decoration: underline; margin-top: 10px; margin-bottom: 4px;",
                      icon("heading"), " Title, Labels & Subtitle"),
@@ -442,6 +448,10 @@ doseResponseUI <- function(id) {
 #' @keywords internal
 dose_response_server <- function(id, rv) {
   moduleServer(id, function(input, output, session) {
+
+    # R25.35: a banner when the settings have changed since the results ran.
+    watch_stale_results(input, output, rv, "dr_results", "run_dr_analysis",
+                        sidebar_input_ids(doseResponseUI(id), id))
 
   current_dr_scatter <- reactiveVal(NULL)
   current_dr_tgi     <- reactiveVal(NULL)
@@ -753,7 +763,9 @@ dose_response_server <- function(id, rv) {
       ci <- stats$ec50_ci
       lines <- c(lines,
         "-- Non-linear Dose-Response Model --",
-        sprintf("  EC50:         %.4g  (95%% interval %s, on log dose)", stats$ec50,
+        sprintf("  EC50:         %s%.4g  (95%% interval %s, on log dose)",
+                if (isFALSE(stats$ec50_determined)) "not determined by the data; the fit gives " else "",
+                stats$ec50,
                 if (!is.null(ci)) sprintf("%.4g to %.4g", ci[["lower"]], ci[["upper"]])
                 else "not available"),
         if (nzchar(stats$ec50_note %||% "")) paste("  Note:        ", stats$ec50_note),
@@ -826,6 +838,11 @@ dose_response_server <- function(id, rv) {
   }
 
   # ---- Plots (rebuilt reactively so colour options take effect immediately) ----
+  # R24.6: each plot's "Y-axis from / to", debounced while it is typed.
+  dr_y_ranges <- debounce(reactive(list(
+    scatter = y_range_value(input, "dr_ylim_scatter"),
+    tgi     = y_range_value(input, "dr_ylim_tgi"))), 600)
+
   # R23.14: built from the current settings, so Download Results draws it even if it was never shown.
   dr_scatter_plot_r <- reactive({
 
@@ -885,6 +902,7 @@ dose_response_server <- function(id, rv) {
                       input$dr_plot_yaxis_label %||% "",
                       input$dr_plot_legend_label %||% "")
     p <- apply_legend_pos(p, input$dr_opt_legend_pos %||% "right")
+    p <- style_plot(p, y_limits = dr_y_ranges()$scatter)   # R24.6
     current_dr_scatter(p)
     p
   })
@@ -927,6 +945,7 @@ dose_response_server <- function(id, rv) {
                       input$dr_plot_yaxis_label %||% "",
                       input$dr_plot_legend_label %||% "")
     p <- apply_legend_pos(p, input$dr_opt_legend_pos %||% "right")
+    p <- style_plot(p, y_limits = dr_y_ranges()$tgi)   # R24.6
     current_dr_tgi(p)
     p
   })
@@ -972,7 +991,9 @@ dose_response_server <- function(id, rv) {
       if (!is.null(stats$ec50)) {
         cat("\n=== EC50 (ED50 of the fitted curve) ===\n")
         ci <- stats$ec50_ci
-        cat(sprintf("  EC50: %.4g;  95%% interval on log dose: %s\n", stats$ec50,
+        cat(sprintf("  EC50: %s%.4g;  95%% interval on log dose: %s\n",
+                    if (isFALSE(stats$ec50_determined)) "not determined by the data; the fit gives " else "",
+                    stats$ec50,
                     if (!is.null(ci)) sprintf("%.4g to %.4g", ci[["lower"]], ci[["upper"]])
                     else "not available"))
         cat(sprintf("  Curve: %s, %s parameters for %s dose levels\n",
@@ -1060,7 +1081,7 @@ dose_response_server <- function(id, rv) {
     filename = function() paste0("dose_response_summary_", format(Sys.time(), "%Y%m%d_%H%M%S"), ".csv"),
     content  = function(file) {
       req(rv$dr_results, !isTRUE(rv$dr_results$error))
-      write.csv(as.data.frame(rv$dr_results$summary_table), file, row.names = FALSE)
+      write.csv(csv_safe(as.data.frame(rv$dr_results$summary_table)), file, row.names = FALSE)
     }
   )
 
@@ -1093,7 +1114,7 @@ dose_response_server <- function(id, rv) {
     content  = function(file) {
       req(rv$dr_results, !isTRUE(rv$dr_results$error))
       out <- dr_stats_table(rv$dr_results)
-      write.csv(out, file, row.names = FALSE)
+      write.csv(csv_safe(out), file, row.names = FALSE)
     }
   )
 

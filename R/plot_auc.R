@@ -105,7 +105,7 @@ plot_auc <- function(auc_data,
     # Explicitly map TRUE to open circles (1) and FALSE to filled circles (16)
     p <- p + ggplot2::geom_jitter(
       ggplot2::aes(shape = .data[[extrapolated_column]]),
-      position = ggplot2::position_jitter(width = jitter_width, seed = 123),
+      position = ggplot2::position_jitter(width = jitter_width, height = 0, seed = 123),
       size = point_size,
       alpha = 0.8
     ) +
@@ -116,14 +116,16 @@ plot_auc <- function(auc_data,
       )
   } else {
     p <- p + ggplot2::geom_jitter(
-      position = ggplot2::position_jitter(width = jitter_width, seed = 123),
+      position = ggplot2::position_jitter(width = jitter_width, height = 0, seed = 123),
       size = point_size,
       alpha = 0.8
     )
   }
   
-  # Apply custom colors if provided
-  if (!is.null(colors)) {
+  # Okabe-Ito by default, one colour per arm (CODE_REVIEW.md R25.37).
+  if (is.null(colors)) {
+    p <- p + ggplot2::scale_color_manual(values = arm_colors(levels(factor(auc_data[[group_column]]))))
+  } else {
     # Check if colors is a named vector
     if (!is.null(names(colors))) {
       # Make sure all groups have colors
@@ -219,8 +221,8 @@ plot_auc <- function(auc_data,
     )
   }
   
-  # Apply classic theme and labels
-  p <- p + ggplot2::theme_classic() +
+  # Apply classic theme and labels; long arm names wrap (R25.34).
+  p <- p + arm_axis(length(unique(auc_data[[group_column]]))) + ggplot2::theme_classic() +
     ggplot2::labs(
       title = title,
       x = "Treatment Group",

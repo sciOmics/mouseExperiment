@@ -4,6 +4,10 @@
 tumor_growth_server <- function(id, rv) {
   moduleServer(id, function(input, output, session) {
 
+    # R25.35: a banner when the settings have changed since the results ran.
+    watch_stale_results(input, output, rv, "tg_results", "run_tg_analysis",
+                        sidebar_input_ids(tumorGrowthUI(id), id))
+
   
   # D.7: `rv$tg_results <- NULL` removed here for the same reason as the other
   # five modules — it wiped the slot at module init, so testServer() could never
@@ -163,6 +167,12 @@ tumor_growth_server <- function(id, rv) {
       return()
     }
     
+    # R24.5: growth delay, without a model.
+    if (isTRUE(input$tg_model_type == "delay")) {
+      tg_run_delay(input, output, session, rv, data, col_names, ref, prep_steps)
+      return(NULL)
+    }
+
     # ── Bayesian async branch ──────────────────────────────────────────────
     if (isTRUE(input$tg_model_type == "bayes")) {
       pkg_ok <- requireNamespace("future",   quietly = TRUE) &&
@@ -191,17 +201,24 @@ tumor_growth_server <- function(id, rv) {
       # Build manual prior strings from structured UI inputs if needed
       prior_str <- input$tg_prior_strength %||% "skeptical"
       bayes_manual_priors <- if (prior_str == "manual") {
+        # R25.30 (review 10.5): each value is a finite number before it goes
+        # into the prior string, which reaches the model code; a text value was
+        # queued verbatim and forced a fresh compile.
+        num <- function(x, default, positive = FALSE) {
+          x <- suppressWarnings(as.numeric(x))
+          if (length(x) != 1L || !is.finite(x) || (positive && x <= 0)) default else x
+        }
         build_fe_prior_string <- function(dist, mu, sd, df) {
           if (isTRUE(dist == "student_t"))
-            sprintf("student_t(%s, %s, %s)", df %||% 3, mu %||% 0, sd %||% 0.25)
+            sprintf("student_t(%s, %s, %s)", num(df, 3, TRUE), num(mu, 0), num(sd, 0.25, TRUE))
           else
-            sprintf("normal(%s, %s)", mu %||% 0, sd %||% 0.25)
+            sprintf("normal(%s, %s)", num(mu, 0), num(sd, 0.25, TRUE))
         }
         build_scale_prior_string <- function(dist, param) {
           if (isTRUE(dist == "half_normal"))
-            sprintf("normal(0, %s)", param %||% 0.5)
+            sprintf("normal(0, %s)", num(param, 0.5, TRUE))
           else
-            sprintf("exponential(%s)", param %||% 2)
+            sprintf("exponential(%s)", num(param, 2, TRUE))
         }
         list(
           prior_b         = build_fe_prior_string(
@@ -224,9 +241,11 @@ tumor_growth_server <- function(id, rv) {
         random_effects    = re_spec,
         prior_strength    = prior_str,
         manual_priors     = bayes_manual_priors,
-        n_chains          = as.integer(input$tg_bayes_chains  %||% 4L),
-        n_warmup          = as.integer(input$tg_bayes_warmup  %||% 1000L),
-        n_iter            = as.integer(input$tg_bayes_iter    %||% 500L),
+        # R25.30: the inputs' own limits, kept on the server too.
+        n_chains          = clamp_count(input$tg_bayes_chains, 1, 8, 4),
+        n_warmup          = clamp_count(input$tg_bayes_warmup, 200, 5000, 1000),
+        n_iter            = clamp_count(input$tg_bayes_iter, 200, 5000, 500),
+        seed              = analysis_seed(rv),   # F25.7
         backend           = "rstan",   # R23.3: no backend menu
         extrap_pts        = as.integer(input$tg_extrapolation_points %||% 0L),
         dose_col          = rv$dose_col,
@@ -254,13 +273,15 @@ tumor_growth_server <- function(id, rv) {
     # the randomisation test; when the test is requested, the same call with
     # it runs on the background worker (22 s at 999 permutations, 145 s at
     # 9,999, during which every session on the server used to freeze), and
-    # its result joins this run's when it arrives.
+    # its result joins this run's when it arrives. Since 0.72.0 the
+    # permutations refit no model and take well under a second; the worker
+    # path stays, for the model fit the same call repeats.
     # Built as a call and evaluated, so the R script writes the same call
     # (R20-Z) instead of a deparsed perm_spec object.
     perm_call <- if (isTRUE(input$tg_run_perm)) {
-      bquote(perm_spec(unit   = .(rv$settings$randomisation_unit %||% "mouse"),
-                       n_perm = .(as.integer(input$tg_perm_n %||% 999L)),
-                       seed   = 20260730L))
+      tg_perm_call(rv$settings$randomisation_unit %||% "mouse",
+                   clamp_count(input$tg_perm_n, 99, 9999, 999),   # R25.30
+                   by_arm = !isFALSE(input$tg_perm_by_arm), seed = analysis_seed(rv))
     } else NULL
     perm <- if (!is.null(perm_call)) eval(perm_call, asNamespace("mouseExperiment")) else NULL
     tg_args <- list(
@@ -305,8 +326,12 @@ tumor_growth_server <- function(id, rv) {
         volume_units      = backend_volume_units(rv),   # backend R20.32 zero floor
         return_model = TRUE,
         include_diagnostics = TRUE,
+        influence_max_animals = 60,   # R25.32: one refit per animal
         plots = FALSE
       )
+    # R25.17: only when asked for, so the R script shows it only then.
+    if (isTRUE(input$tg_cage_growth_rates) && identical(input$tg_model_type, "lme4"))
+      tg_args$cage_growth_rates <- TRUE
     result <- safe_analysis(module = "tumor_growth",
                             do.call(mouseExperiment::tumor_growth_statistics, tg_args))
     # R20-Z: the call exactly as made, for the R script in Download Results;
@@ -720,6 +745,7 @@ tumor_growth_server <- function(id, rv) {
       random_effects  = input$tg_random_effects %||% "",
       reference_group = ref,
       cage_effect     = input$tg_cage_effect    %||% "",
+      cage_growth_rates = isTRUE(input$tg_cage_growth_rates),
       necrotic_handling = tg_necrotic_handling(),
       n_rows          = nrow(data))
 
@@ -765,15 +791,9 @@ tumor_growth_server <- function(id, rv) {
     # Store the data and column names needed for reactive plot re-rendering
     rv$tg_plot_data   <- data
     rv$tg_col_names   <- col_names
-    rv$tg_plot_groups <- if (!is.null(rv$dose_col) && rv$dose_col %in% colnames(data) &&
-                              !is.null(rv$settings$col_treatment) && rv$settings$col_treatment %in% colnames(data)) {
-      # plot_tumor_growth builds Group as paste(treatment, dose, sep = " - Dose: ")
-      # so colour-picker names must match that format exactly
-      unique(paste(data[[rv$settings$col_treatment]], data[[rv$dose_col]], sep = " - Dose: "))
-    } else if (!is.null(data) && !is.null(col_names$treatment_column) &&
-                col_names$treatment_column %in% colnames(data)) {
-      unique(as.character(data[[col_names$treatment_column]]))
-    } else NULL
+    # plot_tumor_growth builds Group as paste(treatment, dose, sep = " - Dose: ")
+    # so colour-picker names must match that format exactly
+    rv$tg_plot_groups <- tg_plot_groups_of(data, col_names, rv$settings$col_treatment, rv$dose_col)
     
     # Update status
     if (isTRUE(result$error)) {
@@ -831,6 +851,10 @@ tumor_growth_server <- function(id, rv) {
     req(rv$tg_results)
     if (isTRUE(rv$tg_results$error)) {
       return(paste("Error:", rv$tg_results$message))
+    }
+    # R24.5: a growth-delay run has no model to describe.
+    if (tg_is_delay(rv$tg_results)) {
+      return(paste(delay_summary_text(rv$tg_results), collapse = "\n"))
     }
     
     # Build a summary text from the summary object
@@ -900,7 +924,7 @@ tumor_growth_server <- function(id, rv) {
       summary_lines <- c(summary_lines,
         "",
         "CAGE STRUCTURE:",
-        paste("  Detected design:", cage_struct),
+        paste("  Detected design:", pretty_cage_structure(cage_struct)),
         paste("  Cage entered as:",
               summary_list$model_specification$cage_placement %||% "(unknown)"),
         icc_line,
@@ -914,15 +938,25 @@ tumor_growth_server <- function(id, rv) {
       summary_lines <- c(summary_lines,
         "",
         "COMPARISONS:",
-        paste("  Family:", rv$tg_results$comparison_family),
-        paste("  Correction:", rv$tg_results$p_adjust_method_used %||% "(none)")
+        paste("  Family:", pretty_family(rv$tg_results$comparison_family,
+                                         rv$tg_results$reference_group %||%
+                                           summary_list$data_description$reference_group)),
+        paste("  Correction:", if (is.null(rv$tg_results$p_adjust_method_used)) "(none)"
+                               else pretty_adjust(rv$tg_results$p_adjust_method_used))
       )
     }
 
+    # R25.17: the caveat in the dashboard's words (the package's names its
+    # argument); the Bayesian result carries it outside the notes.
+    notes <- summary_list$notes
+    caveat <- rv$tg_results$cage_rate_caveat
+    if (!is.null(caveat)) {
+      notes <- c(setdiff(notes, caveat), tg_cage_rate_caveat_text(rv$tg_results))
+    }
     summary_lines <- c(summary_lines,
       "",
       "NOTES:",
-      paste("  ", paste(summary_list$notes, collapse="\n  "))
+      paste("  ", paste(notes, collapse="\n  "))
     )
 
     elapsed_str <- format_elapsed(rv$tg_results$elapsed_seconds)
@@ -972,6 +1006,7 @@ tumor_growth_server <- function(id, rv) {
   p_adjust_auto_holm <- reactiveVal(FALSE)
   observeEvent(input$tg_model_type, {
     mt      <- input$tg_model_type %||% "lme4"
+    if (identical(mt, "delay")) return()   # R24.5: hidden; it keeps the model's choice
     choices <- tg_p_adjust_choices(mt)
     current <- isolate(input$tg_p_adjust) %||% "dunnett"
     selected <- if (!current %in% choices) {
@@ -1044,17 +1079,27 @@ tumor_growth_server <- function(id, rv) {
   # the selected model or the fitted one being Bayesian counts, so a Bayesian
   # result is never shown beside an empty ANOVA tab. A "Posterior Check" tab
   # used to be appended after Download Results.
+  # R24.5: a growth-delay run has none of the models' tabs, and they have no
+  # Growth Delay tab. The run shown decides; with none, the selected type.
   observe({
-    bayes <- isTRUE(input$tg_model_type == "bayes") ||
-      isTRUE(rv$tg_results$model_type_used == "bayes")
-    if (bayes) {
-      hideTab(inputId = "tg_results_tabs", target = "ANOVA")
-      showTab(inputId = "tg_results_tabs", target = "Posterior Summary")
-    } else {
-      showTab(inputId = "tg_results_tabs", target = "ANOVA")
-      hideTab(inputId = "tg_results_tabs", target = "Posterior Summary")
+    res <- rv$tg_results
+    vis <- tg_tab_visibility(if (is.list(res) && !isTRUE(res$error)) res$model_type_used,
+                             input$tg_model_type %||% "lme4")
+    for (tab in names(vis)) {
+      if (vis[[tab]]) showTab(inputId = "tg_results_tabs", target = tab)
+      else hideTab(inputId = "tg_results_tabs", target = tab)
     }
   })
+
+  # R24.5: a growth-delay run's plots are the growth curves and the time to
+  # the volume; the models' plots need a model.
+  observeEvent(rv$tg_results, {
+    delay <- tg_is_delay(rv$tg_results)
+    cur <- isolate(input$tg_plot_selector) %||% "growth_curves"
+    ch <- tg_plot_choices(delay)
+    sel <- if (delay) "delay_km" else if (cur %in% ch) cur else "growth_curves"
+    updateSelectInput(session, "tg_plot_selector", choices = ch, selected = sel)
+  }, ignoreNULL = FALSE, ignoreInit = TRUE)
 
   # Dynamically insert / remove Necrosis results tab when necrosis_summary is available
   necrosis_tab_inserted <- reactiveVal(FALSE)
@@ -1110,6 +1155,7 @@ tumor_growth_server <- function(id, rv) {
       waterfall      = "download_tg_plot_waterfall",
       effect_forest  = "download_tg_plot_effect_forest",
       posterior      = "download_tg_plot_posterior",
+      delay_km       = "download_tg_plot_delay",
       "download_tg_plot_growth"
     )
     downloadButton(session$ns(btn_id), "Download")
@@ -1117,7 +1163,11 @@ tumor_growth_server <- function(id, rv) {
 
   output$tg_summary_tab_info <- renderUI({
     model_type <- input$tg_model_type %||% "lme4"
-    if (model_type == "auc") {
+    if (tg_is_delay(rv$tg_results) || (is.null(rv$tg_results) && model_type == "delay")) {
+      tab_info(
+        strong("Growth delay summary: "), "how each animal's time to the volume was found, the arms' median times, T \u2212 C with its interval, the specific growth delay and the log-rank test against the reference. The Growth Delay tab has the same table, readably, and each animal's time."
+      )
+    } else if (model_type == "auc") {
       tab_info(
         strong("AUC analysis summary: "), "Reports the analysis type (AUC), number of subjects and treatment groups, reference group, the model behind the AUC, and its window: from the first study day to the last day on which every arm is evaluable."
       )
@@ -1145,6 +1195,21 @@ tumor_growth_server <- function(id, rv) {
         ),
         em("Intervals and p-values come from draws of the fitted model's coefficients.")
       )
+    } else if (identical(model_type, "lme4") && is.data.frame(res$growth_rate_estimates)) {
+      # R25.19: the growth-rate differences are the primary comparisons.
+      tagList(tg_cage_rate_caveat_ui(res), tab_info(
+        strong("Growth-rate differences "), "between arms: each arm's rate of tumor growth (the Treatment \u00d7 Day slope, per day on the analysis scale) against the reference's, the question the Treatment \u00d7 Day row of the ANOVA tests. Use the Analysis Parameters dropdown to switch between comparison types.",
+        tags$ul(
+          tags$li(strong("contrast"), " \u2014 the two groups being compared (\u2018Treatment \u2212 Reference\u2019 for Dunnett, \u2018A \u2212 B\u2019 for Tukey)."),
+          tags$li(strong("estimate"), " \u2014 the difference in growth rate, per day, on the analysis scale (log volume per day with the log transform). Negative values mean the first group grows more slowly."),
+          tags$li(strong("Lower / Upper 95% CI"), " \u2014 its interval, adjusted like the p-values (", em("CI_Adjustment"), " says how)."),
+          tags$li(strong("df, SE, t.ratio"), " \u2014 Satterthwaite or Kenward\u2013Roger degrees of freedom, the standard error and the t statistic."),
+          tags$li(strong("p.value"), " \u2014 ", p_value_help(res)),
+          tags$li(strong("Growth_Inhibition_Pct"), " \u2014 how much slower the arm grows than the reference, 100 \u00d7 (1 \u2212 arm rate / reference rate), on the scale of a TGI; above 100 means the tumors shrink. Its Lower / Upper bounds are an unadjusted 95% interval.")
+        ),
+        tags$p("Each arm's own growth rate is in the download (Growth rate by arm). Below the table: each arm's ",
+               strong("volume at the mean study day"), " against the reference, the comparison this table showed before version 0.68.0.")
+      ))
     } else {
       tab_info(
         strong("Post-hoc pairwise contrasts "), "between treatment groups, computed from estimated marginal means (emmeans). Use the Analysis Parameters dropdown to switch between comparison types.",
@@ -1163,7 +1228,7 @@ tumor_growth_server <- function(id, rv) {
           tags$li(strong("Fold_Change"), " (if shown; log-transform models only) \u2014 exp(estimate): the multiplicative ratio of group geometric means on the original volume scale. Values below 1.0 indicate the treatment group has lower volume than reference. Fold_Change_Lower / Fold_Change_Upper give the back-transformed CI bounds."),
           tags$li(strong("t.ratio"), " \u2014 t-statistic (estimate \u00f7 SE). Large absolute values indicate a larger difference relative to its uncertainty."),
           tags$li(strong("p.value"), " \u2014 ", p_value_help(res)),
-          tags$li(strong("Lower / Upper 95% CrI"), " (Bayesian path only) \u2014 2.5\u202f% and 97.5\u202f% bounds of the posterior distribution of the contrast on the model scale."),
+          tags$li(strong("Lower / Upper 95% CrI"), " (Bayesian path only) \u2014 the 95\u202f% highest-posterior-density interval of the contrast on the model scale: the narrowest interval that holds 95\u202f% of the posterior."),
           tags$li(strong("P_direction"), " (Bayesian path only) \u2014 posterior probability that the contrast is in its dominant direction, > 0.5 by construction. P_direction = 0.97 means 97\u202f% of posterior mass agrees on the sign of the effect; equivalent to a one-sided posterior probability and replaces the frequentist \u2018does the CrI exclude zero?\u2019 dichotomy.")
         )
       )
@@ -1288,27 +1353,29 @@ tumor_growth_server <- function(id, rv) {
         "warning")
     } else NULL
 
+    by_arm <- tg_perm_by_arm_ui(pt)
     tagList(
       tags$hr(),
       h4("Randomisation test of the treatment \u00d7 time interaction"),
       p(class = "text-muted", pt$method),
+      # R24.2: what the test answers, and what it does not.
+      p("It asks one question: does any arm's tumour growth differ from the others'? ",
+        "A small p-value says at least one does; it does not say which.",
+        if (!is.null(by_arm)) " The table below tests each arm against the reference."),
+      # R25.28: the randomisation p alone. The chi-square p shown beside it
+      # (R24.1) rejected a true null 41-48 % of the time when animals grow at
+      # different rates; the warning about the gap is gone with it.
       status_alert(sprintf(
-        "Permutation p = %.4f (%s). Asymptotic likelihood-ratio p = %.3g.",
+        "Randomisation p = %.4f (%s).",
         pt$p_value,
         if (isTRUE(pt$exhaustive)) "exact \u2014 every assignment enumerated"
-        else paste0(pt$n_perm_converged, " permutations"),
-        pt$lrt_p_asymptotic),
+        else paste0(pt$n_perm_converged, " permutations")),
         if (pt$p_value < 0.05) "success" else "info"),
-      if (is.finite(pt$lrt_p_asymptotic) && pt$lrt_p_asymptotic > 0 &&
-          pt$p_value / pt$lrt_p_asymptotic > 100) {
-        status_alert(paste0(
-          "The asymptotic p-value is more than 100\u00d7 smaller than the ",
-          "randomisation p-value. At these group sizes the chi-square ",
-          "approximation to the mixed-model likelihood-ratio test is unreliable, ",
-          "and the randomisation result is the one to report."),
-          "warning")
-      },
       floor_note,
+      # R25.17: animals as the unit, each cage in one arm.
+      if (!is.null(pt$cage_caveat))
+        status_alert(me_cage_rate_caveat("permutation", dashboard = TRUE), "warning"),
+      by_arm,
       p(class = "text-muted",
         strong("Unit randomised: "), pt$unit,
         " \u2014 ", pt$n_units, " exchangeable units.")
@@ -1367,10 +1434,12 @@ tumor_growth_server <- function(id, rv) {
                             "those comparisons.")
     }
 
-    # Add fold-change back-transform for LME4 log-scale models
+    # Add fold-change back-transform for LME4 log-scale models. R25.19: not
+    # for growth-rate differences, which carry their own inhibition columns.
     transform_used   <- rv$tg_results$transform_used  %||% "none"
     model_type_used  <- rv$tg_results$model_type_used %||% "lme4"
-    if (model_type_used == "lme4" && transform_used == "log") {
+    rate_table <- "Growth_Inhibition_Pct" %in% colnames(comp_df)
+    if (model_type_used == "lme4" && transform_used == "log" && !rate_table) {
       est_col <- intersect(c("estimate", "Estimate"), colnames(comp_df))[1]
       ic_c    <- resolve_interval_cols(comp_df, rv$tg_results)
       lo_col  <- ic_c$lower
@@ -1396,19 +1465,52 @@ tumor_growth_server <- function(id, rv) {
                          "t.ratio", "z.ratio",
                          "p.value",
                          "P_direction",
+                         "Growth_Inhibition_Pct", "Growth_Inhibition_Lower",
+                         "Growth_Inhibition_Upper",
                          "Fold_Change", "Fold_Change_Lower", "Fold_Change_Upper")
     ordered_cols <- intersect(preferred_order, colnames(comp_df))
     rest_cols    <- setdiff(colnames(comp_df), ordered_cols)
     comp_df      <- comp_df[, c(ordered_cols, rest_cols), drop = FALSE]
 
-    comp_df <- format_df_for_display(comp_df)
+    comp_df <- comp_df[, setdiff(colnames(comp_df), "Estimand"), drop = FALSE]
+    compact <- compact_comparisons(comp_df)   # R25.45: no repeated columns
+    comp_df <- format_df_for_display(compact$table)
     # R20.D44: comparisons_title() was computed and never shown.
     dt_table(comp_df, options = list(scrollX = TRUE, paging = FALSE, searching = FALSE),
               caption = tags$caption(
                 style = "caption-side: top; text-align: left; font-weight: bold;",
-                table_title))
+                table_title,
+                if (nzchar(compact$note)) tags$div(style = "font-weight: normal;", compact$note)))
   })
   
+  # R25.19: the comparison of volume at the mean study day, below the
+  # growth-rate differences (lme4).
+  output$tg_level_comparisons_ui <- renderUI({
+    res <- rv$tg_results
+    if (is.null(res) || isTRUE(res$error) || !is.data.frame(res$level_comparisons) ||
+        !nrow(res$level_comparisons)) return(NULL)
+    day <- res$level_comparisons$Day[1]
+    tagList(
+      tags$hr(),
+      h5(strong(sprintf("Volume at the mean study day (day %s)", format(round(day, 1))))),
+      p(class = "text-muted", style = "font-size:12px;",
+        "Each arm's model-predicted volume at that day against the reference",
+        if (identical(res$transform_used, "log"))
+          ": Ratio is the ratio of geometric means (below 1, smaller tumours), with its interval."
+        else ", on the analysis scale.",
+        " It answers a narrower question than the growth-rate differences above, and with ",
+        "few cages per arm has much less power."),
+      DT::DTOutput(session$ns("tg_level_comparisons_table")))
+  })
+  output$tg_level_comparisons_table <- DT::renderDT({
+    lc <- rv$tg_results$level_comparisons
+    req(is.data.frame(lc))
+    keep <- intersect(c("contrast", "Ratio", "Ratio_Lower", "Ratio_Upper", "estimate",
+                        "lower.CL", "upper.CL", "SE", "df", "t.ratio", "p.value"), names(lc))
+    dt_table(format_df_for_display(as.data.frame(lc)[, keep, drop = FALSE]),
+             options = list(scrollX = TRUE, paging = FALSE, searching = FALSE, dom = "t"))
+  })
+
   # Treatment effects table
   output$tg_effects_table <- DT::renderDT({
     req(rv$tg_results)
@@ -1603,8 +1705,9 @@ tumor_growth_server <- function(id, rv) {
   tg_wf_plot     <- tg_plots$waterfall
   tg_forest_plot <- tg_plots$forest
 
-  # F2: growth delay, from the run's data (the mRECIST responses went with R23.1).
-  tg_endpoints <- add_tg_endpoints(input, output, session, rv)
+  # F2/R24.5: the Growth Delay tab, showing a growth-delay run (the mRECIST
+  # responses went with R23.1).
+  add_tg_endpoints(input, output, session, rv)
 
   # --- Bayesian-specific output renderers ---
 
@@ -1735,8 +1838,9 @@ tumor_growth_server <- function(id, rv) {
     input, output, session, rv,
     tg_growth_plot, tg_rates_plot,
     tg_auc_plot, tg_forest_plot, tg_wf_plot,
-    endpoints = tg_endpoints, growth_record = tg_plots$growth_record,
-    tg_post_plot = tg_plots$posterior, post_record = tg_plots$posterior_record
+    growth_record = tg_plots$growth_record,
+    tg_post_plot = tg_plots$posterior, post_record = tg_plots$posterior_record,
+    tg_delay_plot = tg_plots$delay, delay_record = tg_plots$delay_record
   )
 
   # F.7 — register the resume handler. The banner module dispatches to
@@ -1756,4 +1860,81 @@ tumor_growth_server <- function(id, rv) {
     cancel_input          = "tg_cancel_perm")
 
   })
+}
+
+#' Each arm against the reference, under the randomisation test (R24.2)
+#'
+#' @param pt The test's result, with `by_arm` from
+#'   [trajectory_permutation_test()].
+#' @return A tag list, or NULL when the run had no per-arm tests (two arms,
+#'   or a result from before 0.61.0).
+#' @keywords internal
+tg_perm_by_arm_ui <- function(pt) {
+  ba <- pt$by_arm
+  if (!is.data.frame(ba) || !nrow(ba)) return(NULL)
+  ref <- ba$Reference[1]
+  fp <- function(x) if (is.na(x)) "" else format_pval(x)
+  units <- if (identical(pt$unit, "cage")) "cages" else "animals"
+  has_note <- any(nzchar(ba$Note))
+  head_cells <- c("Arm", "Randomisation p", "Holm-adjusted p",
+                  "Smallest attainable p", paste(if (identical(pt$unit, "cage")) "Cages" else "Animals", "(arm + reference)"),
+                  if (has_note) "Note")
+  tagList(
+    h5(strong(paste("Each arm against", ref))),
+    p(class = "text-muted", sprintf(paste0(
+      "Each row repeats the test with only that arm's and %s's %s relabelled, so it ",
+      "asks whether that arm's growth differs from %s's. The p-values are corrected ",
+      "over the %d arms by Holm's method."), ref, units, ref, nrow(ba))),
+    tags$table(
+      class = "table table-condensed table-striped", style = "width:auto;",
+      tags$thead(tags$tr(lapply(head_cells, tags$th))),
+      tags$tbody(lapply(seq_len(nrow(ba)), function(i) {
+        adj <- ba$P_Adjusted[i]
+        tags$tr(
+          tags$td(ba$Treatment[i]),
+          tags$td(fp(ba$P_Value[i])),
+          tags$td(if (!is.na(adj) && adj < 0.05) strong(fp(adj)) else fp(adj)),
+          tags$td(fp(ba$Min_Attainable_P[i])),
+          tags$td(if (is.na(ba$N_Arm[i])) "" else paste(ba$N_Arm[i], "+", ba$N_Reference[i])),
+          if (has_note) tags$td(ba$Note[i]))
+      })))
+  )
+}
+
+#' The randomisation test's settings, as a call
+#'
+#' Built as a call and evaluated, so the R script writes the same call (R20-Z).
+#' `by_arm` appears only when the per-arm tests are off (R24.14), so the
+#' default call is unchanged.
+#' @param unit The randomisation unit, "mouse" or "cage".
+#' @param n_perm Permutations.
+#' @param by_arm Test each arm against the reference too.
+#' @param seed The study's random seed ([analysis_seed()], F25.7).
+#' @return A call to [perm_spec()].
+#' @keywords internal
+tg_perm_call <- function(unit, n_perm, by_arm = TRUE, seed = 20260730L) {
+  pc <- bquote(perm_spec(unit   = .(unit),
+                         n_perm = .(as.integer(n_perm)),
+                         seed   = .(as.integer(seed))))
+  if (!isTRUE(by_arm)) pc$by_arm <- FALSE
+  pc
+}
+
+#' The cage growth-rate caveat in the dashboard's words (R25.17)
+#' @param res A Tumor Growth result.
+#' @return The text, or NULL.
+#' @noRd
+#' @keywords internal
+tg_cage_rate_caveat_text <- function(res) {
+  if (is.null(res$cage_rate_caveat)) return(NULL)
+  bayes <- identical(res$model_type_used, "bayes_tg")
+  me_cage_rate_caveat(if (bayes) "bayes" else "model", dashboard = TRUE)
+}
+
+#' The caveat as an alert, or NULL
+#' @noRd
+#' @keywords internal
+tg_cage_rate_caveat_ui <- function(res) {
+  txt <- tg_cage_rate_caveat_text(res)
+  if (is.null(txt)) NULL else status_alert(txt, "warning")
 }

@@ -325,3 +325,142 @@ warn_reused_cage_labels <- function(df, cage_column, treatment_column) {
   if (!is.null(msg)) warning(msg, call. = FALSE)
   invisible(msg)
 }
+
+#' The cages of animals that change cage, or have a blank cage cell
+#'
+#' CODE_REVIEW.md R25.12. An animal is its arm, ID and cage, so an animal moved
+#' to another cage at day 12 became two animals (33 in a 32-animal model, a
+#' phantom censored animal in survival), and one blank cage cell made a third,
+#' with a time of 0. Ear tags are reused between cages, so the same ID and arm
+#' in two cages is usually two animals; it is read as one animal moved when the
+#' cages follow one another in time (every day in the first cage before every
+#' day in the next). That animal keeps its first cage throughout. A blank cage
+#' cell takes the cage of the animal's other rows when they have one.
+#'
+#' @param df Study data.
+#' @param treatment_column,id_column,cage_column,time_column Column names;
+#'   without a cage column `df` is returned unchanged, and without a time
+#'   column no animal is read as moved.
+#' @param fn The calling function's name, for the warnings.
+#' @return `df` with its cage column resolved; each kind of change is counted
+#'   in a warning.
+#' @noRd
+me_resolve_cages <- function(df, treatment_column, id_column, cage_column,
+                             time_column = NULL, fn) {
+  if (!has_col(df, cage_column) || !has_col(df, treatment_column) ||
+      !has_col(df, id_column) || !nrow(df)) return(df)
+  orig <- df[[cage_column]]
+  cg <- trimws(as.character(orig))
+  cg[!is.na(cg) & !nzchar(cg)] <- NA_character_
+  tx <- as.character(df[[treatment_column]])
+  id <- as.character(df[[id_column]])
+  ok <- !is.na(tx) & !is.na(id) & nzchar(trimws(id))
+  grp <- paste(tx, id, sep = "\r")
+  grp[!ok] <- NA_character_
+  n_cage <- tapply(cg, grp, function(x) length(unique(x[!is.na(x)])))
+  any_na <- tapply(cg, grp, anyNA)
+  todo <- names(n_cage)[n_cage > 1L | (n_cage == 1L & any_na)]
+  if (!length(todo)) return(df)
+  tm <- if (has_col(df, time_column)) suppressWarnings(as.numeric(df[[time_column]]))
+  new <- cg
+  filled <- 0L; moved <- 0L; example <- NULL
+  for (g in todo) {
+    i <- which(grp == g)
+    cages <- unique(cg[i][!is.na(cg[i])])
+    if (length(cages) == 1L) {
+      new[i] <- cages
+      filled <- filled + 1L
+      next
+    }
+    if (is.null(tm)) next
+    rng <- vapply(cages, function(k) {
+      t <- tm[i][cg[i] %in% k & is.finite(tm[i])]
+      if (length(t)) range(t) else c(NA_real_, NA_real_)
+    }, numeric(2))
+    if (anyNA(rng)) next
+    o <- order(rng[1L, ])
+    rng <- rng[, o, drop = FALSE]
+    if (all(rng[1L, -1L] > rng[2L, -ncol(rng)])) {
+      new[i] <- cages[o][1L]
+      moved <- moved + 1L
+      if (is.null(example)) {
+        example <- sprintf("ID '%s' in arm '%s': cages %s", id[i[1L]], tx[i[1L]],
+                           paste(cages[o], collapse = ", "))
+      }
+    }
+  }
+  if (filled) {
+    warning(sprintf(paste0(
+      "%s(): %d animal(s) have rows with no cage; those rows were given the ",
+      "cage of the animal's other rows."), fn, filled), call. = FALSE)
+  }
+  if (moved) {
+    warning(sprintf(paste0(
+      "%s(): %d animal(s) are in more than one cage, one after the other (for ",
+      "example %s); each is read as one animal in its first cage. If they are ",
+      "different animals, give them different IDs."), fn, moved, example),
+      call. = FALSE)
+  }
+  if (filled || moved) {
+    df[[cage_column]] <- if (is.numeric(orig)) as.numeric(new)
+                         else if (is.factor(orig)) factor(new)
+                         else new
+  }
+  df
+}
+
+#' The caveat when cages are nested in arms and may differ in growth rate
+#'
+#' CODE_REVIEW.md R25.17 (R25-G, decided 2026-12-03 and 2026-12-04). The
+#' models give each cage its own intercept but not its own growth rate. When
+#' cages differ in rate (shared bedding, handling, dosing by cage), that
+#' difference is read as a treatment effect: the growth-rate test rejected a
+#' true null in 9 to 28 % of simulated studies with 2 to 4 cages per arm (the
+#' randomization test with animals as the unit, 12 to 19 %; the Bayesian and
+#' lme4 95 % intervals covered 78-79 %). A
+#' cage growth rate restores 5 % but costs 11 to 27 points of power when cages
+#' do not differ, the usual case, so it is not the default
+#' (`docs/mouseexperiment/reviews/2026-12-04-cage-rate-simulations/`, theVPS).
+#' @param what "model" (the lme4 path), "bayes" (no cage-rate option there),
+#'   or "permutation" (the randomization test with animals as the unit).
+#' @param dashboard TRUE for the dashboard's wording.
+#' @return The caveat text.
+#' @noRd
+#' @keywords internal
+me_cage_rate_caveat <- function(what = c("model", "bayes", "permutation"), dashboard = FALSE) {
+  what <- match.arg(what)
+  head <- if (what == "permutation") paste0(
+    "Each cage holds one arm, and this test treats animals as the unit, so it assumes that ",
+    "cages do not differ in growth rate.") else paste0(
+    "Each cage holds one arm, and the growth-rate comparison assumes that cages do not ",
+    "differ in growth rate.")
+  why <- paste0(
+    " If tumors in one cage grow faster or slower than in another (shared bedding, ",
+    "handling, or dosing by cage), that difference is read as a treatment effect: in ",
+    "simulations with such differences, ",
+    switch(what,
+      model = "a difference that was not there was found in 9 to 28 % of studies instead of 5 %.",
+      permutation = "a difference that was not there was found in 12 to 19 % of studies instead of 5 %.",
+      bayes = "95 % intervals for the growth rates held the true value in about 79 % of studies instead of 95 %."))
+  perm_fix <- if (dashboard) "the randomization test with whole cages as the unit (Study Design, on Data Upload)"
+              else "the randomization test with whole cages as the unit (perm_spec(unit = \"cage\"))"
+  fix <- switch(what,
+    model = if (dashboard) paste0(" If cages may differ, tick \"Cages may differ in growth rate\", ",
+                                  "or use ", perm_fix, ".")
+            else paste0(" If cages may differ, refit with cage_growth_rates = TRUE, or use ",
+                        perm_fix, "."),
+    bayes = paste0(" If cages may differ, use the frequentist model with cage growth rates, or ",
+                   perm_fix, "."),
+    permutation = paste0(" If whole cages were assigned to arms, or cages may differ, use ",
+                         if (dashboard) "whole cages as the unit (Study Design, on Data Upload)."
+                         else "whole cages as the unit (perm_spec(unit = \"cage\"))."))
+  paste0(head, why, fix)
+}
+
+#' Is each cage in one arm, with at least one arm holding two or more cages?
+#' @param cage_info From `classify_cage_structure()`.
+#' @noRd
+#' @keywords internal
+me_cages_nested_replicated <- function(cage_info) {
+  isTRUE(cage_info$structure %in% c("nested_replicated", "nested_partial"))
+}

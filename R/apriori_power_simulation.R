@@ -114,18 +114,25 @@
 #'   retained because it makes the simulated volumes realistic if you inspect
 #'   them, not because it informs the sample-size decision.
 #' @param control_growth_rate Numeric. Log-scale daily growth rate for the
-#'   control group (default 0.15, ~16% daily increase).
+#'   control group (default 0.12, about 13% daily increase; doubling in about
+#'   6 days).
 #' @param treatment_effect Numeric. Reduction in log-scale daily growth rate
-#'   for treated groups relative to control (default 0.10; i.e. treated rate =
+#'   for treated groups relative to control (default 0.04, which makes treated
+#'   tumors about 40% smaller than the control's at day 14; i.e. treated rate =
 #'   control_rate − treatment_effect). Positive values mean tumour suppression.
+#'   The defaults before 0.71.0 (0.15 and 0.10, a 75% smaller tumor at day
+#'   14, measured daily with little noise) gave 80% power at 5 animals per
+#'   arm, which few studies see (CODE_REVIEW.md R25.45).
 #' @param random_slope_sd Numeric ≥ 0. SD of the per-mouse random slope on
-#'   the log scale (default 0.05).
+#'   the log scale (default 0.03).
 #' @param random_intercept_sd Numeric ≥ 0. SD of the per-mouse random
 #'   intercept on the log scale (default 0.20).
 #' @param residual_sd Numeric > 0. Residual (measurement) SD on the log scale
-#'   (default 0.10).
+#'   (default 0.15; caliper measurements are commonly 0.1 to 0.2).
 #' @param timepoints Integer vector. Study days at which measurements are
-#'   taken (default \code{0:14}).
+#'   taken (default every 3 days from 0 to 21). No cage structure is
+#'   simulated: the animals are independent, so where cages differ the power
+#'   is overstated.
 #' @param dropout_limit Numeric > 0 or \code{Inf}. Volume (in the same units as
 #'   \code{baseline_volume}) at which an animal is removed from study; all of its
 #'   observations from the first crossing onward are discarded, mimicking
@@ -171,12 +178,12 @@ apriori_power_simulation <- function(n_per_group          = c(5L, 8L, 10L, 12L, 
                                      n_groups             = 2L,
                                      baseline_volume      = 100,
                                      baseline_sd          = 20,
-                                     control_growth_rate  = 0.15,
-                                     treatment_effect     = 0.10,
-                                     random_slope_sd      = 0.05,
+                                     control_growth_rate  = 0.12,
+                                     treatment_effect     = 0.04,
+                                     random_slope_sd      = 0.03,
                                      random_intercept_sd  = 0.20,
-                                     residual_sd          = 0.10,
-                                     timepoints           = 0:14,
+                                     residual_sd          = 0.15,
+                                     timepoints           = seq(0L, 21L, 3L),
                                      dropout_limit        = Inf,
                                      alpha                = c(0.05),
                                      n_simulations        = 500L,

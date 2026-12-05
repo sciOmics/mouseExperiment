@@ -15,7 +15,8 @@ e.g. \code{"tg_color"} → input ID \code{"tg_color_<make.names(group)>"}.}
 \item{groups}{Character vector of group names.}
 }
 \value{
-Named character vector of hex colours, or NULL if all are missing.
+Named character vector of hex colours; a group without a picker
+gets its \code{\link[=arm_colors]{arm_colors()}} default.
 }
 \description{
 Reads shiny \code{input[[paste0(prefix, "_", make.names(group))]]} for each group

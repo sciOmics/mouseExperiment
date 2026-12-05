@@ -1,9 +1,11 @@
-# Tumor Growth's "Growth Delay" tab (CODE_REVIEW.md R22-E, F2; R23.1, R23.2):
-# the tumour growth delay to a volume, with its test and the specific growth
-# delay, and each animal's time. It is computed from the data the displayed
-# run analysed, with the run's columns, so it follows every run; its own
-# settings recompute it without refitting the model. The mRECIST responses
-# and their waterfall, which shared the tab, were removed (R23.1).
+# Tumor Growth's "Growth Delay" tab (CODE_REVIEW.md R22-E, F2; R23.1, R23.2;
+# R24.5): the tumour growth delay to a volume, with its test and the specific
+# growth delay, and each animal's time. Since 0.63.0 it is an analysis type,
+# "Growth delay (time to volume)", run with Run Analysis like the models: its
+# settings are in the sidebar and the tab shows the run's result. Before, the
+# tab computed it from the data of whichever model run was shown and
+# recomputed at every change of its settings. The mRECIST responses and their
+# waterfall, which shared the tab, were removed (R23.1).
 
 #' The Growth Delay tab
 #' @param ns Namespace function.
@@ -12,11 +14,11 @@ tg_endpoints_tab <- function(ns) {
   tabPanel("Growth Delay",
     tab_info(
       strong("Growth delay (T \u2212 C), "),
-      "from the data this run analysed, without the model: the Kaplan-Meier median time for an ",
-      "arm's tumours to reach the volume below, minus the reference arm's. Each animal's time is ",
-      "interpolated on the log scale between measurements; an animal that never reached the volume ",
+      "from the measured volumes, without a model: the Kaplan-Meier median time for an arm's ",
+      "tumours to reach the volume set in the sidebar, minus the reference arm's. Each animal's time ",
+      "is interpolated on the log scale between measurements; an animal that never reached the volume ",
       "is censored at its last measurement. \"Not reached\" means fewer than half the arm's animals ",
-      "reached it.",
+      "reached it. The Kaplan-Meier curves are under Plots, \u201cTime to Volume\u201d.",
       tags$ul(
         tags$li(strong("Delay 95% interval"), " \u2014 a bootstrap over animals within each arm."),
         tags$li(strong("Specific growth delay"), " \u2014 T \u2212 C divided by the reference arm's ",
@@ -27,15 +29,6 @@ tg_endpoints_tab <- function(ns) {
                 "overstates the evidence when whole cages were randomised.")
       )
     ),
-    fluidRow(
-      column(4, uiOutput(ns("tg_delay_volume_ui"))),
-      column(4, numericInput(ns("tg_delay_n_boot"), "Interval resamples",
-                             value = 1000, min = 0, max = 10000, step = 100)),
-      column(4, selectInput(ns("tg_delay_p_adjust"), "Multiple-comparison correction",
-                            choices = c("Holm" = "holm", "Bonferroni" = "bonferroni",
-                                        "FDR (Benjamini-Hochberg)" = "fdr", "None" = "none"),
-                            selected = "holm"))
-    ),
     uiOutput(ns("tg_delay_note")),
     DT::DTOutput(ns("tg_delay_table")),
     br(),
@@ -44,58 +37,84 @@ tg_endpoints_tab <- function(ns) {
   )
 }
 
-#' Server side of the Growth Delay tab
+#' Whether a stored Tumor Growth result is a growth-delay run (R24.5)
+#' @param res `rv$tg_results`.
+#' @keywords internal
+tg_is_delay <- function(res) {
+  is.list(res) && !isTRUE(res$error) && identical(res$model_type_used, "delay")
+}
+
+#' Which of Tumor Growth's result tabs show
+#'
+#' A Bayesian fit has no ANOVA, so its tab gives way to the posterior summary
+#' (R23.4/R23.5); either the selected model or the run shown being Bayesian
+#' counts. A growth-delay run has none of the models' tabs, and model runs
+#' have no Growth Delay tab (R24.5): the run shown decides, or with none, the
+#' selected type.
+#' @param shown The run shown's `model_type_used`, or NULL.
+#' @param selected The Statistical Model selected.
+#' @return A named logical vector, by tab title.
+#' @keywords internal
+tg_tab_visibility <- function(shown = NULL, selected = "lme4") {
+  delay <- identical(shown %||% selected, "delay")
+  bayes <- !delay && (identical(selected, "bayes") || identical(shown, "bayes"))
+  c("Growth Delay" = delay, "ANOVA" = !delay && !bayes, "Posterior Summary" = bayes,
+    "Comparisons" = !delay, "Treatment Effects" = !delay, "Growth Rates" = !delay,
+    "Data Summary" = !delay, "Diagnostics" = !delay)
+}
+
+#' The Plots tab's plot types
+#' @param delay Whether the run shown is a growth-delay run (R24.5): its plots
+#'   are the growth curves and the time to the volume.
+#' @keywords internal
+tg_plot_choices <- function(delay = FALSE) {
+  if (isTRUE(delay)) {
+    return(c("Tumor Growth Curves"           = "growth_curves",
+             "Time to Volume (Kaplan-Meier)" = "delay_km"))
+  }
+  c("Tumor Growth Curves"                = "growth_curves",
+    "Growth Rates Plot"                  = "growth_rate",
+    "Area Under the Curve Plot"          = "auc",
+    "Waterfall Plot"                     = "waterfall",
+    "Effect Size Forest Plot"            = "effect_forest",
+    "Posterior Distributions (Bayesian)" = "posterior")
+}
+
+#' Server side of the Growth Delay tab and its sidebar volume
 #'
 #' @param input,output,session Module arguments.
 #' @param rv Shared reactiveValues.
-#' @return list(delay): a reactive returning list(result, record), the record
-#'   for the R script.
+#' @return NULL, invisibly.
 #' @keywords internal
 add_tg_endpoints <- function(input, output, session, rv) {
-  # The displayed run's data and columns, as recorded (R20-Z).
-  run_args <- reactive({
-    res <- rv$tg_results
-    req(res, !isTRUE(res$error), res$call_record, res$call_record$data)
-    a <- res$call_record$args
-    list(df = res$call_record$data,
-         cols = a[intersect(names(a), c("time_column", "volume_column", "treatment_column",
-                                        "id_column", "cage_column"))],
-         reference = a$reference_group)
-  })
-
   output$tg_delay_volume_ui <- renderUI({
     u <- if (identical(rv$settings$volume_units, "cm3")) "cm\u00b3" else "mm\u00b3"
-    numericInput(session$ns("tg_delay_volume"), paste0("Time to volume (", u, ")"),
+    numericInput(session$ns("tg_delay_volume"),
+                 tagList(paste0("Time to volume (", u, ")"), help_tip(paste(
+                   "Each animal's time is the day its tumour reached this volume. Choose one",
+                   "the reference arm's tumours reach while most animals are still on study."))),
                  value = isolate(input$tg_delay_volume) %||%
                    if (identical(rv$settings$volume_units, "cm3")) 1 else 1000,
                  min = 0)
   })
 
+  # The run shown, when it is a growth-delay run.
   delay <- reactive({
-    ra <- run_args()
-    v <- input$tg_delay_volume
-    req(is.numeric(v), length(v) == 1L, is.finite(v), v > 0)
-    nb <- input$tg_delay_n_boot
-    nb <- if (is.numeric(nb) && is.finite(nb) && nb >= 0) as.integer(nb) else 1000L
-    pm <- input$tg_delay_p_adjust %||% "holm"
-    args <- c(list(df = ra$df, volume = v), ra$cols,
-              list(reference_group = ra$reference, n_boot = nb, seed = 20260730L,
-                   p_adjust_method = pm))
-    res <- tryCatch(do.call(growth_delay, args), error = function(e) e)
-    list(result = res, record = record_call("growth_delay", args))
+    res <- rv$tg_results
+    req(tg_is_delay(res))
+    res
   })
 
-  failed <- function(x) inherits(x, "error")
-
   output$tg_delay_note <- renderUI({
-    d <- delay()$result
-    if (failed(d)) return(status_alert(conditionMessage(d), "warning"))
-    cage <- identical(rv$settings$randomisation_unit, "cage")
+    d <- delay()
+    cage <- identical(d$run_settings$randomisation_unit %||% rv$settings$randomisation_unit, "cage")
     tags$p(class = "text-muted", style = "font-size:12px;",
-           "Time to ", strong(format(d$volume)), " ", if (identical(rv$settings$volume_units, "cm3"))
+           "Time to ", strong(format(d$volume)), " ", if (identical(d$run_settings$volume_units, "cm3"))
              "cm\u00b3" else "mm\u00b3", " against ", strong(d$reference_group), ". ",
            if (d$n_boot >= 2L) sprintf("Intervals: 95%%, from %d bootstrap resamples. ", d$n_boot)
            else "No intervals (0 resamples). ",
+           if (identical(d$p_adjust_method, "none")) "p-values not corrected. "
+           else sprintf("p-values corrected over the arms by %s. ", pretty_adjust(d$p_adjust_method)),
            if (is.finite(d$doubling_time_reference %||% NA))
              sprintf("The reference arm's doubling time: %.1f days. ", d$doubling_time_reference)
            else "The reference arm's doubling time could not be estimated, so there is no specific growth delay. ",
@@ -103,20 +122,131 @@ add_tg_endpoints <- function(input, output, session, rv) {
   })
 
   output$tg_delay_table <- DT::renderDT({
-    d <- delay()$result
-    if (failed(d)) return(NULL)
+    d <- delay()
     dt_table(delay_display_table(d$delay_table, d$reference_group), rownames = FALSE,
                   options = list(paging = FALSE, searching = FALSE, scrollX = TRUE))
   })
 
   output$tg_delay_animals <- DT::renderDT({
-    d <- delay()$result
-    if (failed(d)) return(NULL)
+    d <- delay()
     dt_table(delay_animal_table(d$per_animal), rownames = FALSE,
              options = list(pageLength = 10, scrollX = TRUE))
   })
 
-  list(delay = delay)
+  invisible(NULL)
+}
+
+#' Run the growth delay from Run Analysis (R24.5)
+#'
+#' Called by the Tumor Growth run handler once the data are prepared and the
+#' columns checked, in place of a model fit. It stores the result as the
+#' tab's run, with its call for the R script and the run history.
+#' @param input,output,session Module arguments.
+#' @param rv Shared reactiveValues.
+#' @param data The prepared data; `col_names` its columns; `ref` the
+#'   reference arm; `prep_steps` the recorded preparation.
+#' @return NULL, invisibly.
+#' @keywords internal
+tg_run_delay <- function(input, output, session, rv, data, col_names, ref, prep_steps) {
+  v <- input$tg_delay_volume
+  if (!is.numeric(v) || length(v) != 1L || !is.finite(v) || v <= 0) {
+    output$tg_status_msg <- renderUI(status_alert(
+      "Set the volume to time the tumours to (Time to volume): a positive number.", "danger"))
+    rv$tg_running <- FALSE
+    return(invisible(NULL))
+  }
+  nb <- clamp_count(input$tg_delay_n_boot, 0, 10000, 1000)   # R25.30
+  pm <- input$tg_delay_p_adjust %||% "holm"
+  args <- c(list(df = data, volume = v),
+            col_names[c("time_column", "volume_column", "treatment_column", "id_column",
+                        "cage_column")],
+            list(reference_group = ref, n_boot = nb, seed = analysis_seed(rv), p_adjust_method = pm))
+
+  show_analysis_modal("Timing each tumour to the volume\u2026",
+                      "Results will appear automatically when complete.")
+  on.exit(shiny::removeModal(), add = TRUE)
+  result <- safe_analysis(module = "tumor_growth", do.call(mouseExperiment::growth_delay, args))
+  result <- with_provenance(result, record_call("growth_delay", args), prep_steps, rv$source_file)
+  result$model_type_used <- "delay"
+  result$run_settings <- list(model_type = "delay", volume = v, n_boot = nb, p_adjust = pm,
+                              reference_group = ref, volume_units = backend_volume_units(rv),
+                              randomisation_unit = rv$settings$randomisation_unit %||% "mouse",
+                              n_rows = nrow(data))
+  # A randomisation test still running for an earlier run must not join this one.
+  result$run_token <- paste0(format(Sys.time(), "%H%M%OS6"), sample.int(1e6, 1))
+  rv$tg_perm_status <- NULL
+  rv$tg_results <- result
+  rv$tg_plot_data <- data
+  rv$tg_col_names <- col_names
+  rv$tg_plot_groups <- tg_plot_groups_of(data, col_names, rv$settings$col_treatment, rv$dose_col)
+  updateTabsetPanel(session, "tg_results_tabs",
+                    selected = if (isTRUE(result$error)) "Summary" else "Growth Delay")
+  rv$tg_running <- FALSE
+  if (isTRUE(result$error)) {
+    shinyjs::runjs(sprintf("window.trackAnalysisComplete('tumor_growth', false, %s);",
+                           js_string(result$message)))
+    output$tg_status_msg <- renderUI(status_alert(paste("Error:", result$message), "danger"))
+  } else {
+    shinyjs::runjs("window.trackAnalysisComplete('tumor_growth', true);")
+    output$tg_status_msg <- renderUI(completion_status(list(result)))
+  }
+  invisible(NULL)
+}
+
+#' The arms' names as the plots' colour pickers use them
+#'
+#' plot_tumor_growth() labels a dose arm "Treatment - Dose: X", so with a dose
+#' column the pickers are named that way; otherwise by the treatment column.
+#' @param data The run's data; `col_names` its columns.
+#' @param treatment_col The mapped treatment column; `dose_col` the dose
+#'   column or NULL.
+#' @keywords internal
+tg_plot_groups_of <- function(data, col_names, treatment_col, dose_col) {
+  if (!is.null(dose_col) && dose_col %in% colnames(data) &&
+      !is.null(treatment_col) && treatment_col %in% colnames(data)) {
+    unique(paste(data[[treatment_col]], data[[dose_col]], sep = " - Dose: "))
+  } else if (!is.null(data) && !is.null(col_names$treatment_column) &&
+             col_names$treatment_column %in% colnames(data)) {
+    unique(as.character(data[[col_names$treatment_column]]))
+  } else NULL
+}
+
+#' The Summary tab's text for a growth-delay run (R24.5)
+#' @param res The stored result.
+#' @keywords internal
+delay_summary_text <- function(res) {
+  rs <- res$run_settings %||% list()
+  unit <- if (identical(rs$volume_units, "cm3")) "cm\u00b3" else "mm\u00b3"
+  printed <- utils::capture.output(print(res, n = 50L))
+  printed <- printed[!grepl("^Every field:", printed)]
+  head_end <- grep("($delay_table)", printed, fixed = TRUE)[1]
+  if (is.na(head_end)) head_end <- length(printed)
+  c("=== TUMOUR GROWTH DELAY ===",
+    "",
+    "METHOD:",
+    paste0("  Each animal's time to ", format(res$volume), " ", unit,
+           ", interpolated on the log scale between measurements;"),
+    "  an animal that never reached it is censored at its last measurement.",
+    "  Each arm's median time: Kaplan-Meier. T - C: an arm's median minus the reference's.",
+    if (res$n_boot >= 2L) sprintf("  Intervals: 95%%, from %d bootstrap resamples of the animals in each arm.",
+                                  res$n_boot)
+    else "  No intervals (0 resamples).",
+    paste0("  p-values: log-rank, each arm against ", res$reference_group,
+           if (identical(res$p_adjust_method, "none")) ", not corrected."
+           else paste0(", corrected over the arms by ", pretty_adjust(res$p_adjust_method), ".")),
+    "",
+    "DATA DESCRIPTION:",
+    paste("  Animals:", nrow(res$per_animal)),
+    paste("  Treatment Groups:", nrow(res$delay_table)),
+    paste("  Reference Group:", res$reference_group),
+    paste("  Reached the volume:", sum(res$per_animal$Reached), "of", nrow(res$per_animal)),
+    "",
+    # R25.45 (review 6.6): the print method's header lines, then the table as
+    # the Delay tab shows it ("not reached", not Inf; no "($delay_table)").
+    sub("\\s+\\(\\$delay_table\\)$", ":", printed[seq_len(max(0L, head_end))]),
+    tryCatch(utils::capture.output(print(delay_display_table(res$delay_table, res$reference_group),
+                                         row.names = FALSE)),
+             error = function(e) printed[-seq_len(max(0L, head_end))]))
 }
 
 #' The growth-delay table as shown: "not reached" for infinite medians

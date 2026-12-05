@@ -106,6 +106,12 @@ add_tox_plots <- function(input, output, session, rv,
   })
   observe_palette_preset(input, session, "tox_et", reactive(rv$tox_et_plot_groups))
 
+  # R24.6: each plot's "Y-axis from / to", debounced so a number being typed
+  # does not redraw the plot at every digit.
+  tox_y_ranges <- debounce(reactive(list(
+    traj = y_range_value(input, "tox_ylim_traj"),
+    km   = y_range_value(input, "tox_ylim_km"))), 600)
+
   # The plots are reactives, so "Download Results" exports what is displayed.
   tox_traj_plot <- reactive({
     req(rv$tox_results, rv$tox_results$trajectory_data)
@@ -137,11 +143,14 @@ add_tox_plots <- function(input, output, session, rv,
         p <- p + ggplot2::geom_line(
           data = grp_mean,
           ggplot2::aes(.data[["Day"]], .data[["Weight"]], group = .data[["Treatment"]],
-                       color = .data[["Treatment"]]),
-          linewidth = line_w * 2.2, inherit.aes = FALSE)
+                       color = .data[["Treatment"]], linetype = .data[["Treatment"]]),
+          linewidth = line_w * 2.2, inherit.aes = FALSE) +
+          # R25.37: the mean lines differ by line type, not by colour alone.
+          ggplot2::scale_linetype_manual(values = arm_linetypes(levels(factor(grp_mean$Treatment)))) +
+          ggplot2::labs(linetype = "Treatment")
       }
       if (!is.null(colors)) p <- p + ggplot2::scale_color_manual(values = colors)
-      p
+      style_plot(p, y_limits = tox_y_ranges()$traj)   # R24.6
     } else {
       agg <- stats::aggregate(Weight ~ Treatment + Day, data = td, FUN = function(x)
         c(mean = mean(x, na.rm = TRUE), sd = stats::sd(x, na.rm = TRUE), n = length(x)))
@@ -157,14 +166,17 @@ add_tox_plots <- function(input, output, session, rv,
         ggplot2::geom_ribbon(ggplot2::aes(ymin = .data[["Mean"]] - .data[["Error"]],
                                           ymax = .data[["Mean"]] + .data[["Error"]]),
                              alpha = 0.2, color = NA) +
-        ggplot2::geom_line(linewidth = line_w) +
+        ggplot2::geom_line(ggplot2::aes(linetype = .data[["Treatment"]]), linewidth = line_w) +
         ggplot2::geom_point(size = 2) +
+        # R25.37: the lines differ by line type, not by colour alone.
+        ggplot2::scale_linetype_manual(values = arm_linetypes(levels(factor(af$Treatment)))) +
         ggplot2::labs(title = paste0("Body Weight Over Time (Mean \u00b1 ", err_lbl, ")"),
-                     x = "Day", y = y_lab, color = "Treatment", fill = "Treatment") +
+                     x = "Day", y = y_lab, color = "Treatment", fill = "Treatment",
+                     linetype = "Treatment") +
         ggplot2::theme_classic(base_size = text_sz)
       if (!is.null(colors)) p <- p + ggplot2::scale_color_manual(values = colors) +
                                      ggplot2::scale_fill_manual(values = colors)
-      p
+      style_plot(p, y_limits = tox_y_ranges()$traj)   # R24.6
     }
   })
   output$tox_trajectory_plot <- renderPlot(tox_traj_plot(),
@@ -196,6 +208,8 @@ add_tox_plots <- function(input, output, session, rv,
         ggtheme = ggplot2::theme_classic(base_size = text_sz)),
       error = function(e) NULL)
     req(!is.null(km_plot))
+    # R24.6: zoom the curves; survminer's own x range is kept.
+    km_plot$plot <- style_plot(km_plot$plot, y_limits = tox_y_ranges()$km)
     km_plot
   })
   output$tox_km_plot <- renderPlot(print(tox_km_plot()),
@@ -257,5 +271,6 @@ tox_window_plot <- function(twm, input, ordered_grps = NULL, text_size = 14) {
       y = "Tumour growth inhibition (%)", colour = "Treatment") +
     ggplot2::theme_classic(base_size = text_size)
   if (!is.null(colors)) p <- p + ggplot2::scale_colour_manual(values = colors)
-  p
+  # R24.6: the Scaling section's "Y-axis from / to".
+  style_plot(p, y_limits = y_range_value(input, "tox_ylim_twm"))
 }

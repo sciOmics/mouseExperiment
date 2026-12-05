@@ -41,6 +41,7 @@ synergyUI <- function(id) {
           title = "Toggle options panel",
           tags$i(class = "fa fa-chevron-left fa-fw"), " Collapse"
         ),
+        uiOutput(ns("stale_banner")),   # R25.35
         tabsetPanel(
           id = ns("syn_results_tabs"),
 
@@ -240,7 +241,14 @@ synergyUI <- function(id) {
                         choices  = c("95% interval" = "CI", "None" = "none"),
                         selected = "CI"
                       )
-                    )
+                    ),
+                    # R24.6: each plot keeps its own range.
+                    conditionalPanel(ns = ns, "input.syn_plot_selector == 'main'",
+                      y_range_inputs(ns, "syn_ylim_main")),
+                    conditionalPanel(ns = ns, "input.syn_plot_selector == 'trend'",
+                      y_range_inputs(ns, "syn_ylim_trend")),
+                    conditionalPanel(ns = ns, "input.syn_plot_selector == 'tgi'",
+                      y_range_inputs(ns, "syn_ylim_tgi"))
                   ),
                   ctrl_section("syn-title", "heading", "Title & Subtitle",
                     textInput(ns("syn_plot_title"), "Title",
@@ -324,6 +332,10 @@ synergyUI <- function(id) {
 #' @keywords internal
 synergy_server <- function(id, rv) {
   moduleServer(id, function(input, output, session) {
+
+    # R25.35: a banner when the settings have changed since the results ran.
+    watch_stale_results(input, output, rv, "syn_results", "run_syn_analysis",
+                        sidebar_input_ids(synergyUI(id), id))
   
   # D.7: this was an unconditional `rv$syn_results <- NULL`. `rv` is created empty
   # in app.R and each module mounts once, so the assignment never cleared anything
@@ -377,20 +389,17 @@ synergy_server <- function(id, rv) {
     groups  <- analysis_group_labels(rv)
     choices <- setNames(groups, groups)
     ctrl    <- study_reference(rv, groups)
-    others  <- setdiff(groups, ctrl)
-    combo   <- others[grepl("\\+|combo", others, ignore.case = TRUE)][1]
-    if (is.na(combo)) combo <- others[3]
-    singles <- setdiff(others, combo)
+    roles   <- syn_default_roles(groups, ctrl)
 
     tagList(
       selectInput(session$ns("syn_drug_a"), "Drug A (single agent)",
-                 choices = choices, selected = singles[1]),
+                 choices = choices, selected = roles$drug_a),
 
       selectInput(session$ns("syn_drug_b"), "Drug B (single agent)",
-                 choices = choices, selected = singles[2]),
+                 choices = choices, selected = roles$drug_b),
 
       selectInput(session$ns("syn_combo"), "Combination Treatment",
-                 choices = choices, selected = combo),
+                 choices = choices, selected = roles$combo),
 
       # The reference is the study's control group (R20-D.H).
       reference_note(rv, ctrl),
@@ -556,8 +565,8 @@ synergy_server <- function(id, rv) {
         id_column        = id_col_syn,
         cage_column      = cage_col_syn,
         endpoint_method  = input$syn_endpoint_method %||% "model",
-        n_boot           = as.integer(input$syn_n_boot %||% 2000L),
-        seed             = 20260730L,
+        n_boot           = clamp_count(input$syn_n_boot, 0, 20000, 2000),   # R25.30
+        seed             = analysis_seed(rv),
         verbose          = FALSE,
         volume_units     = backend_volume_units(rv)   # backend 0.33.0 zero floor
       )
@@ -584,8 +593,8 @@ synergy_server <- function(id, rv) {
         endpoint_method  = input$syn_endpoint_method %||% "model",
         # Backend v0.7.0+: mouse-level bootstrap so the verdict carries an
         # interval instead of standing on a bare point estimate.
-        n_boot           = as.integer(input$syn_n_boot %||% 2000L),
-        seed             = 20260730L,
+        n_boot           = clamp_count(input$syn_n_boot, 0, 20000, 2000),   # R25.30
+        seed             = analysis_seed(rv),
         verbose          = FALSE,
         volume_units     = backend_volume_units(rv)   # backend 0.33.0 zero floor
       )
@@ -611,8 +620,9 @@ synergy_server <- function(id, rv) {
               values = c("Drug A" = "blue", "Drug B" = "red",
                          "Combination" = "purple", "Bliss Value" = "grey")) +
             ggplot2::labs(x = "Days", y = "Percent Tumor Growth Inhibition", color = NULL) +
-            # R20.D29: ylim() dropped negative TGIs; zoom instead.
-            ggplot2::coord_cartesian(ylim = c(min(0, unlist(syn_df[, c("TGI_Drug_A", "TGI_Drug_B", "TGI_Combo")]), na.rm = TRUE), 100)) +
+            # R20.D29: ylim() dropped negative TGIs; zoom instead. R24.6:
+            # and a TGI above 100 % (regression) stays in view.
+            ggplot2::coord_cartesian(ylim = syn_tgi_view(syn_df)) +
             ggplot2::theme_classic()
 
         }, error = function(e) {
@@ -708,12 +718,21 @@ synergy_server <- function(id, rv) {
         if (n_eval < n_days)
           cat("Days where Bliss applies:", n_eval, "of", n_days,
               "(it does not where a single agent did not inhibit growth)\n")
+        # R25.21: a peak only on a day whose interval lies above zero.
         if (!is.null(pb) && NROW(pb) > 0L) {
-          cat("Peak Bliss synergy at timepoint:", pb$Time_Point,
-              " (Bliss Difference =", round(pb$Bliss_Difference, 1), "%)\n")
-        } else if (!is.null(pb)) {
+          cat("Largest Bliss synergy at Day", pb$Time_Point,
+              " (Bliss Difference =", round(pb$Bliss_Difference, 1), "%",
+              if (is.finite(pb$Bliss_Difference_Lower %||% NA))
+                sprintf(", 95%% interval %.1f to %.1f", pb$Bliss_Difference_Lower,
+                        pb$Bliss_Difference_Upper),
+              ")\n")
+        } else if (!is.null(pb) && n_eval == 0L) {
           cat("No Bliss peak: no timepoint was evaluable.\n")
+        } else if (!is.null(pb)) {
+          cat("No day's interval for the Bliss difference lies above zero: no day\n",
+              "shows synergy beyond what chance allows.\n", sep = "")
         }
+        if (!is.null(res$per_day_note)) cat("\n", res$per_day_note, "\n", sep = "")
       } else {
         cat("Analysis type: Single day\n")
         if (!is.null(res$evaluation_time_point)) {
@@ -919,6 +938,12 @@ synergy_server <- function(id, rv) {
     downloadButton(session$ns(btn_id), "Download Plot")
   })
 
+  # R24.6: each plot's "Y-axis from / to", debounced while it is typed.
+  syn_y_ranges <- debounce(reactive(list(
+    main  = y_range_value(input, "syn_ylim_main"),
+    trend = y_range_value(input, "syn_ylim_trend"),
+    tgi   = y_range_value(input, "syn_ylim_tgi"))), 600)
+
   # R23.14: built from the current settings, so Download Results draws it even if it was never shown.
   syn_main_plot_r <- reactive({
     req(rv$syn_results)
@@ -959,10 +984,14 @@ synergy_server <- function(id, rv) {
                                  input$syn_plot_subtitle    %||% "",
                                  input$syn_plot_title_align %||% "center",
                                  text_sz)
+    # R24.6: the single-day plot's range (over time this plot is not selectable).
+    y_lim <- if (!isTRUE(rv$syn_over_time)) syn_y_ranges()$main
+    final_p <- style_plot(final_p, y_limits = y_lim)
     current_syn_main_plot(final_p)
     if (!isTRUE(rv$syn_over_time)) {
       style <- list(title = input$syn_plot_title %||% "", subtitle = input$syn_plot_subtitle %||% "",
-                    title_align = input$syn_plot_title_align %||% "center", text_size = text_sz)
+                    title_align = input$syn_plot_title_align %||% "center", text_size = text_sz,
+                    y_limits = y_lim)
       if (identical(style$title_align, "center")) style$title_align <- NULL
       current_syn_plot_record(list(
         plot = record_call("plot_drug_synergy", list(synergy_results = NULL, colors = custom_colors),
@@ -1007,13 +1036,22 @@ synergy_server <- function(id, rv) {
                       "Combination" = grps$combo,
                       "Bliss Value" = paste0(grps$control, " (Bliss)"))
 
-    p <- ggplot2::ggplot(syn_df, ggplot2::aes(x = Time_Point))
-
     # Synergy / antagonism shading between Combo TGI and Bliss expected TGI.
     # R23.17: the fills are mapped, so the legend says which is which; they
-    # were constants, and the legend listed only the lines.
+    # were constants, and the legend listed only the lines. R25.21: shaded
+    # only on days whose verdict says so (the interval for the Bliss
+    # difference above or below zero); it shaded "Antagonism" on Additive days.
+    syn_day <- if (!is.null(syn_df$Bliss_Difference_Lower)) {
+      is.finite(syn_df$Bliss_Difference_Lower) & syn_df$Bliss_Difference_Lower > 0
+    } else syn_df$TGI_Combo >= syn_df$Bliss_Expected_TGI
+    ant_day <- if (!is.null(syn_df$Bliss_Difference_Upper)) {
+      is.finite(syn_df$Bliss_Difference_Upper) & syn_df$Bliss_Difference_Upper < 0
+    } else syn_df$TGI_Combo < syn_df$Bliss_Expected_TGI
+    syn_df$.syn_hi <- ifelse(syn_day, syn_df$TGI_Combo, syn_df$Bliss_Expected_TGI)
+    syn_df$.ant_lo <- ifelse(ant_day, syn_df$TGI_Combo, syn_df$Bliss_Expected_TGI)
     shade_labels <- c(synergy    = "Synergy (combination above Bliss)",
                       antagonism = "Antagonism (combination below Bliss)")
+    p <- ggplot2::ggplot(syn_df, ggplot2::aes(x = Time_Point))
     if (show_shade &&
         all(c("TGI_Combo", "Bliss_Expected_TGI") %in% colnames(syn_df))) {
       p <- p +
@@ -1021,8 +1059,7 @@ synergy_server <- function(id, rv) {
         ggplot2::geom_ribbon(
           ggplot2::aes(
             ymin = Bliss_Expected_TGI,
-            ymax = ifelse(TGI_Combo >= Bliss_Expected_TGI,
-                          TGI_Combo, Bliss_Expected_TGI),
+            ymax = .syn_hi,
             fill = shade_labels[["synergy"]]
           ),
           alpha = 0.18
@@ -1030,8 +1067,7 @@ synergy_server <- function(id, rv) {
         # antagonism region: combo < bliss (red)
         ggplot2::geom_ribbon(
           ggplot2::aes(
-            ymin = ifelse(TGI_Combo < Bliss_Expected_TGI,
-                          TGI_Combo, Bliss_Expected_TGI),
+            ymin = .ant_lo,
             ymax = Bliss_Expected_TGI,
             fill = shade_labels[["antagonism"]]
           ),
@@ -1052,7 +1088,9 @@ synergy_server <- function(id, rv) {
       ggplot2::scale_color_manual(values = color_vals, labels = color_labels,
                                   guide = ggplot2::guide_legend(order = 1)) +
       ggplot2::labs(x = "Days", y = "Percent Tumor Growth Inhibition", color = NULL) +
-      ggplot2::ylim(0, 100) +
+      # R24.6: zoom, not ylim(0, 100), which dropped negative TGIs and those
+      # above 100 % (and broke the lines and shading there).
+      ggplot2::coord_cartesian(ylim = syn_tgi_view(syn_df)) +
       ggplot2::theme_classic() +
       ggplot2::theme(text = ggplot2::element_text(size = text_sz))
 
@@ -1062,6 +1100,7 @@ synergy_server <- function(id, rv) {
                            input$syn_plot_subtitle    %||% "",
                            input$syn_plot_title_align %||% "center",
                            text_sz)
+    p <- style_plot(p, y_limits = syn_y_ranges()$trend)   # R24.6
     current_syn_trend_plot(p)
     p
   })
@@ -1134,6 +1173,7 @@ synergy_server <- function(id, rv) {
                            input$syn_plot_subtitle    %||% "",
                            input$syn_plot_title_align %||% "center",
                            text_sz)
+    p <- style_plot(p, y_limits = syn_y_ranges()$tgi)   # R24.6
     current_syn_tgi_plot(p)
     p
   })
@@ -1236,4 +1276,53 @@ synergy_server <- function(id, rv) {
   })
 
   })
+}
+
+#' The synergy-over-time plots' default y range (R20.D29, R24.6)
+#'
+#' 0 to 100 % TGI, widened to any arm's TGI below 0 or above 100, so the
+#' default view shows every value; it is a zoom, so nothing is dropped.
+#' @param syn_df The synergy summary, with TGI columns.
+#' @return Two numbers.
+#' @keywords internal
+syn_tgi_view <- function(syn_df) {
+  cols <- intersect(c("TGI_Drug_A", "TGI_Drug_B", "TGI_Combo", "Bliss_Expected_TGI"), names(syn_df))
+  v <- suppressWarnings(as.numeric(unlist(syn_df[cols])))
+  v <- v[is.finite(v)]
+  c(min(0, v), max(100, v))
+}
+
+#' The Synergy tab's first guess at the arms' roles (R25.45, review 6.6)
+#'
+#' The combination is the arm whose name has "+" or "combo". Each single
+#' agent is the arm named like one part of the combination's name ("Drug_A
+#' Mid + Drug_B" gives "Drug_A Mid" and "Drug_B"), first by the whole part,
+#' then by its first word. The first guess was the first two other arms, which
+#' on the All Features demo were two doses of one drug.
+#' @param groups The arms.
+#' @param ctrl The control arm.
+#' @return list(drug_a, drug_b, combo); NA where there is no candidate.
+#' @keywords internal
+syn_default_roles <- function(groups, ctrl) {
+  others <- setdiff(groups, ctrl)
+  combo <- others[grepl("\\+|combo", others, ignore.case = TRUE)][1]
+  if (is.na(combo)) combo <- others[3]
+  singles <- setdiff(others, combo)
+  pick <- function(part, avoid) {
+    part <- tolower(trimws(part))
+    cand <- singles[!singles %in% avoid]
+    hit <- cand[startsWith(tolower(cand), part)]
+    if (!length(hit)) {
+      first <- strsplit(part, " ", fixed = TRUE)[[1]][1]
+      if (!is.na(first) && nzchar(first)) hit <- cand[startsWith(tolower(cand), first)]
+    }
+    if (length(hit)) hit[1] else NA_character_
+  }
+  parts <- if (!is.na(combo) && grepl("+", combo, fixed = TRUE))
+    strsplit(combo, "+", fixed = TRUE)[[1]] else character(0)
+  a <- if (length(parts) >= 2L) pick(parts[1], character(0)) else NA_character_
+  b <- if (length(parts) >= 2L) pick(parts[2], a) else NA_character_
+  if (is.na(a)) a <- singles[1]
+  if (is.na(b) || identical(a, b)) b <- setdiff(singles, a)[1]
+  list(drug_a = a, drug_b = b, combo = combo)
 }

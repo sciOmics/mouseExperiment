@@ -18,7 +18,8 @@ survivalUI <- function(id) {
           selectInput(ns("surv_model_type"),
             tagList("Statistical Model", help_tip(paste(
               "Cox Proportional Hazards compares each arm's hazard with the control's",
-              "(Firth's penalised version when an arm has no events). Accelerated",
+              "(Firth's penalized version when an arm has no events, or when one",
+              "arm's events all come before another's). Accelerated",
               "failure time (AFT) reports time ratios, how many times longer an arm",
               "takes to reach the endpoint, and does not assume proportional hazards.",
               "Bayesian Weibull is an AFT model with credible intervals; it runs in",
@@ -40,8 +41,16 @@ survivalUI <- function(id) {
                 "Diagnostics compares them and draws the fit against Kaplan-Meier."))),
               choices = c("Best by AIC" = "auto", "Weibull" = "weibull",
                           "Log-normal" = "lognormal", "Log-logistic" = "loglogistic"),
-              selected = "auto"),
-            selectInput(ns("surv_aft_p_adjust"), "Multiple-comparison correction",
+              selected = "auto")
+          ),
+          # 0.72.0: Cox has the choice too (it was Bonferroni, with no choice);
+          # Holm by default, as on every tab whose comparisons are not from one
+          # model (me_default_p_adjust()).
+          conditionalPanel(ns = ns, "input.surv_model_type != 'bayes'",
+            selectInput(ns("surv_p_adjust"),
+              tagList("Multiple-comparison correction", help_tip(paste(
+                "Over the comparisons of each arm with the control. Holm never",
+                "rejects less than Bonferroni."))),
               choices = c("Holm" = "holm", "Bonferroni" = "bonferroni",
                           "FDR (Benjamini-Hochberg)" = "fdr", "None" = "none"),
               selected = "holm")
@@ -112,6 +121,7 @@ survivalUI <- function(id) {
           title = "Toggle options panel",
           tags$i(class = "fa fa-chevron-left fa-fw"), " Collapse"
         ),
+        uiOutput(ns("stale_banner")),   # R25.35
         tabsetPanel(
           id = ns("surv_results_tabs"),
 
@@ -175,7 +185,7 @@ survivalUI <- function(id) {
                       tags$dd("Animals that never reach the endpoint contribute their last observation day as a censored time. This correctly uses partial information rather than excluding them.")
                     ),
                     p(tags$small(class = "text-muted",
-                      "When an arm has no events, its hazard ratio is estimated with Firth's correction, which stays finite. ",
+                      "When an arm has no events, or one arm's events all come before another's, the hazard ratio is estimated with Firth's correction, which stays finite. ",
                       "If that fit fails, the comparisons come from pairwise log-rank tests."
                     ))
                   )
@@ -196,7 +206,7 @@ survivalUI <- function(id) {
                       tags$dt("HR > 1"),
                       tags$dd("Higher hazard than reference \u2014 animals reach the endpoint faster (worse outcome).")
                     ),
-                    p(strong("Firth's bias-reduced estimation"), " is applied automatically when any group has zero events. Standard Cox partial likelihood produces infinite coefficient estimates in this case; Firth's penalisation regularises them."),
+                    p(strong("Firth's bias-reduced estimation"), " is applied automatically when any group has zero events, or when one group's events all come before another's (a monotone likelihood). Standard Cox partial likelihood produces infinite coefficient estimates in these cases; Firth's penalization keeps them finite."),
                     p(tags$small(class = "text-muted",
                       "The proportional hazards assumption requires that the HR is constant over time. ",
                       "Crossing KM curves indicate a time-varying HR, which violates this assumption \u2014 interpret Cox results with caution in that case."
@@ -246,7 +256,8 @@ survivalUI <- function(id) {
                 "a distribution for the times (Diagnostics compares them).",
                 tags$ul(
                   tags$li(strong("Time_Ratio"), " \u2014 with its 95 % confidence interval (Lower / Upper 95% CI)."),
-                  tags$li(strong("P_Value / P_Adjusted"), " \u2014 Wald test that the time ratio is 1, ",
+                  tags$li(strong("P_Value / P_Adjusted"), " \u2014 test that the time ratio is 1, ",
+                          "with a small-sample t reference (events \u2212 arms degrees of freedom), ",
                           "then corrected over the arms compared with the reference."),
                   tags$li(strong("Median_Predicted"), " \u2014 the arm's median time to the endpoint from the model."),
                   tags$li(strong("Note"), " \u2014 an arm in which no animal reached the endpoint has no ",
@@ -257,7 +268,7 @@ survivalUI <- function(id) {
             conditionalPanel(ns = ns, "input.surv_model_type != 'aft'",
             tab_info(
               strong("Cox proportional hazards model. "),
-              "Hazard Ratios (HR) are computed relative to the reference group. Firth\u2019s bias-reduced method is applied automatically when a group has zero events.",
+              "Hazard Ratios (HR) are computed relative to the reference group. Firth\u2019s bias-reduced method is applied automatically when a group has zero events, or when one group\u2019s events all come before another\u2019s.",
               tags$ul(
                 tags$li(strong("Group"), " \u2014 treatment group name."),
                 tags$li(strong("HR"), " \u2014 Hazard Ratio: the instantaneous risk of the event in this group relative to the reference. HR\u202f<\u202f1 means lower hazard (better survival); HR\u202f>\u202f1 means higher hazard."),
@@ -365,7 +376,8 @@ survivalUI <- function(id) {
                                   "In plot \u2013 top right"    = "inplot_tr",
                                   "In plot \u2013 bottom left"  = "inplot_bl",
                                   "In plot \u2013 bottom right" = "inplot_br"),
-                      selected = "right"
+                      # R25.34: below, where long arm names do not squeeze the curves.
+                      selected = "bottom"
                     ),
                     textInput(ns("surv_plot_title"), "Title",
                               placeholder = "Leave blank for default"),
@@ -383,7 +395,9 @@ survivalUI <- function(id) {
                   ),
                   ctrl_section("surv-scaling", "expand", "Scaling",
                     sliderInput(ns("surv_opt_text_size"), "Text size (pt)",
-                                min = 10, max = 24, value = 16, step = 1)
+                                min = 10, max = 24, value = 16, step = 1),
+                    conditionalPanel(ns = ns, "input.surv_plot_selector == 'km'",
+                      y_range_inputs(ns, "surv_ylim_km"))   # R24.6
                   ),
                   ctrl_section("surv-export", "arrows-alt", "Plot Size / Export",
                     fluidRow(
@@ -435,7 +449,7 @@ survivalUI <- function(id) {
               tags$ul(
                 tags$li(strong("chisq"), " \u2014 Schoenfeld-residual test statistic per covariate, plus a GLOBAL row."),
                 tags$li(strong("df"), " \u2014 degrees of freedom for the test."),
-                tags$li(strong("p"), " \u2014 p-value. < 0.05 in the GLOBAL row means the PH assumption is rejected at the 5 % level.")
+                tags$li(strong("p"), " \u2014 p-value. < 0.05 in the GLOBAL row means the PH assumption is rejected at the 5 % level. A larger p is no evidence against it, not evidence for it: with few events the test has little power.")
               ),
               em("Only available for the standard Cox path. NA for Firth (coxphf) and log-rank fallbacks.")
             ),
@@ -450,7 +464,7 @@ survivalUI <- function(id) {
               "Each panel shows the smoothed Schoenfeld residuals for one ",
               "covariate against transformed survival time. ",
               strong("Flat horizontal smoother around 0 (within the shaded CI band)"),
-              " = PH assumption met for that term. ",
+              " = no sign of a time-varying effect for that term. ",
               strong("Monotonic trend"),
               " = the hazard ratio drifts over time (treatment effect ",
               "strengthens or weakens). ",
@@ -489,9 +503,9 @@ survivalUI <- function(id) {
                 "samples before interpreting results.",
                 tags$ul(
                   tags$li(strong("Rhat"), " \u2014 potential scale-reduction factor; values > 1.01 indicate non-convergence."),
-                  tags$li(strong("Bulk_ESS"), " \u2014 bulk effective sample size; aim for > 400 per chain."),
+                  tags$li(strong("Bulk_ESS"), " \u2014 bulk effective sample size, over all chains; aim for 400 or more (ESS_Adequate)."),
                   tags$li(strong("Tail_ESS"), " \u2014 tail ESS; important for credible interval accuracy."),
-                  tags$li(strong("Converged"), " \u2014 TRUE when R\u0302 \u2264 1.01.")
+                  tags$li(strong("Converged"), " \u2014 TRUE when R\u0302 \u2264 1.01. The table lists the fixed effects, the group-level SDs (such as the cage SD) and the shape, so each is checked.")
                 ),
                 em("If Rhat > 1.01, try increasing iterations or chains before reporting results.")
               ),
@@ -547,6 +561,10 @@ survivalUI <- function(id) {
 #' @keywords internal
 survival_server <- function(id, rv) {
   moduleServer(id, function(input, output, session) {
+
+    # R25.35: a banner when the settings have changed since the results ran.
+    watch_stale_results(input, output, rv, "surv_results", "run_surv_analysis",
+                        sidebar_input_ids(survivalUI(id), id))
 
   
   # D.7: this was an unconditional `rv$surv_results <- NULL`. `rv` is created empty
@@ -795,7 +813,8 @@ survival_server <- function(id, rv) {
       df = data, time_column = time_col, treatment_column = tx_col_surv,
       id_column = id_col_surv, cage_column = cage_col_surv,
       event_column = if (event_src == "column") rv$settings$col_survival_event,
-      volume_column = if (event_src == "volume") pp$vol_col,
+      # R25.11: with an event column too, so empty rows are not observations.
+      volume_column = pp$vol_col,
       volume_limit = if (event_src == "volume") as.numeric(input$surv_vol_threshold %||% 2000),
       removal_reason_column = if (use_deaths) death_spec$column,
       death_reasons = if (use_deaths) reasons_in(death_spec, "death"))
@@ -839,9 +858,11 @@ survival_server <- function(id, rv) {
         ref_group      = ref_group,
         family         = input$surv_bayes_family    %||% "weibull",
         prior_str      = input$surv_prior_strength  %||% "skeptical",
-        n_chains       = as.integer(input$surv_bayes_chains  %||% 4L),
-        n_warmup       = as.integer(input$surv_bayes_warmup  %||% 1000L),
-        n_iter         = as.integer(input$surv_bayes_iter    %||% 500L),
+        # R25.30: the inputs' own limits, kept on the server too.
+        n_chains       = clamp_count(input$surv_bayes_chains, 1, 8, 4),
+        n_warmup       = clamp_count(input$surv_bayes_warmup, 200, 5000, 1000),
+        n_iter         = clamp_count(input$surv_bayes_iter, 200, 5000, 500),
+        seed           = analysis_seed(rv),   # F25.7
         backend        = "rstan",   # R23.3: no backend menu
         event_src      = event_src,
         death_events_added = n_death_events,
@@ -875,7 +896,7 @@ survival_server <- function(id, rv) {
         treatment_column = tx_col_surv, id_column = id_col_surv, cage_column = cage_col_surv,
         dose_column = dose_col_surv, reference_group = ref_group,
         distribution = input$surv_aft_dist %||% "auto",
-        p_adjust_method = input$surv_aft_p_adjust %||% "holm",
+        p_adjust_method = input$surv_p_adjust %||% "holm",
         randomisation_unit = rand_unit)
     } else {
       surv_fun <- "survival_statistics"
@@ -890,6 +911,7 @@ survival_server <- function(id, rv) {
         dose_column = dose_col_surv,
         reference_group = ref_group,
         firth_correction = TRUE,
+        p_adjust_method = input$surv_p_adjust %||% "holm",
         verbose = FALSE
       )
     }
@@ -939,6 +961,9 @@ survival_server <- function(id, rv) {
           conf.int     = TRUE,
           risk.table   = TRUE,
           palette      = if (!is.null(pal)) unname(pal) else NULL,
+          linetype     = "strata",                 # R25.37: not by colour alone
+          legend       = "bottom",                 # R25.34
+          legend.labs  = km_strata_labels(km_fit),
           ggtheme      = ggplot2::theme_classic(),
           title        = "Kaplan-Meier Survival Curves by Treatment",
           legend.title = "Treatment"
@@ -1149,6 +1174,9 @@ survival_server <- function(id, rv) {
   })
 
   # KM plot builder — shared by renderPlot and download handler
+  # R24.6: the KM plot's "Y-axis from / to", debounced while it is typed.
+  surv_y_range <- debounce(reactive(y_range_value(input, "surv_ylim_km")), 600)
+
   km_plot_r <- reactive({
     req(rv$surv_results)
     if (isTRUE(rv$surv_results$error)) return(NULL)
@@ -1167,8 +1195,11 @@ survival_server <- function(id, rv) {
     )
     groups  <- if (!is.null(ordered_grps)) ordered_grps else rv$surv_plot_groups
     pal     <- build_color_vector(input, "surv_color", groups)
-    if (!is.null(pal)) pal <- unname(pal)
-    if (is.null(pal)) pal <- "hue"
+    # In the fit's strata order: without a chosen order the strata are sorted,
+    # while the groups were in data order, so arms took each other's colours.
+    strata  <- km_strata_labels(km_fit)
+    pal <- if (!is.null(pal) && !is.null(strata) && all(strata %in% names(pal)))
+      unname(pal[strata]) else "hue"
 
     x_start       <- if (!is.null(input$surv_km_xstart) && !is.na(input$surv_km_xstart))
                        as.numeric(input$surv_km_xstart) else 0
@@ -1184,13 +1215,15 @@ survival_server <- function(id, rv) {
     xlab_custom   <- trimws(input$surv_plot_xaxis_label  %||% "")
     ylab_custom   <- trimws(input$surv_plot_yaxis_label  %||% "")
     leg_label     <- trimws(input$surv_plot_legend_label %||% "")
-    legend_pos    <- input$surv_opt_legend_pos %||% "right"
+    legend_pos    <- input$surv_opt_legend_pos %||% "bottom"
 
     tryCatch({
       km_obj <- survminer::ggsurvplot(
         km_fit,
         data                  = surv_df,
         palette               = pal,
+        linetype              = "strata",   # R25.37: not by colour alone
+        legend.labs           = km_strata_labels(km_fit),   # not "Treatment=..."
         risk.table            = isTRUE(input$surv_opt_risk_table),
         risk.table.y.text.col = TRUE,
         conf.int              = isTRUE(input$surv_opt_conf_int),
@@ -1218,15 +1251,20 @@ survival_server <- function(id, rv) {
           inplot_tl = c("left","top"),  inplot_tr = c("right","top"),
           inplot_bl = c("left","bottom"), inplot_br = c("right","bottom"),
           c("center","center"))
+        # "inside" with its own coordinates: a numeric legend.position is
+        # deprecated since ggplot2 3.5.0 (R25.45).
         km_obj$plot <- km_obj$plot +
           ggplot2::theme(
-            legend.position      = coord,
+            legend.position      = "inside",
+            legend.position.inside = coord,
             legend.justification = just,
             legend.background    = ggplot2::element_rect(
               fill = scales::alpha("white", 0.8), colour = NA))
       } else {
         km_obj$plot <- km_obj$plot + ggplot2::theme(legend.position = legend_pos)
       }
+      # R24.6: zoom the curves; the x range set above (xlim) is kept.
+      km_obj$plot <- style_plot(km_obj$plot, y_limits = surv_y_range())
       km_obj
     }, error = function(e) rv$surv_results$km_plot)
   })
@@ -1255,7 +1293,18 @@ survival_server <- function(id, rv) {
                    collapse = "\n"))
     }
     if (is.null(rv$surv_results$model)) return("Model not available")
-    paste(capture.output(summary(rv$surv_results$model)), collapse = "\n")
+    # R25.45 (review 2.6): R's print of the model, above the table, showed
+    # unadjusted p-values with significance stars; it is labelled as such,
+    # without the stars.
+    m <- rv$surv_results$model
+    adj <- rv$surv_results$results$P_Adjust_Method[1] %||% "holm"
+    printed <- if (inherits(m, "coxph")) {
+      utils::capture.output(print(summary(m), signif.stars = FALSE))
+    } else utils::capture.output(summary(m))
+    paste(c(sprintf(paste("The fitted model, as R prints it. Its p-values are NOT corrected for",
+                          "multiple comparisons; the table below gives them corrected (%s)."), adj),
+            "", printed),
+          collapse = "\n")
   })
 
   # C-index + PH-check summary panel (frequentist Cox path only).
@@ -1300,10 +1349,15 @@ survival_server <- function(id, rv) {
             sprintf("global cox.zph p = %.4f (< 0.05). ", gp),
             "Inspect the PH Assumption tab for details; reported HRs / CIs may be misleading.")
         } else if (is.finite(gp)) {
-          parts$ph <- shiny::div(class = "alert alert-success",
-            shiny::icon("check-circle"),
-            shiny::strong(" PH assumption OK: "),
-            sprintf("global cox.zph p = %.4f (\u2265 0.05).", gp))
+          # R25.45 (review 2.6): a non-significant test with few events is no
+          # evidence that the hazards are proportional.
+          n_ev <- suppressWarnings(sum(rv$surv_results$survival_data$Event == 1L, na.rm = TRUE))
+          parts$ph <- shiny::div(class = "alert alert-info",
+            shiny::icon("circle-info"),
+            shiny::strong(" No evidence against proportional hazards: "),
+            sprintf("global cox.zph p = %.4f (\u2265 0.05)%s. ", gp,
+                    if (is.finite(n_ev) && n_ev > 0) sprintf(", from %d events", n_ev) else ""),
+            "The test has little power with few events, so this does not show that the hazards are proportional.")
         }
       }
     }
@@ -1322,15 +1376,24 @@ survival_server <- function(id, rv) {
           shiny::tags$thead(shiny::tags$tr(
             shiny::tags$th("Arm"), shiny::tags$th("Cages (arm / reference)"),
             shiny::tags$th("Cage assignments"), shiny::tags$th("p (unadjusted)"),
-            shiny::tags$th("Smallest attainable p"))),
+            shiny::tags$th("Smallest attainable p"),
+            shiny::tags$th("Smallest after correction"))),
           shiny::tags$tbody(lapply(seq_len(nrow(cp)), function(i) shiny::tags$tr(
             shiny::tags$td(cp$Group[i]),
             shiny::tags$td(sprintf("%d / %d", cp$Cages_Treated[i], cp$Cages_Reference[i])),
             shiny::tags$td(paste0(format(cp$Assignments[i], big.mark = ","),
                                   if (isTRUE(cp$Exact[i])) " (all enumerated)" else " (sampled)")),
             shiny::tags$td(format_pval(cp$P_Value[i])),
-            shiny::tags$td(signif(cp$Min_Attainable_P[i], 3))))))
+            shiny::tags$td(signif(cp$Min_Attainable_P[i], 3)),
+            # R25.23: the floor after the multiplicity correction.
+            shiny::tags$td(if (is.null(cp$Min_Attainable_P_Adjusted)) ""
+                           else signif(cp$Min_Attainable_P_Adjusted[i], 3))))))
       )
+    }
+    # R25.2: why Firth's correction was used.
+    if (!is.null(rv$surv_results$firth_reason)) {
+      parts$firth_reason <- shiny::div(class = "alert alert-info",
+        shiny::icon("circle-info"), " ", rv$surv_results$firth_reason)
     }
     if (!is.null(rv$surv_results$cage_caveat)) {
       parts$cage_caveat <- shiny::div(class = "alert alert-warning",

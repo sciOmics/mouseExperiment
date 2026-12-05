@@ -55,11 +55,11 @@ make_mcmc_diagnostics <- function(posterior_summary_df, total_draws = NULL) {
 #'     is struggling to explore the typical set.
 #' }
 #'
-#' \code{clean = TRUE} iff there are no divergences and E-BFMI \eqn{\ge} 0.3.
-#' Max-treedepth hits are reported but deliberately excluded: hitting the limit
-#' makes sampling slow, not wrong, so a run that is merely inefficient should not
-#' be flagged as untrustworthy. (The documentation previously claimed all three
-#' were required, which the code has never done — R16.1.)
+#' \code{clean = TRUE} iff there are no divergences, E-BFMI \eqn{\ge} 0.3, and
+#' at most 10 % of iterations hit the maximum treedepth. A few hits make
+#' sampling slow, not wrong; saturation (1,210 and 1,998 of 2,000 iterations
+#' in CODE_REVIEW.md R25.6, with Rhat 1.57 and an effective sample size of 7
+#' in the second) means the sampler did not explore the posterior.
 #'
 #' Returns a one-row data frame so it can be displayed in a dashboard table
 #' alongside the per-parameter diagnostics.
@@ -136,8 +136,9 @@ make_nuts_diagnostics <- function(model) {
     }
   }, error = function(e) NA_real_)
 
+  saturated <- is.finite(n_maxtd) && length(td) > 0 && n_maxtd > 0.1 * length(td)   # R25.6
   clean_flag <- isTRUE(n_div == 0L) &&
-                isTRUE(is.finite(ebfmi) && ebfmi >= 0.3)
+                isTRUE(is.finite(ebfmi) && ebfmi >= 0.3) && !saturated
 
   data.frame(
     n_divergent     = n_div,
@@ -184,7 +185,7 @@ bayes_prior_params <- function(prior_strength) {
 #'
 #' \code{cmdstanr} is the actively-maintained Stan interface (3–10× faster
 #' compilation, better diagnostic reporting) and is the recommended backend
-#' for production / VPS use.
+#' for a server.
 #' @noRd
 resolve_brms_backend <- function(backend = c("rstan", "cmdstanr")) {
   backend <- match.arg(backend)
@@ -889,6 +890,27 @@ me_model_cache_write <- function(key, template) {
   invisible(isTRUE(ok))
 }
 
+#' How many processes a brms fit's chains run in (R25.45)
+#'
+#' One per chain, as before, unless fewer are set: the option
+#' `mouseExperiment.cores`, the environment variable `MOUSEEXPERIMENT_CORES`,
+#' or the option `mc.cores` (which brms itself reads). A shared server sets
+#' one of them so that each fit takes no more than its share; `cores = chains`
+#' was fixed.
+#' @param chains Number of chains.
+#' @noRd
+#' @keywords internal
+me_brm_cores <- function(chains) {
+  pick <- function(x) {
+    x <- suppressWarnings(as.integer(x))
+    if (length(x) == 1L && !is.na(x) && x >= 1L) x
+  }
+  n <- pick(getOption("mouseExperiment.cores")) %||%
+       pick(Sys.getenv("MOUSEEXPERIMENT_CORES", "")) %||%
+       pick(getOption("mc.cores")) %||% as.integer(chains)
+  as.integer(max(1L, min(as.integer(chains), n)))
+}
+
 #' Fit a brms model, reusing a compiled model with the same Stan code
 #'
 #' Options: `mouseExperiment.cache_compiled_models` (default TRUE),
@@ -902,7 +924,8 @@ me_model_cache_write <- function(key, template) {
 #' @keywords internal
 me_brm <- function(formula, data, prior, stanvars = NULL, family = NULL,
                    chains = 4L, iter = 1500L, warmup = 1000L, seed = 42L,
-                   backend = "rstan", silent = 2L, refresh = 0L) {
+                   backend = "rstan", silent = 2L, refresh = 0L,
+                   control = list(adapt_delta = 0.95)) {
   family  <- if (is.null(family)) stats::gaussian() else family
   caching <- isTRUE(getOption("mouseExperiment.cache_compiled_models", TRUE))
   key <- if (caching) tryCatch({
@@ -920,8 +943,9 @@ me_brm <- function(formula, data, prior, stanvars = NULL, family = NULL,
   if (!is.null(template)) {
     fit <- tryCatch(suppressMessages(stats::update(
       template, newdata = data, prior = prior, stanvars = stanvars,
-      recompile = FALSE, chains = chains, cores = chains, iter = iter,
-      warmup = warmup, seed = seed, silent = silent, refresh = refresh)),
+      recompile = FALSE, chains = chains, cores = me_brm_cores(chains), iter = iter,
+      warmup = warmup, seed = seed, silent = silent, refresh = refresh,
+      control = control)),
       error = function(e) NULL)
     if (inherits(fit, "brmsfit")) {
       attr(fit, "me_model_reused") <- TRUE
@@ -932,22 +956,110 @@ me_brm <- function(formula, data, prior, stanvars = NULL, family = NULL,
     if (isTRUE(entry$from_disk)) unlink(file.path(me_model_cache_dir(), paste0(key, ".rds")))
   }
 
-  fit <- brms::brm(formula = formula, data = data, family = family,
-                   prior = prior, stanvars = stanvars, sample_prior = "yes",
-                   chains = chains, cores = chains, iter = iter,
-                   warmup = warmup, seed = seed, backend = backend,
-                   silent = silent, refresh = refresh)
+  fit <- tryCatch(
+    brms::brm(formula = formula, data = data, family = family,
+              prior = prior, stanvars = stanvars, sample_prior = "yes",
+              chains = chains, cores = me_brm_cores(chains), iter = iter,
+              warmup = warmup, seed = seed, backend = backend,
+              silent = silent, refresh = refresh, control = control),
+    error = function(e) {
+      # A compile that fails for a known clash of versions says what to do,
+      # not "invalid connection" or a page of compiler output.
+      if (identical(backend, "rstan") && is_stan_compile_error(e) && stan_eigen_clash())
+        stop(stan_eigen_clash_condition(e))
+      stop(e)
+    })
   if (!is.null(key)) me_model_cache_put(key, fit, disk = identical(backend, "rstan"))
   attr(fit, "me_model_reused") <- FALSE
   fit
 }
 
+#' Do the installed RcppEigen and StanHeaders break every rstan compile?
+#'
+#' RcppEigen 0.5.0.1-1 (CRAN, 2026-12-03) brings Eigen 5. With StanHeaders
+#' 2.32.10, no rstan model compiles: its Eigen plugins use the macro
+#' `EIGEN_EMPTY_STRUCT_CTOR`, which Eigen 5 removed. StanHeaders 2.39.1.1
+#' defines the macro. On Linux (x86_64, gcc: CI on 2026-12-04) it still fails,
+#' in Stan's sampler code (`dense_e_metric.hpp`); on an Apple silicon Mac it
+#' compiles. The check runs only after a compile has failed, so where the pair
+#' works it never fires. cmdstanr is not affected: CmdStan has its own Eigen.
+#'
+#' The upper bound is the newest StanHeaders known to fail, so a StanHeaders
+#' release turns the check off. If that release still fails, the compiler's
+#' error comes through as before; the bound is raised then.
+#' @param rcppeigen,stanheaders The installed versions, or NULL.
+#' @return TRUE when the two installed versions clash.
+#' @noRd
+#' @keywords internal
+stan_eigen_clash <- function(
+    rcppeigen = tryCatch(utils::packageVersion("RcppEigen"), error = function(e) NULL),
+    stanheaders = tryCatch(utils::packageVersion("StanHeaders"), error = function(e) NULL)) {
+  if (is.null(rcppeigen) || is.null(stanheaders)) return(FALSE)
+  package_version(rcppeigen) >= "0.5.0" && package_version(stanheaders) <= "2.39.1.1"
+}
+
+#' Did a brms fit fail while rstan compiled its model?
+#'
+#' rstan reports a failed compile in one of two ways: `compileCode()` with the
+#' compiler's output, or, when its output sink is closed while unwinding,
+#' `sink()`'s "invalid connection".
+#' @param e A condition.
+#' @noRd
+#' @keywords internal
+is_stan_compile_error <- function(e) {
+  txt <- paste(c(conditionMessage(e), deparse(conditionCall(e))), collapse = " ")
+  grepl("compil|invalid connection|EIGEN_", txt, ignore.case = TRUE)
+}
+
+#' The repository snapshot that has RcppEigen 0.3.4.0.2 for every platform
+#' (binaries for Windows and macOS, the source for Linux): the day before
+#' 0.5.0.1-1 was published.
+#' @noRd
+STAN_EIGEN_FIX_REPO <- "https://packagemanager.posit.co/cran/2026-12-02"
+
+#' What to do about the RcppEigen and StanHeaders clash, in plain words
+#'
+#' The package's form names the cmdstanr backend; the dashboard's form does not
+#' (the dashboard always uses rstan) and has no line breaks.
+#' @param dashboard TRUE for the dashboard's form.
+#' @noRd
+#' @keywords internal
+stan_eigen_clash_message <- function(dashboard = FALSE) {
+  ver <- function(p) tryCatch(as.character(utils::packageVersion(p)), error = function(e) "?")
+  install <- sprintf('install.packages("RcppEigen", repos = "%s")', STAN_EIGEN_FIX_REPO)
+  cause <- paste0(
+    "Your data are not the cause: on this computer, RcppEigen ", ver("RcppEigen"),
+    " does not work with StanHeaders ", ver("StanHeaders"),
+    ", which rstan uses to compile every model.")
+  if (isTRUE(dashboard))
+    return(paste0(
+      "The Bayesian model could not be compiled. ", cause,
+      " To fix it, install RcppEigen 0.3.4.0.2 (the release before 0.5): run ",
+      install, " in R, then restart R and the dashboard. ",
+      "The frequentist models are not affected."))
+  paste0(
+    "The Bayesian model could not be compiled. ", cause, "\n",
+    "To fix it, install RcppEigen 0.3.4.0.2 (the release before 0.5), then restart R:\n",
+    "  ", install, "\n",
+    "Or fit with backend = \"cmdstanr\", which has its own copy of Eigen. ",
+    "Frequentist analyses are not affected. Until a StanHeaders release fixes this, ",
+    "keep RcppEigen at 0.3.4.0.2 when you update packages.")
+}
+
+#' The error a failed compile becomes when the versions clash
+#' @param parent The original error.
+#' @noRd
+#' @keywords internal
+stan_eigen_clash_condition <- function(parent) {
+  structure(
+    class = c("mouseExperiment_stan_eigen_clash", "error", "condition"),
+    list(message = stan_eigen_clash_message(), call = NULL, parent = parent))
+}
+
 #' @noRd
 #' @keywords internal
 me_model_cache_put <- function(key, fit, disk = FALSE) {
-  template <- fit
-  # The compiled model is all a later update() needs; the draws are dropped.
-  template$fit@sim$samples <- NULL
+  template <- me_model_template(fit)
   assign(key, list(template = template, cached_at = Sys.time()),
          envir = .me_model_cache)
   if (isTRUE(disk)) me_model_cache_write(key, template)   # R23.29
@@ -960,6 +1072,67 @@ me_model_cache_put <- function(key, fit, disk = FALSE) {
        envir = .me_model_cache)
   }
   invisible(NULL)
+}
+
+#' A cached model without the study it was fitted to
+#'
+#' CODE_REVIEW.md R25.7: the cached fit dropped only the draws. It kept the
+#' data (every row: volume, arm, day, animal key, cage), the animal and cage
+#' names again in `ranef`, `basis` and the parameter names, and the fitting
+#' function's frame in the formula's environment. On the server the cache is a
+#' volume that outlives deploys, so users' studies stayed on disk. A later fit
+#' needs only the compiled model and the model's structure: `update(newdata =)`
+#' rebuilds everything else from the new data, with identical draws.
+#'
+#' @param fit A brmsfit.
+#' @return The brmsfit, with two placeholder rows for data, no draws, no
+#'   parameter names, levels, basis or stanvars, and formula environments set to
+#'   the base environment.
+#' @noRd
+me_model_template <- function(fit) {
+  t <- fit
+  t$fit@sim$samples <- NULL
+  t$fit@sim$fnames_oi <- character(0)
+  t$fit@inits <- list()
+  # Two placeholder rows of the same column types: no value, label or level
+  # from the study.
+  d <- fit$data
+  t$data <- as.data.frame(lapply(d, function(x) {
+    if (is.factor(x)) factor(c("a", "b"))
+    else if (is.character(x)) c("a", "b")
+    else if (is.logical(x)) c(FALSE, TRUE)
+    else if (is.numeric(x)) c(0, 1)
+    else x[1:2]
+  }), stringsAsFactors = FALSE, optional = TRUE)
+  t$basis <- NULL
+  t$stanvars <- NULL
+  if (!is.null(t$ranef)) {
+    attr(t$ranef, "levels") <- NULL
+    t$ranef <- me_strip_env(t$ranef)
+  }
+  # The priors name the arms in their coefficients ("b_TreatmentDrug A"); a
+  # later fit passes its own priors.
+  if (is.data.frame(t$prior) && "coef" %in% names(t$prior)) {
+    t$prior$coef <- ""
+    t$prior <- t$prior[!duplicated(t$prior[setdiff(names(t$prior), "prior")]), , drop = FALSE]
+  }
+  t$formula <- me_strip_env(t$formula)
+  t
+}
+
+#' Formulas without their environments, recursively
+#' @noRd
+me_strip_env <- function(x) {
+  if (inherits(x, "formula")) {
+    environment(x) <- baseenv()
+    return(x)
+  }
+  if (is.list(x)) {
+    a <- attributes(x)
+    x <- lapply(x, me_strip_env)
+    attributes(x) <- a
+  }
+  x
 }
 
 #' Empty the compiled-model cache
@@ -1069,6 +1242,31 @@ bayes_term_labels <- function(par, arms, factor_name = "Treatment") {
     p[hit] <- lab[p[hit]]
     paste(p, collapse = " \u00d7 ")
   }, character(1L))
+}
+
+#' Every parameter a convergence check should cover (R25.45)
+#'
+#' The fixed effects (`bayes_fixed_summary()`), then each group-level SD and
+#' correlation ("Cage: sd(Intercept)") and the family's own parameters
+#' (sigma, shape). "Converged" covered the fixed effects only, while the
+#' lowest ESS of a fit was often the cage SD (review 2.7.4).
+#' @param model A brmsfit.
+#' @param arms The arm labels.
+#' @return The columns make_mcmc_diagnostics() reads.
+#' @noRd
+bayes_diagnostic_summary <- function(model, arms) {
+  keep <- c("Parameter", "Rhat", "Bulk_ESS", "Tail_ESS")
+  fx <- bayes_fixed_summary(model, arms)[, keep, drop = FALSE]
+  s <- tryCatch(summary(model), error = function(e) NULL)
+  part <- function(df, prefix = "") {
+    if (is.null(df) || !nrow(df) || !all(keep[-1] %in% names(df))) return(NULL)
+    data.frame(Parameter = paste0(prefix, rownames(df)), df[, keep[-1], drop = FALSE],
+               stringsAsFactors = FALSE, row.names = NULL)
+  }
+  re <- if (!is.null(s$random)) do.call(rbind, lapply(names(s$random), function(g)
+    part(as.data.frame(s$random[[g]]), paste0(g, ": "))))
+  sp <- if (!is.null(s$spec_pars)) part(as.data.frame(s$spec_pars))
+  rbind(fx, re, sp)
 }
 
 #' A brms fit's fixed-effects summary, with readable terms

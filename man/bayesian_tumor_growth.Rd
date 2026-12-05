@@ -32,6 +32,7 @@ bayesian_tumor_growth(
   necrotic_column = NULL,
   necrotic_handling = c("exclude", "covariate", "none"),
   backend = c("rstan", "cmdstanr"),
+  control = list(adapt_delta = 0.95),
   priors = NULL,
   mcmc = NULL,
   volume_units = c("mm3", "cm3"),
@@ -147,9 +148,14 @@ reactively from the stored model object (e.g. in Shiny).}
 \code{"cmdstanr"} is 3-10x faster to compile and produces better
 diagnostic reporting but requires the \pkg{cmdstanr} package plus a
 working CmdStan toolchain (install via
-\code{cmdstanr::install_cmdstan()}). Recommended for production use
-on the VPS; the default keeps \pkg{rstan} so the function works
-out-of-the-box.}
+\code{cmdstanr::install_cmdstan()}). Recommended for a server; the
+default keeps \pkg{rstan} so the function works out-of-the-box.}
+
+\item{control}{Passed to Stan's sampler through brms (CODE_REVIEW.md
+R25.27). The default raises \code{adapt_delta} from 0.8 to 0.95, which
+removes most divergent transitions in these small hierarchical models at
+the cost of slower sampling; \code{list(adapt_delta = 0.99,
+  max_treedepth = 12)} goes further.}
 
 \item{priors}{Optional \code{\link{tg_priors}()} configuration object.
 When supplied, its fields override the individual \code{prior_*}
@@ -169,9 +175,18 @@ a zero volume on the log scale (default 2 mm3).}
 A named list:
 \describe{
 \item{\code{model}}{\code{brmsfit} object, or \code{NULL} when
-\code{return_model = FALSE}.}
+\code{return_model = FALSE}. It is fitted on days from the first study
+day (CODE_REVIEW.md R25.6): subtract \code{day_offset} from a study
+day before predicting from it.}
+\item{\code{day_offset}}{The first study day, subtracted from the days
+before fitting, so the treatment main effects (and their prior) refer to
+the first study day, when the arms were randomised alike.}
 \item{\code{model_type_used}}{Character \code{"bayes_tg"}.}
 \item{\code{transform_used}}{Transformation applied.}
+\item{\code{cage_rate_caveat}}{When each cage holds one arm: the statement
+that the model assumes cages do not differ in growth rate (it has no
+cage growth rates; CODE_REVIEW.md R25.17), and what to do if they may.
+NULL otherwise.}
 \item{\code{summary}}{Named list of analysis metadata (analysis_type,
 data_description, model_specification, methods).}
 \item{\code{posterior_summary}}{Data frame of fixed-effect posterior

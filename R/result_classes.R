@@ -10,6 +10,8 @@
     title = function(x) paste0("Tumour growth (", switch(x$model_type_used %||% "lme4",
                                  lme4 = "LME4", auc = "AUC", x$model_type_used), ")"),
     tables = c(anova = "ANOVA", pairwise_comparisons = "Comparisons",
+               growth_rate_estimates = "Growth rate by arm",
+               level_comparisons = "Volume at the mean study day",
                treatment_effects = "Treatment effects"),
     about = function(x) c(if (!is.null(x$transform_used)) paste("Transform:", x$transform_used),
                           if (!is.null(x$p_adjust_method_used))
@@ -65,7 +67,8 @@
     tables = c(power_table = "Power by N per group")),
   me_permutation = list(
     title = function(x) "Randomisation test of the treatment x time interaction",
-    tables = character(0),
+    # R24.2: each arm against the reference, when there was one.
+    tables = c(by_arm = "Each arm against the reference: those two arms' units only, Holm-adjusted"),
     about = function(x) c(sprintf("p = %s (%s, %d permutations of %d %s units)",
                                   format(signif(x$p_value, 3)), x$method %||% "",
                                   as.integer(x$n_perm %||% NA), as.integer(x$n_units %||% NA),

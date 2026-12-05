@@ -332,3 +332,61 @@ window_display_table <- function(w, reference = NULL) {
                                         w$Tolerability),
     check.names = FALSE, stringsAsFactors = FALSE)
 }
+
+#' A cage design in words, for summaries (R25.45, review 6.6)
+#'
+#' The summaries printed the code ("Detected design: nested_replicated").
+#' @param x A structure from `classify_cage_structure()`.
+#' @keywords internal
+pretty_cage_structure <- function(x) {
+  switch(x %||% "",
+    none = "no cages, or one cage for all animals",
+    crossed = "cages hold animals of more than one arm",
+    nested_replicated = "each cage holds one arm, and each arm has two or more cages",
+    nested_confounded = "each cage holds one arm, and some arms have a single cage",
+    x %||% "")
+}
+
+#' A comparison family in words, for summaries (R25.45, review 6.6)
+#' @param x `"vs_reference"`, `"all_pairs"` or `"custom"`.
+#' @param reference The reference arm.
+#' @keywords internal
+pretty_family <- function(x, reference = NULL) {
+  switch(x %||% "",
+    vs_reference = if (length(reference) == 1L && nzchar(reference))
+                     paste("each arm against", reference) else "each arm against the reference",
+    all_pairs = "every pair of arms",
+    custom = "the chosen pairs of arms",
+    x %||% "")
+}
+
+#' The comparisons table without its repeated columns, for the screen
+#'
+#' R25.45 (review 6.6): the Comparisons table had 19 columns. `p.value` (from
+#' emmeans) repeated `P_Value_Adjusted` or `P_Value_Raw`, the adjusted interval
+#' repeated `lower.CL`/`upper.CL`, and four columns held one value each (the
+#' family, the method, its scope, the interval's adjustment). The repeats are
+#' dropped and the one-value columns go to a note under the title. The
+#' downloads keep every column.
+#' @param df The comparisons table.
+#' @return list(table, note).
+#' @keywords internal
+compact_comparisons <- function(df) {
+  same <- function(a, b) a %in% names(df) && b %in% names(df) &&
+    isTRUE(all.equal(suppressWarnings(as.numeric(df[[a]])), suppressWarnings(as.numeric(df[[b]])),
+                     check.attributes = FALSE))
+  drop <- character(0)
+  if (same("p.value", "P_Value_Adjusted") || same("p.value", "P_Value_Raw")) drop <- c(drop, "p.value")
+  if (same("CI_Adjusted_Lower", "lower.CL") && same("CI_Adjusted_Upper", "upper.CL"))
+    drop <- c(drop, "CI_Adjusted_Lower", "CI_Adjusted_Upper")
+  meta <- intersect(c("Adjust_Scope", "CI_Adjustment", "Comparison_Family", "P_Adjust_Method"), names(df))
+  meta <- meta[vapply(meta, function(m) length(unique(df[[m]])) == 1L, logical(1))]
+  note <- character(0)
+  if ("Adjust_Scope" %in% meta) note <- c(note, as.character(df$Adjust_Scope[1]))
+  if ("CI_Adjustment" %in% meta && !"CI_Adjusted_Lower" %in% drop)
+    note <- c(note, paste("Adjusted intervals:", df$CI_Adjustment[1]))
+  else if ("CI_Adjustment" %in% meta)
+    note <- c(note, paste("Intervals adjusted:", df$CI_Adjustment[1]))
+  list(table = df[, setdiff(names(df), c(drop, meta)), drop = FALSE],
+       note = paste(note, collapse = ". "))
+}

@@ -20,12 +20,18 @@
 #' @param point_size Size of the individual-observation points. Default 2.
 #' @param volume_units Units for the y-axis label: "mm3" (default), "cm3", or
 #'   \code{NULL} for no unit.
+#' @param facet_by_arm Boolean. One panel per arm, with each animal's curve in
+#'   its arm's panel and the arm's mean line (a "spider plot"). The panels
+#'   share their axes, so arms can be compared. Default FALSE.
 #'
 #' @return A ggplot of tumor growth curves colored by treatment group
 #' @export
 #'
 #' @examples
 #' plot_tumor_growth(master_synthetic_data, necrotic_column = "Necrotic")
+#'
+#' # A spider plot: one panel per arm
+#' plot_tumor_growth(master_synthetic_data, facet_by_arm = TRUE)
 #'
 #' # One agent's dose series, labelled by dose
 #' plot_tumor_growth(
@@ -41,7 +47,8 @@ plot_tumor_growth <- function(df, volume_column = "Volume", time_column = "Day",
                              group_summary_line = TRUE,
                              necrotic_column = NULL,
                              point_size = 2,
-                             volume_units = "mm3") {
+                             volume_units = "mm3",
+                             facet_by_arm = FALSE) {
   
   # Input validation — cage_column is optional
   req_cols <- c(volume_column, time_column, treatment_column, id_column)
@@ -79,21 +86,24 @@ plot_tumor_growth <- function(df, volume_column = "Volume", time_column = "Day",
     NULL
   }
 
-  # Create a composite group identifier based on Treatment (and Dose if available)
+  # Create a composite group identifier based on Treatment (and Dose if available).
+  # R25.13: the plot's own columns have names a study file does not use; it
+  # wrote the composite label into `Group`, the user's treatment column when
+  # it is named Group, and every point lost its arm (legend "NA").
   if (!is.null(dose_column)) {
     # Create a group identifier combining Treatment and Dose
-    plot_df$Group <- paste(plot_df[[treatment_column]], plot_df[[dose_column]], sep = " - Dose: ")
+    plot_df$.me_group <- paste(plot_df[[treatment_column]], plot_df[[dose_column]], sep = " - Dose: ")
   } else {
     # Use Treatment as the group identifier
-    plot_df$Group <- plot_df[[treatment_column]]
+    plot_df$.me_group <- plot_df[[treatment_column]]
   }
   
   # Create a composite mouse identifier based on Cage, Treatment, ID (and Dose if available)
   if (!is.null(dose_column)) {
-    plot_df$Mouse_ID <- paste(plot_df[[cage_column]], plot_df[[treatment_column]], 
+    plot_df$.me_mouse <- paste(plot_df[[cage_column]], plot_df[[treatment_column]], 
                              plot_df[[dose_column]], plot_df[[id_column]], sep = "_")
   } else {
-    plot_df$Mouse_ID <- paste(plot_df[[cage_column]], plot_df[[treatment_column]], 
+    plot_df$.me_mouse <- paste(plot_df[[cage_column]], plot_df[[treatment_column]], 
                              plot_df[[id_column]], sep = "_")
   }
   
@@ -103,23 +113,23 @@ plot_tumor_growth <- function(df, volume_column = "Volume", time_column = "Day",
     # Build ordered levels by iterating over treatment levels in order.
     if (!is.null(tx_levels)) {
       ordered_grp_levels <- unique(unlist(lapply(tx_levels, function(tx) {
-        sort(unique(plot_df$Group[as.character(plot_df[[treatment_column]]) == tx]))
+        sort(unique(plot_df$.me_group[as.character(plot_df[[treatment_column]]) == tx]))
       })))
-      plot_df$Group <- factor(plot_df$Group, levels = ordered_grp_levels)
+      plot_df$.me_group <- factor(plot_df$.me_group, levels = ordered_grp_levels)
     } else {
-      plot_df$Group <- factor(plot_df$Group)
+      plot_df$.me_group <- factor(plot_df$.me_group)
     }
   } else {
     # Non-dose path: apply treatment levels directly (Group == treatment column values).
     if (!is.null(tx_levels)) {
-      plot_df$Group <- factor(plot_df$Group, levels = tx_levels)
+      plot_df$.me_group <- factor(plot_df$.me_group, levels = tx_levels)
     } else {
-      plot_df$Group <- factor(plot_df$Group)
+      plot_df$.me_group <- factor(plot_df$.me_group)
     }
   }
   
   # Add an Extrapolated flag column that will be used later
-  plot_df$Extrapolated <- FALSE
+  plot_df$.me_extrapolated <- FALSE
   
   # Extrapolate missing volumes for mice that have died if requested
   if (extrapolate_volumes) {
@@ -131,7 +141,7 @@ plot_tumor_growth <- function(df, volume_column = "Volume", time_column = "Day",
     plot_with_extrap <- plot_df  # Start with the original data
     
     # Get unique mouse identifiers
-    unique_mice <- unique(plot_df$Mouse_ID)
+    unique_mice <- unique(plot_df$.me_mouse)
     
     # Handle extrapolation_points parameter
     using_all_points <- identical(extrapolation_points, "all")
@@ -149,7 +159,7 @@ plot_tumor_growth <- function(df, volume_column = "Volume", time_column = "Day",
     # Loop through each mouse
     for (mouse_id in unique_mice) {
       # Get this mouse's data
-      mouse_data <- plot_df[plot_df$Mouse_ID == mouse_id, ]
+      mouse_data <- plot_df[plot_df$.me_mouse == mouse_id, ]
       
       # Check if this mouse died (has Survival_Censor = 1)
       if (any(mouse_data[[event_column]] == 1)) {
@@ -266,7 +276,7 @@ plot_tumor_growth <- function(df, volume_column = "Volume", time_column = "Day",
             # Update the new row with extrapolated data
             new_row[[time_column]] <- future_day
             new_row[[volume_column]] <- extrapolated_volume
-            new_row$Extrapolated <- TRUE
+            new_row$.me_extrapolated <- TRUE
             
             extrap_rows[[i]] <- new_row
           }
@@ -283,24 +293,24 @@ plot_tumor_growth <- function(df, volume_column = "Volume", time_column = "Day",
   # Base plot with individual growth curves — non-extrapolated points only
   # fill = Group is included so that dual-fill shapes (e.g. pch 25, down-triangle)
   # render correctly when scale_fill_manual is added externally.
-  plot <- ggplot2::ggplot(plot_df, ggplot2::aes(x = .data[[time_column]], y = .data[[volume_column]], group = Mouse_ID)) +
+  plot <- ggplot2::ggplot(plot_df, ggplot2::aes(x = .data[[time_column]], y = .data[[volume_column]], group = .me_mouse)) +
     ggplot2::geom_line(
-      data = ~ subset(., !Extrapolated),
-      ggplot2::aes(color = Group), alpha = 0.5, linewidth = 0.5
+      data = ~ subset(., !.me_extrapolated),
+      ggplot2::aes(color = .me_group), alpha = 0.5, linewidth = 0.5
     ) +
     ggplot2::geom_point(
-      data = ~ subset(., !Extrapolated),
-      ggplot2::aes(color = Group, fill = Group, shape = Group), alpha = 0.5, size = point_size
+      data = ~ subset(., !.me_extrapolated),
+      ggplot2::aes(color = .me_group, fill = .me_group, shape = .me_group), alpha = 0.5, size = point_size
     )
   
   # If extrapolation was done, mark extrapolated points differently
   if (extrapolate_volumes) {
-    extrapolated_points <- plot_df[plot_df$Extrapolated == TRUE, ]
+    extrapolated_points <- plot_df[plot_df$.me_extrapolated == TRUE, ]
     if (nrow(extrapolated_points) > 0) {
       # Include each mouse's last real point so the dashed line connects to the observed data
-      mice_with_extrap <- unique(extrapolated_points$Mouse_ID)
+      mice_with_extrap <- unique(extrapolated_points$.me_mouse)
       last_real_points <- do.call(rbind, lapply(mice_with_extrap, function(mid) {
-        real_pts <- plot_df[plot_df$Mouse_ID == mid & !plot_df$Extrapolated, ]
+        real_pts <- plot_df[plot_df$.me_mouse == mid & !plot_df$.me_extrapolated, ]
         if (nrow(real_pts) == 0) return(NULL)
         real_pts[which.max(real_pts[[time_column]]), ]
       }))
@@ -309,14 +319,14 @@ plot_tumor_growth <- function(df, volume_column = "Volume", time_column = "Day",
       plot <- plot + 
         ggplot2::geom_point(
           data = extrapolated_points,
-          ggplot2::aes(x = .data[[time_column]], y = .data[[volume_column]], color = Group),
+          ggplot2::aes(x = .data[[time_column]], y = .data[[volume_column]], color = .me_group),
           shape = 1,  # hollow circle
           alpha = 0.7,
           size = point_size
         ) +
         ggplot2::geom_line(
           data = extrap_line_data,
-          ggplot2::aes(x = .data[[time_column]], y = .data[[volume_column]], color = Group, group = Mouse_ID),
+          ggplot2::aes(x = .data[[time_column]], y = .data[[volume_column]], color = .me_group, group = .me_mouse),
           linetype = "dashed",
           alpha = 0.5,
           linewidth = 0.5
@@ -331,7 +341,7 @@ plot_tumor_growth <- function(df, volume_column = "Volume", time_column = "Day",
   if (!is.null(necrotic_column) && necrotic_column %in% colnames(plot_df)) {
     necrotic_flag <- tolower(as.character(plot_df[[necrotic_column]])) %in%
       c("y", "yes", "1", "true")
-    necrotic_pts <- plot_df[necrotic_flag & !plot_df$Extrapolated, ]
+    necrotic_pts <- plot_df[necrotic_flag & !plot_df$.me_extrapolated, ]
     if (nrow(necrotic_pts) > 0) {
       plot <- plot +
         ggplot2::geom_point(
@@ -354,38 +364,45 @@ plot_tumor_growth <- function(df, volume_column = "Volume", time_column = "Day",
   # day at least half its animals, and at least 3, are measured -- the
   # evaluable-day rule of the analyses -- and the caption says so.
   if (group_summary_line) {
-    meas <- plot_df[!plot_df$Extrapolated & is.finite(plot_df[[volume_column]]), , drop = FALSE]
-    enrolled <- tapply(meas$Mouse_ID, meas$Group, function(x) length(unique(x)))
-    mean_df <- do.call(rbind, lapply(split(meas, list(meas$Group, meas[[time_column]]), drop = TRUE),
-      function(g) data.frame(Group = g$Group[1], Day = g[[time_column]][1],
+    meas <- plot_df[!plot_df$.me_extrapolated & is.finite(plot_df[[volume_column]]), , drop = FALSE]
+    enrolled <- tapply(meas$.me_mouse, meas$.me_group, function(x) length(unique(x)))
+    mean_df <- do.call(rbind, lapply(split(meas, list(meas$.me_group, meas[[time_column]]), drop = TRUE),
+      function(g) data.frame(.me_group = g$.me_group[1], Day = g[[time_column]][1],
                              Mean = mean(g[[volume_column]]),
-                             N = length(unique(g$Mouse_ID)), stringsAsFactors = FALSE)))
+                             N = length(unique(g$.me_mouse)), stringsAsFactors = FALSE)))
     if (!is.null(mean_df) && nrow(mean_df)) {
-      need <- pmax(pmin(3, enrolled[as.character(mean_df$Group)]),
-                   ceiling(0.5 * enrolled[as.character(mean_df$Group)]))
+      need <- pmax(pmin(3, enrolled[as.character(mean_df$.me_group)]),
+                   ceiling(0.5 * enrolled[as.character(mean_df$.me_group)]))
       ok <- mean_df$N >= need
       # Only up to the first day an arm falls short: later days are survivors.
-      o <- order(mean_df$Group, mean_df$Day)
+      o <- order(mean_df$.me_group, mean_df$Day)
       mean_df <- mean_df[o, ]
       ok <- ok[o]
-      ok <- unlist(lapply(split(ok, mean_df$Group), cumprod), use.names = FALSE) == 1L
+      ok <- unlist(lapply(split(ok, mean_df$.me_group), cumprod), use.names = FALSE) == 1L
       if (any(!ok)) {
         captions <- c(captions, paste(
           "Mean lines end once fewer than half of an arm's animals (or fewer than 3)",
           "are still measured; after that the survivors' mean understates growth."))
       }
       mean_df <- mean_df[ok, , drop = FALSE]
-      if (is.factor(plot_df$Group)) mean_df$Group <- factor(mean_df$Group, levels = levels(plot_df$Group))
+      if (is.factor(plot_df$.me_group)) mean_df$.me_group <- factor(mean_df$.me_group, levels = levels(plot_df$.me_group))
       names(mean_df)[names(mean_df) == "Day"] <- time_column
+      # R25.37: mean lines differ by line type too, not by colour alone.
       plot <- plot + ggplot2::geom_line(
         data = mean_df,
-        ggplot2::aes(x = .data[[time_column]], y = .data[["Mean"]], group = Group, color = Group),
+        ggplot2::aes(x = .data[[time_column]], y = .data[["Mean"]], group = .me_group,
+                     color = .me_group, linetype = .me_group),
         linewidth = 1.4, inherit.aes = FALSE)
     }
   }
 
+  group_levels <- if (is.factor(plot_df$.me_group)) levels(droplevels(plot_df$.me_group))
+                  else sort(unique(as.character(plot_df$.me_group)))
+
   # Create title based on whether we're using dose information
-  if (!is.null(dose_column)) {
+  if (isTRUE(facet_by_arm)) {
+    title <- "Tumor Growth of Each Animal, by Arm"
+  } else if (!is.null(dose_column)) {
     title <- paste("Tumor Growth by Treatment and Dose")
   } else {
     title <- "Tumor Growth by Treatment Group"
@@ -405,14 +422,36 @@ plot_tumor_growth <- function(df, volume_column = "Volume", time_column = "Day",
                                 limits = c(min(0, plot_df[[time_column]], na.rm = TRUE), NA)) +
     ggplot2::scale_y_continuous(expand = ggplot2::expansion(mult = c(0, 0.10)), limits = c(0, NA)) + # Start at 0, 10% top buffer
     ggplot2::theme_classic() +
+    # R25.37 and R25.34: Okabe-Ito colours, one per arm on every plot, a
+    # shape for every arm (ggplot2's default has six and dropped the points
+    # of the seventh arm on), and line types for the mean lines.
+    ggplot2::scale_colour_manual(values = arm_colors(group_levels)) +
+    ggplot2::scale_fill_manual(values = arm_colors(group_levels)) +
+    ggplot2::scale_shape_manual(values = arm_shapes(group_levels)) +
+    ggplot2::scale_linetype_manual(values = arm_linetypes(group_levels)) +
     # Move legend to top-left with proper spacing from title
     ggplot2::theme(
-      legend.position = c(0.1, 0.85),  # Nudged down from 0.9 to avoid overlap with title
+      # Nudged down from 0.9 to avoid overlap with title. "inside" with its own
+      # coordinates: a numeric legend.position is deprecated since ggplot2 3.5.0
+      # and warned on every plot (R25.45).
+      legend.position = "inside",
+      legend.position.inside = c(0.1, 0.85),
       legend.background = ggplot2::element_rect(fill = "white", color = NA),
       legend.title = ggplot2::element_blank(),  # Remove the legend title
       legend.margin = ggplot2::margin(t = 10)  # Add top margin to increase space from title
     )
   
+  # F25.4: a spider plot, one panel per arm; the panel titles name the arms,
+  # so the legend goes.
+  if (isTRUE(facet_by_arm)) {
+    plot <- plot +
+      ggplot2::facet_wrap(ggplot2::vars(.me_group),
+                          labeller = ggplot2::labeller(.me_group = ggplot2::label_wrap_gen(28))) +
+      ggplot2::theme(legend.position = "none",
+                     strip.background = ggplot2::element_blank(),
+                     strip.text = ggplot2::element_text(face = "bold"))
+  }
+
   # Add caption for extrapolation if used
   if (extrapolate_volumes) {
     captions <- c(captions, "Dashed lines represent extrapolated tumor volumes after mouse death")

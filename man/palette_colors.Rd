@@ -16,8 +16,9 @@ palette_colors(name, n)
 Character vector of hex colour strings of length \code{n}.
 }
 \description{
-Returns a named character vector of hex colours for the requested palette.
-Falls back to the ggplot2 default hue palette when \code{name} is
-\code{"default"} or unrecognised.
+Returns a character vector of hex colours for the requested palette.
+\code{"okabe_ito"}, \code{"default"} or an unrecognised name give
+\code{\link[=default_group_colors]{default_group_colors()}}. A fixed palette with fewer colours than \code{n}
+gives the hue palette instead of repeating colours.
 }
 \keyword{internal}

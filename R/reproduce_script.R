@@ -70,12 +70,17 @@ record_code <- function(code) list(code = code)
 #' The uploaded file, kept for the R script (R20-AC)
 #' @param path Where it is now.
 #' @param name Its name as uploaded.
-#' @return list(name, ext, bytes).
+#' @param sheet For a workbook, the sheet read (F25.1); NULL for a CSV file.
+#' @param wide For a sheet with a column per day that was reshaped (F25.2),
+#'   `list(day_columns, value_name)`; NULL otherwise.
+#' @return list(name, ext, bytes, sheet, wide).
 #' @keywords internal
-source_file_record <- function(path, name = basename(path)) {
+source_file_record <- function(path, name = basename(path), sheet = NULL, wide = NULL) {
   ext <- tolower(tools::file_ext(name))
+  if (!is.null(sheet) && !ext %in% c("xlsx", "xls", "xlsm")) ext <- "xlsx"
   list(name = name, ext = if (nzchar(ext)) ext else "csv",
-       bytes = readBin(path, "raw", n = file.size(path)))
+       bytes = readBin(path, "raw", n = file.size(path)),
+       sheet = sheet, wide = wide[c("day_columns", "value_name")])
 }
 
 #' The script's "From your original file" section
@@ -94,8 +99,22 @@ script_prep_lines <- function(prep, var) {
   }))
   c("# ---- From your original file ----------------------------------------------",
     "# The dashboard's preparation, replayed with the package from the file you",
-    sprintf("# uploaded (%s), which is %s here.", prep$source$name, path),
-    sprintf('prepared <- read_study_csv("%s")', path),
+    # R25.30 (review 10.5): a file name with a line break in it could put text
+    # outside this comment; control characters are dropped.
+    sprintf("# uploaded (%s), which is %s here.",
+            gsub("[[:cntrl:]]", "", prep$source$name), path),
+    sprintf('if (!file.exists("%s"))', path),
+    sprintf('  stop("Cannot find %s. Run this script from the folder the ZIP was unzipped into.",', path),
+    '       call. = FALSE)',
+    if (!is.null(prep$source$sheet)) {
+      sprintf('prepared <- read_study_excel("%s", sheet = %s)', path,
+              script_value(prep$source$sheet))
+    } else sprintf('prepared <- read_study_csv("%s")', path),
+    if (!is.null(prep$source$wide$day_columns)) {
+      sprintf("prepared <- wide_to_long(prepared, day_columns = %s, value_name = %s)",
+              script_value(prep$source$wide$day_columns),
+              script_value(prep$source$wide$value_name))
+    },
     steps,
     "# It must be the data the dashboard analysed; the analysis then starts from it.",
     sprintf("if (!isTRUE(all.equal(prepared, %s, check.attributes = FALSE)))", var),
@@ -215,6 +234,8 @@ script_header <- function(title, when, data_files, from_upload = FALSE, draws_pl
       "# order); the plots in this ZIP are the ones the dashboard drew."),
     "",
     "library(mouseExperiment)",
+    # R25.45 (review 3.4): Rscript analysis.R wrote the plots to Rplots.pdf.
+    "if (!interactive()) grDevices::pdf(NULL)   # with Rscript, plots go nowhere: no Rplots.pdf",
     sprintf('if (as.character(packageVersion("mouseExperiment")) != "%s")', ver),
     sprintf('  warning("This script was written by mouseExperiment %s; this is ",', ver),
     '          packageVersion("mouseExperiment"), ". Results may differ.")',
@@ -244,6 +265,10 @@ script_bundle <- function(title, steps, notes = character(0), prep = NULL) {
     c("# The .rds holds the data exactly; the .csv is the fallback.",
       "read_analysed <- function(path) {",
       '  if (file.exists(paste0(path, ".rds"))) return(readRDS(paste0(path, ".rds")))',
+      # R25.45 (review 3.4): base R's "cannot open file" did not say why.
+      '  if (!file.exists(paste0(path, ".csv")))',
+      '    stop("Cannot find ", path, ".rds or .csv. Run this script from the folder the ",',
+      '         "ZIP was unzipped into (setwd() there first).", call. = FALSE)',
       '  utils::read.csv(paste0(path, ".csv"), check.names = FALSE, encoding = "UTF-8")',
       "}",
       sprintf('%s <- read_analysed("%s")', vapply(files, function(f) first_for(f)$data_var, ""), files),
@@ -359,8 +384,7 @@ script_prep <- function(res, include_upload) {
 #' @param res The stored Tumor Growth result, with its `call_record` (and
 #'   `perm_call_record` when the randomisation test ran).
 #' @param include_upload Start from the uploaded file (see [script_prep()]).
-#' @param extra More steps on the same data: the Growth Delay tab's
-#'   ([tg_endpoint_steps()]).
+#' @param extra More steps after the run's: its plots ([tg_plot_steps()]).
 #' @return A [script_bundle()], or NULL when the run left no record.
 #' @keywords internal
 tg_script_bundle <- function(res, include_upload = FALSE, extra = list()) {
@@ -369,11 +393,19 @@ tg_script_bundle <- function(res, include_upload = FALSE, extra = list()) {
   bayes <- identical(rec$fun, "bayesian_tumor_growth")
   title <- paste0("Tumor Growth (", switch(res$model_type_used %||% "lme4",
                                            lme4 = "LME4", auc = "AUC", bayes = "Bayesian LMM",
-                                           res$model_type_used), ")")
+                                           delay = "growth delay", res$model_type_used), ")")
   shown <- c(anova = "The model's ANOVA table",
              pairwise_comparisons = "Comparisons between arms, with the correction selected",
+             growth_rate_estimates = "Each arm's growth rate",
+             # R25.45 (review 3.4): growth_rates.csv, rebuilt.
+             growth_rates = "Each animal's growth rate (growth_rates.csv)",
+             level_comparisons = "Volume at the mean study day against the reference",
              treatment_effects = "Estimated effects by arm",
-             posterior_summary = "Posterior summaries of the parameters")
+             posterior_summary = "Posterior summaries of the parameters",
+             # R24.5: a growth-delay run.
+             delay_table = paste("Each arm's median time to the volume, T - C with its",
+                                 "interval, the specific growth delay and the log-rank test"),
+             per_animal = "Each animal's time to the volume (Reached = 0: censored)")
   shown <- shown[vapply(names(shown), function(f) is.data.frame(res[[f]]) && nrow(res[[f]]) > 0L, TRUE)]
   prec <- res$perm_call_record
   steps <- list(
@@ -382,10 +414,17 @@ tg_script_bundle <- function(res, include_upload = FALSE, extra = list()) {
       script_step(prec, "perm", suffix = "$permutation_test",
                   comment = c("The randomisation test of the treatment x time interaction, as the dashboard",
                               "ran it: the same call with the test, without the model and diagnostics."),
-                  after = 'print(perm[c("method", "p_value", "n_perm", "min_attainable_p")])'))
+                  after = c('print(perm[c("method", "p_value", "n_perm", "min_attainable_p")])',
+                            # R24.2: each arm against the reference.
+                            if (is.data.frame(res$permutation_test$by_arm))
+                              c("# Each arm against the reference: only those two arms' animals relabelled,",
+                                "# the p-values corrected over the arms by Holm's method.",
+                                "print(perm$by_arm)"))))
   steps <- c(steps, extra)
   notes <- c(
-    if (bayes) c("MCMC: the seed is the package default (42), so the same version on the",
+    # R25-E passes the study's seed; older runs used the default, 42.
+    if (bayes) c(sprintf("MCMC: the seed is %s, so the same version on the",
+                         if (!is.null(rec$args[["seed"]])) "in the call" else "the package default (42)"),
                  "same platform draws the same chains; another compiler or Stan version can",
                  "move the draws slightly."),
     if (!is.null(prec) && is.null(res$permutation_test))
@@ -394,37 +433,24 @@ tg_script_bundle <- function(res, include_upload = FALSE, extra = list()) {
   script_bundle(title, steps, notes, prep = script_prep(res, include_upload))
 }
 
-#' The Growth Delay tab's call as a script step (F2)
-#'
-#' It shares the run's analysed data, so it follows the run's call in the
-#' script. The mRECIST step went with R23.1.
-#' @param delay The tab's reactive's value: list(result, record).
-#' @return A list of [script_step()]s, possibly empty.
-#' @keywords internal
-tg_endpoint_steps <- function(delay = NULL) {
-  ok <- function(x) !is.null(x$record) && !inherits(x$result, "error")
-  Filter(Negate(is.null), list(
-    if (ok(delay))
-      script_step(delay$record, "delay",
-                  comment = "Tumour growth delay (T - C), as on the Growth Delay tab",
-                  prints = c(delay_table = paste("Each arm's median time to the volume, T - C with its",
-                                                 "interval, the specific growth delay and the log-rank test"),
-                             per_animal = "Each animal's time to the volume (Reached = 0: censored)"))))
-}
-
 #' Tumor Growth's redrawn plots as script steps (F9)
 #' @param growth The growth curves' record: list(plot, style).
 #' @param posterior The posterior distributions' call, on the script's
 #'   `result` (R23.12).
+#' @param delay A growth-delay run's Kaplan-Meier curves: list(plot, style),
+#'   the call on the script's `result` (R24.5).
 #' @keywords internal
-tg_plot_steps <- function(growth = NULL, posterior = NULL) {
+tg_plot_steps <- function(growth = NULL, posterior = NULL, delay = NULL) {
   Filter(Negate(is.null), list(
     if (!is.null(growth$plot))
       plot_script_step(growth$plot, "p_growth", growth$style,
                        comment = "Growth curves, drawn and styled as on the dashboard"),
     if (!is.null(posterior))
       plot_script_step(posterior, "p_posterior",
-                       comment = "The posterior distributions, with the HDI, as on the Plots tab")))
+                       comment = "The posterior distributions, with the HDI, as on the Plots tab"),
+    if (!is.null(delay$plot))
+      plot_script_step(delay$plot, "p_delay", delay$style,
+                       comment = "The time to the volume (Kaplan-Meier), as on the Plots tab")))
 }
 
 #' A plot as script steps: the plotting call, then style_plot() (F9)
@@ -469,7 +495,8 @@ surv_script_bundle <- function(res, include_upload = FALSE) {
     if (isTRUE(res$death_events_added > 0))
       c(sprintf("%d deaths from other causes were counted as events, from the removal", res$death_events_added),
         "reasons; the event column in the data already includes them."),
-    if (bayes) c("MCMC: the seed is the package default, so the same version on the same",
+    if (bayes) c(sprintf("MCMC: the seed is %s, so the same version on the same",
+                         if (!is.null(rec$args[["seed"]])) "in the call" else "the package default (42)"),
                  "platform draws the same chains; another compiler or Stan version can",
                  "move the draws slightly."))
   # R22.2: a Bayesian AFT run reports treatment_effects (time ratios), not results.
@@ -477,7 +504,18 @@ surv_script_bundle <- function(res, include_upload = FALSE) {
            else if (aft) c(time_ratios = "Each arm's time ratio against the reference, with the correction selected",
                            distribution_comparison = "The distributions compared by AIC")
            else c(results = "Each arm against the reference, with the correction selected")
-  script_bundle(title, list(script_step(rec, "result", prints = shown)), notes,
+  # R25.45 (review 3.4): risk_table.csv, rebuilt from the analysed data.
+  a <- rec$args
+  risk <- if (!is.null(a[["time_column"]]) && !is.null(a[["event_column"]])) c(
+    "# The risk table (risk_table.csv): at risk, events and censored by arm and day",
+    sprintf("km <- survival::survfit(survival::Surv(df[[%s]], df[[%s]]) ~ df[[%s]])",
+            script_value(a[["time_column"]]), script_value(a[["event_column"]]),
+            script_value(a[["treatment_column"]] %||% "Treatment")),
+    "km_s <- summary(km)",
+    paste0("print(data.frame(Group = sub(\"^[^=]*=\", \"\", as.character(km_s$strata)), ",
+           "Time = km_s$time, N_Risk = km_s$n.risk, N_Events = km_s$n.event, ",
+           "N_Censored = km_s$n.censor, Survival = round(km_s$surv, 4)))"))
+  script_bundle(title, list(script_step(rec, "result", prints = shown, after = risk)), notes,
                 prep = script_prep(res, include_upload))
 }
 

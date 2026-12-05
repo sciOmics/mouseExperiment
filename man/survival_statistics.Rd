@@ -15,7 +15,7 @@ survival_statistics(
   dose_column = NULL,
   reference_group = NULL,
   firth_correction = TRUE,
-  p_adjust_method = c("bonferroni", "holm", "fdr", "none"),
+  p_adjust_method = c("holm", "bonferroni", "fdr", "none"),
   permutation_logrank = TRUE,
   verbose = TRUE
 )
@@ -59,13 +59,16 @@ with 3 it is 0.1, so neither can reach p < 0.05.
 dose is analysed as one arm per dose, labelled "\if{html}{\out{<treatment>}} \if{html}{\out{<dose>}}"
 (CODE_REVIEW.md R20.30). Default: NULL}
 
-\item{reference_group}{Treatment group to use as reference. Default: NULL (uses first alphabetically)}
+\item{reference_group}{Treatment group to use as reference. Default NULL:
+the arm whose name marks it as a control ("Vehicle", "Control",
+"Untreated" and the like); an error when no arm, or more than one, does.}
 
 \item{firth_correction}{Whether to apply Firth's correction for separation issues. Default: TRUE}
 
 \item{p_adjust_method}{Multiplicity adjustment applied across the k-1
-treatment-vs-reference comparisons: "bonferroni" (default), "holm", "fdr"
-(Benjamini-Hochberg), or "none". The unadjusted values are retained in
+treatment-vs-reference comparisons: "holm" (default; "bonferroni" before
+0.72.0), "bonferroni", "fdr" (Benjamini-Hochberg), or "none". Holm rejects
+everything Bonferroni rejects. The unadjusted values are retained in
 \code{P_Value_Unadjusted} and the method used in \code{P_Adjust_Method}.}
 
 \item{permutation_logrank}{Logical. When the log-rank fallback is used (a
@@ -89,7 +92,25 @@ A list containing:
 \item{ph_test}{A \code{cox.zph} object (Schoenfeld-residual proportional-hazards
 test) when the standard Cox path is used; \code{NULL} for the Firth and
 log-rank fallbacks. A small global p-value indicates the PH assumption is
-violated and hazard ratios should be interpreted with caution.}
+violated and hazard ratios should be interpreted with caution. A large
+one is no evidence that the hazards are proportional: with few events
+the test has little power.}
+\item{c_index}{The concordance (C-index) of the Cox model, with its
+variance; Cox path only.}
+\item{survival_data}{The data analysed: \code{Time}, \code{Event},
+\code{Treatment}.}
+\item{firth_reason}{Why Firth's correction was used, or \code{NULL}.}
+\item{randomisation_unit}{The unit of randomisation, "mouse" or "cage".}
+\item{cage_structure}{How animals are housed (from the cage column).}
+\item{cage_permutation}{With \code{randomisation_unit = "cage"}: each
+arm's cage-level permutation log-rank p-value, the number of
+assignments, whether it was exact, and the smallest attainable p-value
+before and after the multiplicity correction.}
+\item{cage_caveat}{With animals randomised individually but housed one
+arm per cage: a note that the p-values treat cage-mates as
+independent; otherwise \code{NULL}.}
+\item{meta}{What kind of result this is (see the package's result
+classes).}
 }
 }
 \description{

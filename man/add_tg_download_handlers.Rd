@@ -20,10 +20,11 @@ add_tg_download_handlers(
   tg_auc_plot,
   tg_forest_plot,
   tg_wf_plot,
-  endpoints = NULL,
   growth_record = NULL,
   tg_post_plot = NULL,
-  post_record = NULL
+  post_record = NULL,
+  tg_delay_plot = NULL,
+  delay_record = NULL
 )
 }
 \arguments{
@@ -35,6 +36,9 @@ add_tg_download_handlers(
 
 \item{tg_post_plot, post_record}{The posterior distributions' plot and
 their call for the R script (R23.12).}
+
+\item{tg_delay_plot, delay_record}{A growth-delay run's Kaplan-Meier curves
+and their calls for the R script (R24.5).}
 }
 \description{
 Reactive plot functions (\code{tg_growth_plot}, \code{tg_rates_plot}, etc.) are

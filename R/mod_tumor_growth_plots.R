@@ -86,6 +86,7 @@ add_tg_plots <- function(input, output, session, rv, ordered_tg_grps) {
         extrapolate_volumes = do_extrapolate,
         extrapolation_points = if (extra_pts > 0L) extra_pts else "all",
         group_summary_line  = isTRUE(input$tg_opt_group_line),
+        facet_by_arm        = isTRUE(input$tg_opt_by_arm),   # F25.4
         point_size          = input$tg_opt_growth_pt_size %||% 2,
         # R20.D55: the displayed plot dropped the necrotic x markers, which
         # only the observer's (fallback) plot had.
@@ -125,6 +126,17 @@ add_tg_plots <- function(input, output, session, rv, ordered_tg_grps) {
     legend   = input$tg_plot_legend_label %||% ""
   )), 600)
 
+  # R24.6: each plot's "Y-axis from / to", debounced like the labels so a
+  # number being typed does not redraw the plot at every digit.
+  tg_y_ranges <- debounce(reactive(list(
+    growth    = y_range_value(input, "tg_ylim_growth",
+                              log = identical(input$tg_opt_yscale, "log10")),
+    rates     = y_range_value(input, "tg_ylim_rates"),
+    auc       = y_range_value(input, "tg_ylim_auc"),
+    waterfall = y_range_value(input, "tg_ylim_waterfall"),
+    delay     = y_range_value(input, "tg_ylim_delay")
+  )), 600)
+
   # The cosmetic layer's settings, for the plot and for the R script (F9).
   tg_growth_style <- reactive({
     lbl <- tg_label_text()
@@ -144,7 +156,8 @@ add_tg_plots <- function(input, output, session, rv, ordered_tg_grps) {
          text_size = input$tg_opt_text_size %||% 16, x_label = lbl$xlab, y_label = lbl$ylab,
          legend_title = lbl$legend, legend_position = input$tg_opt_legend_pos %||% "right",
          y_scale = input$tg_opt_yscale %||% "linear",
-         x_limits = if (is.finite(x_upper)) c(x_start, x_upper))
+         x_limits = if (is.finite(x_upper)) c(x_start, x_upper),
+         y_limits = tg_y_ranges()$growth)
   })
 
   tg_growth_plot <- reactive({
@@ -259,6 +272,7 @@ add_tg_plots <- function(input, output, session, rv, ordered_tg_grps) {
       ggplot2::theme_classic() +
       ggplot2::labs(x = "Treatment Group", y = y_label,
                     title = "Growth Rates by Treatment Group") +
+      arm_axis(nlevels(factor(rates[[grp_col_r]]))) +   # R25.34
       ggplot2::geom_hline(yintercept = null_yint, linetype = "dashed", colour = "red", linewidth = 0.5)
 
     # Error bars
@@ -290,7 +304,7 @@ add_tg_plots <- function(input, output, session, rv, ordered_tg_grps) {
                            input$tg_plot_xaxis_label %||% "", input$tg_plot_yaxis_label %||% "",
                            input$tg_plot_legend_label %||% "")
     p <- apply_legend_pos(p, legend_pos)
-    p
+    style_plot(p, y_limits = tg_y_ranges()$rates)   # R24.6
   })
 
   output$tg_plot_rates <- renderPlot({
@@ -357,7 +371,8 @@ add_tg_plots <- function(input, output, session, rv, ordered_tg_grps) {
                              xlab = input$tg_plot_xaxis_label %||% "",
                              ylab = input$tg_plot_yaxis_label %||% "",
                              legend_lab = input$tg_plot_legend_label %||% "")
-      apply_legend_pos(p, legend_pos)
+      # R24.6: a range typed in replaces the automatic one above.
+      style_plot(apply_legend_pos(p, legend_pos), y_limits = tg_y_ranges()$auc)
     }
 
     # ── Path A: AUC model ── per-animal AUC values available ──────────────
@@ -385,6 +400,7 @@ add_tg_plots <- function(input, output, session, rv, ordered_tg_grps) {
                           shape = .data[[grp_col_a]])) +
         ggplot2::theme_classic() +
         ggplot2::labs(x = "Treatment", y = "AUC", title = "Area Under the Curve") +
+        arm_axis(nlevels(factor(auc_ind[[grp_col_a]]))) +   # R25.34
         ggplot2::theme(legend.title = ggplot2::element_blank())
 
       if (err_type != "none")
@@ -444,6 +460,7 @@ add_tg_plots <- function(input, output, session, rv, ordered_tg_grps) {
           ggplot2::theme_classic() +
           ggplot2::labs(x = "Treatment", y = y_label_b,
                         title = "Growth Rate Comparison") +
+          arm_axis(nlevels(factor(rates[[grp_col_b]]))) +   # R25.34
           ggplot2::theme(legend.title = ggplot2::element_blank())
 
         if (err_type != "none")
@@ -530,7 +547,7 @@ add_tg_plots <- function(input, output, session, rv, ordered_tg_grps) {
           axis.text.x = ggplot2::element_text(angle = 90, hjust = 1, vjust = 0.5))
 
       p <- apply_legend_pos(p, input$tg_opt_legend_pos %||% "right")
-      apply_plot_labels(p,
+      p <- apply_plot_labels(p,
         input$tg_plot_title    %||% "",
         input$tg_plot_subtitle %||% "",
         input$tg_plot_title_align %||% "center",
@@ -538,6 +555,7 @@ add_tg_plots <- function(input, output, session, rv, ordered_tg_grps) {
         input$tg_plot_xaxis_label %||% "",
         input$tg_plot_yaxis_label %||% "",
         input$tg_plot_legend_label %||% "")
+      style_plot(p, y_limits = tg_y_ranges()$waterfall)   # R24.6
 
     }, error = function(e) {
       NULL
@@ -650,7 +668,9 @@ add_tg_plots <- function(input, output, session, rv, ordered_tg_grps) {
     # Sqrt back-transform of a difference of sqrt(volume) has no clean
     # biological interpretation, so we deliberately skip it.
     transform_used <- rv$tg_results$transform_used %||% "none"
-    do_back        <- isTRUE(input$tg_opt_backtransform) && transform_used == "log"
+    # R25.19: growth-rate differences are not back-transformed to a fold change.
+    rate_diff      <- "Growth_Inhibition_Pct" %in% colnames(pc_df)
+    do_back        <- isTRUE(input$tg_opt_backtransform) && transform_used == "log" && !rate_diff
 
     if (do_back) {
       forest_df$Estimate <- exp(forest_df$Estimate)
@@ -707,13 +727,19 @@ add_tg_plots <- function(input, output, session, rv, ordered_tg_grps) {
                    else "Fold Change"
     } else {
       all_vals  <- c(non_ref$Estimate, non_ref$Lower, non_ref$Upper)
-      max_abs   <- ceiling(max(abs(all_vals), na.rm = TRUE))
+      # R25.19: growth-rate differences are fractions of a unit; ceiling() put
+      # them in a quarter of the plot.
+      max_raw   <- max(abs(all_vals), na.rm = TRUE)
+      max_abs   <- if (max_raw >= 1) ceiling(max_raw) else max(pretty(c(0, max_raw)))
       # Widen right margin when annotations are shown so text is not clipped
       x_lim     <- c(-max_abs, max_abs * if (any_ann) 1.55 else 1.20)
       x_breaks  <- pretty(c(-max_abs, max_abs), n = 6)
       x_breaks  <- x_breaks[x_breaks >= -max_abs & x_breaks <= max_abs]
       scale_tag <- scale_suffix(transform_used)
-      x_lab     <- if (isTRUE(using_dunnett))
+      x_lab     <- if (rate_diff) {
+                     paste0("Growth-rate difference per day",
+                            if (isTRUE(using_dunnett)) " (treatment \u2212 reference)", scale_tag)
+                   } else if (isTRUE(using_dunnett))
                      paste0("Mean Difference (treatment \u2212 reference)", scale_tag)
                    else paste0("Mean Difference", scale_tag)
     }
@@ -879,7 +905,8 @@ add_tg_plots <- function(input, output, session, rv, ordered_tg_grps) {
     !is.null(rv$tg_results) &&
       !isTRUE(rv$tg_results$error) &&
       (!is.null(rv$tg_results$diag_cooks_distance) ||
-       !is.null(rv$tg_results$diag_dfbetas))
+       !is.null(rv$tg_results$diag_dfbetas) ||
+       !is.null(rv$tg_results$influence_note))   # R25.32
   })
   shiny::outputOptions(output, "tg_show_influence", suspendWhenHidden = FALSE)
 
@@ -887,7 +914,8 @@ add_tg_plots <- function(input, output, session, rv, ordered_tg_grps) {
     req(rv$tg_results)
     cd <- rv$tg_results$diag_cooks_distance
     if (is.null(cd) || nrow(cd) == 0L)
-      return(dt_table(data.frame(Message = "Cook's distance not available")))
+      return(dt_table(data.frame(Message = rv$tg_results$influence_note %||%
+                                   "Cook's distance not available")))
     dt_table(format_df_for_display(as.data.frame(cd)),
               options = list(scrollX = TRUE, pageLength = 10),
               rownames = FALSE)
@@ -917,7 +945,55 @@ add_tg_plots <- function(input, output, session, rv, ordered_tg_grps) {
     list(plot = record_call("plot_tumor_growth", pl$args), style = st)
   })
 
+  # R24.5: a growth-delay run's Kaplan-Meier curves of the time to the volume,
+  # as a call for the R script (plot_growth_delay() on the script's `result`,
+  # then style_plot()) and drawn from it, so the two cannot differ.
+  tg_delay_record <- reactive({
+    res <- rv$tg_results
+    if (!tg_is_delay(res)) return(NULL)
+    lbl <- tg_label_text()
+    colors <- remap_colors_to_treatment(build_color_vector(input, "tg_color", ordered_tg_grps()))
+    colors <- colors[names(colors) %in% res$per_animal$Treatment]
+    style <- list(theme = "classic", colors = if (length(colors)) colors,
+                  title = lbl$title, subtitle = lbl$subtitle,
+                  title_align = input$tg_plot_title_align %||% "center",
+                  text_size = input$tg_opt_text_size %||% 16, x_label = lbl$xlab,
+                  y_label = lbl$ylab, legend_title = lbl$legend,
+                  legend_position = input$tg_opt_legend_pos %||% "right",
+                  y_limits = tg_y_ranges()$delay)
+    if (identical(style$title_align, "center")) style$title_align <- NULL
+    style <- Filter(function(v) length(v) && !(is.character(v) && length(v) == 1L && !nzchar(v)),
+                    style)
+    list(plot = record_call("plot_growth_delay",
+                            list(x = NULL, show_median = !isFALSE(input$tg_opt_delay_median),
+                                 show_censored = !isFALSE(input$tg_opt_delay_censored),
+                                 volume_units = res$run_settings$volume_units %||% backend_volume_units(rv)),
+                            data_arg = NULL, exprs = list(x = quote(result))),
+         style = style)
+  })
+
+  tg_delay_plot <- reactive({
+    rec <- tg_delay_record()
+    req(rec)
+    args <- rec$plot$args
+    args$x <- rv$tg_results
+    p <- do.call(plot_growth_delay, args)
+    do.call(style_plot, c(list(p), rec$style))
+  })
+
+  output$tg_plot_delay <- renderPlot({
+    if (!tg_is_delay(rv$tg_results)) {
+      plot(1, 1, type = "n", axes = FALSE, xlab = "", ylab = "",
+           main = "The time to a volume comes from a growth-delay run.\nChoose Growth delay under Statistical Model and Run Analysis.")
+      return(invisible(NULL))
+    }
+    tg_delay_plot()
+  }, width = function() input$tg_plot_width %||% 800,
+     height = function() input$tg_plot_height %||% 550)
+
   list(
+    delay     = tg_delay_plot,
+    delay_record = tg_delay_record,
     growth    = tg_growth_plot,
     rates     = tg_rates_plot,
     auc       = tg_auc_plot,

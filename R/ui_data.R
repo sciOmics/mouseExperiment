@@ -35,14 +35,30 @@ dataUploadUI <- function(id) {
               )
             ),
             column(8,
-              tags$label("Choose file (csv)"),
+              tags$label("Choose file (CSV or Excel)"),
               tags$p(tags$small(
-                icon("info-circle"), " Data must be in ",
-                tags$strong("long format"), " \u2014 one row per observation/measurement."
+                icon("info-circle"), " One row per measurement, or one row per animal ",
+                "with a column per day (\"Day 0\", \"Day 3\", ...), which is turned into ",
+                "one row per measurement."
               )),
               fileInput(ns("data_file"), NULL,
-                       accept = ".csv"),
-              uiOutput(ns("file_validation_msg"))
+                       accept = c(".csv", ".tsv", ".txt", ".xlsx", ".xls")),
+              # R25.7: what happens to the file.
+              tags$p(class = "text-muted", style = "font-size:12px; margin:2px 0 6px 0;",
+                icon("lock"), " The file stays in your session and is not saved on the server. ",
+                "For confidential studies, run the dashboard on your own computer: ",
+                tags$code("run_dashboard()"), "."),
+              uiOutput(ns("file_validation_msg")),
+              # F25.1, F25.2: the sheet, and the layout.
+              uiOutput(ns("upload_options_ui")),
+              # R24.7 (issue #51): a template to start from, and how to keep
+              # records the dashboard can read.
+              tags$p(style = "font-size:12px; margin:0;",
+                downloadLink(ns("download_template"),
+                             tagList(icon("download"), " Download data template (CSV)")),
+                " \u2014 every column the dashboard reads, filled in for eight example animals. ",
+                actionLink(ns("help_collecting"),
+                           tagList(icon("clipboard-list"), " How to collect and record data")))
             )
           )
         )
@@ -76,7 +92,7 @@ dataUploadUI <- function(id) {
     # F4: one report of every analysis run in this session.
     wellPanel(
       h5(strong(icon("file-lines"), " Study report")),
-      tags$p(style = "font-size:12px; color:#6c757d;",
+      tags$p(style = "font-size:12px; color:#545b62;",
              "Every analysis you have run in this session, with its settings, tables, plots and ",
              "diagnostics, and the data check, in one HTML file to print or keep. Each tab's ",
              "Download Results has its own report too."),
@@ -87,11 +103,27 @@ dataUploadUI <- function(id) {
 
 #' Column Mapping UI
 #' @keywords internal
-column_mapping_ui <- function(col_names, detected_cols, ns = NS(NULL)) {
+column_mapping_ui <- function(col_names, detected_cols, ns = NS(NULL),
+                              reference_date = "") {
+  # R25.5: suggestions made from a word within a longer column name.
+  role_labels <- c(id = "Mouse/Subject ID", day = "Day", volume = "Volume",
+                   length = "Length", width = "Width", treatment = "Treatment Group",
+                   cage = "Cage ID", date = "Date", dose = "Dose Level",
+                   survival_event = "Event/Censor Status", weight = "Weight / Mass",
+                   sex = "Sex / Gender", necrotic = "Necrotic Flag",
+                   removal_reason = "Removal Reason")
+  fuzzy <- intersect(attr(detected_cols, "fuzzy"), names(role_labels))
   wellPanel(
     h4(strong("Configure Column Mapping")),
     tags$p("Select which columns contain your data. ", 
       "Suggested columns are pre-selected."),
+    if (length(fuzzy))
+      div(class = "alert alert-warning", style = "padding:6px 10px;",
+          icon("circle-question"),
+          " Please check these suggestions, made from a word in the column name: ",
+          paste(sprintf("%s: '%s'", role_labels[fuzzy],
+                        vapply(fuzzy, function(r) detected_cols[[r]], "")),
+                collapse = "; "), "."),
     
     fluidRow(
       column(4,
@@ -124,8 +156,11 @@ column_mapping_ui <- function(col_names, detected_cols, ns = NS(NULL)) {
                                   "Day first (DD/MM/YYYY)" = "dmy",
                                   "Month first (MM/DD/YYYY)" = "mdy"),
                       selected = "auto"),
-          textInput(ns("reference_date"), "Reference Date (YYYY-MM-DD)",
-                   value = "2025-03-24",
+          # R25.4: the earliest date in the column, not a fixed date.
+          textInput(ns("reference_date"),
+                   tagList("Reference Date (YYYY-MM-DD)",
+                           help_tip("The study's Day 0. It starts at the earliest date in the Date column; change it to the day of implantation or randomization if that is Day 0.")),
+                   value = reference_date,
                    placeholder = "First measurement date"),
           # R20.D4: a date the preview cannot use is reported here, where it
           # was typed, instead of being swallowed.
@@ -192,7 +227,8 @@ column_mapping_ui <- function(col_names, detected_cols, ns = NS(NULL)) {
             tags$p(tags$small(HTML("V = &pi; &times; (W/2)&sup2; &times; L")))
           ),
           conditionalPanel(ns = ns, "input.volume_formula == 'sphere'",
-            tags$p(tags$small(HTML("V = (&pi;/6) &times; ((L + W) / 2)&sup3;")))
+            # The formula calculate_volume() uses: the width as the diameter.
+            tags$p(tags$small(HTML("V = (&pi;/6) &times; W&sup3;")))
           ),
           conditionalPanel(ns = ns, "input.volume_formula == 'box'",
             tags$p(tags$small(HTML("V = L &times; W &times; H")))
@@ -269,8 +305,8 @@ column_mapping_ui <- function(col_names, detected_cols, ns = NS(NULL)) {
 #'
 #' @param treatments Values of the mapped treatment column.
 #' @param defaults Named list of initial selections (`volume_units`,
-#'   `control_group`, `randomisation_unit`); a missing `volume_units` leaves
-#'   the units undeclared.
+#'   `control_group`, `randomisation_unit`, `seed`); a missing `volume_units`
+#'   leaves the units undeclared.
 #' @param ns Namespace function.
 #' @keywords internal
 study_design_ui <- function(treatments, defaults = list(), ns = NS(NULL)) {
@@ -308,6 +344,18 @@ study_design_ui <- function(treatments, defaults = list(), ns = NS(NULL)) {
             choices = c("Individual animals" = "mouse", "Whole cages" = "cage"),
             selected = defaults$randomisation_unit %||% "mouse")
         )
+      )
+    ),
+    # F25.7: one seed for every analysis that draws random numbers.
+    fluidRow(
+      column(4,
+        numericInput(ns("random_seed"),
+          tagList("Random seed", help_tip(paste(
+            "Bootstrap intervals, randomization tests, power simulations and Bayesian fits",
+            "draw random numbers from this seed. The same seed gives the same results; another",
+            "seed shows how much they vary from draw to draw. It is written in the report and",
+            "the R script."))),
+          value = defaults$seed %||% 20260730L, min = 1, max = .Machine$integer.max, step = 1)
       )
     ),
     # R20-D.H: the meaning of each removal reason, when that column is mapped.

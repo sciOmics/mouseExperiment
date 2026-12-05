@@ -45,8 +45,10 @@ test_that("palette_colors returns Okabe-Ito colours", {
   pc <- new_helpers$palette_colors
   cols <- pc("okabe_ito", 6)
   expect_equal(length(cols), 6)
-  # Known first colour of Okabe-Ito
-  expect_equal(cols[1], "#E69F00")
+  # Okabe-Ito, in the dashboard's order (R25.37: blue first, yellow last)
+  expect_equal(cols[1], "#0072B2")
+  expect_true(all(cols %in% c("#E69F00", "#56B4E9", "#009E73", "#F0E442",
+                              "#0072B2", "#D55E00", "#CC79A7", "#000000")))
 })
 
 test_that("palette_colors returns Set2 colours", {

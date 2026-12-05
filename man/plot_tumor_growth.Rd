@@ -18,7 +18,8 @@ plot_tumor_growth(
   group_summary_line = TRUE,
   necrotic_column = NULL,
   point_size = 2,
-  volume_units = "mm3"
+  volume_units = "mm3",
+  facet_by_arm = FALSE
 )
 }
 \arguments{
@@ -53,6 +54,10 @@ caption note is added. Defaults to \code{NULL} (no necrotic marking).}
 
 \item{volume_units}{Units for the y-axis label: "mm3" (default), "cm3", or
 \code{NULL} for no unit.}
+
+\item{facet_by_arm}{Boolean. One panel per arm, with each animal's curve in
+its arm's panel and the arm's mean line (a "spider plot"). The panels
+share their axes, so arms can be compared. Default FALSE.}
 }
 \value{
 A ggplot of tumor growth curves colored by treatment group
@@ -62,6 +67,9 @@ Plot Tumor Growth Curves by Treatment Group
 }
 \examples{
 plot_tumor_growth(master_synthetic_data, necrotic_column = "Necrotic")
+
+# A spider plot: one panel per arm
+plot_tumor_growth(master_synthetic_data, facet_by_arm = TRUE)
 
 # One agent's dose series, labelled by dose
 plot_tumor_growth(

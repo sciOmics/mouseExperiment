@@ -88,13 +88,17 @@
 #'   reactively from the stored model object (e.g. in Shiny).
 #' @param verbose Logical. Show Stan compilation and sampling messages? Default
 #'   \code{FALSE}.
+#' @param control Passed to Stan's sampler through brms (CODE_REVIEW.md
+#'   R25.27). The default raises \code{adapt_delta} from 0.8 to 0.95, which
+#'   removes most divergent transitions in these small hierarchical models at
+#'   the cost of slower sampling; \code{list(adapt_delta = 0.99,
+#'   max_treedepth = 12)} goes further.
 #' @param backend brms backend: \code{"rstan"} (default) or \code{"cmdstanr"}.
 #'   \code{"cmdstanr"} is 3-10x faster to compile and produces better
 #'   diagnostic reporting but requires the \pkg{cmdstanr} package plus a
 #'   working CmdStan toolchain (install via
-#'   \code{cmdstanr::install_cmdstan()}). Recommended for production use
-#'   on the VPS; the default keeps \pkg{rstan} so the function works
-#'   out-of-the-box.
+#'   \code{cmdstanr::install_cmdstan()}). Recommended for a server; the
+#'   default keeps \pkg{rstan} so the function works out-of-the-box.
 #' @param priors Optional \code{\link{tg_priors}()} configuration object.
 #'   When supplied, its fields override the individual \code{prior_*}
 #'   arguments. CODE_REVIEW.md Round 2 D.2 — lets callers bundle the
@@ -110,9 +114,18 @@
 #' @return A named list:
 #' \describe{
 #'   \item{\code{model}}{\code{brmsfit} object, or \code{NULL} when
-#'     \code{return_model = FALSE}.}
+#'     \code{return_model = FALSE}. It is fitted on days from the first study
+#'     day (CODE_REVIEW.md R25.6): subtract \code{day_offset} from a study
+#'     day before predicting from it.}
+#'   \item{\code{day_offset}}{The first study day, subtracted from the days
+#'     before fitting, so the treatment main effects (and their prior) refer to
+#'     the first study day, when the arms were randomised alike.}
 #'   \item{\code{model_type_used}}{Character \code{"bayes_tg"}.}
 #'   \item{\code{transform_used}}{Transformation applied.}
+#'   \item{\code{cage_rate_caveat}}{When each cage holds one arm: the statement
+#'     that the model assumes cages do not differ in growth rate (it has no
+#'     cage growth rates; CODE_REVIEW.md R25.17), and what to do if they may.
+#'     NULL otherwise.}
 #'   \item{\code{summary}}{Named list of analysis metadata (analysis_type,
 #'     data_description, model_specification, methods).}
 #'   \item{\code{posterior_summary}}{Data frame of fixed-effect posterior
@@ -262,6 +275,7 @@ bayesian_tumor_growth <- function(
   necrotic_column              = NULL,
   necrotic_handling            = c("exclude", "covariate", "none"),
   backend                      = c("rstan", "cmdstanr"),
+  control                      = list(adapt_delta = 0.95),
   priors                       = NULL,
   mcmc                         = NULL,
   volume_units                 = c("mm3", "cm3"),
@@ -302,6 +316,10 @@ bayesian_tumor_growth <- function(
   if (length(missing_cols) > 0) {
     stop("Missing required columns: ", paste(missing_cols, collapse = ", "))
   }
+  # R25.9, R25.1: numbers checked; rows without a day left out.
+  df <- me_numeric_columns(df, list(time_column, volume_column), "bayesian_tumor_growth")
+  df <- me_resolve_cages(df, treatment_column, id_column, cage_column, time_column, "bayesian_tumor_growth")
+  df <- me_drop_dayless(df, time_column, volume_column, "bayesian_tumor_growth")
 
   # R20.30: one arm per dose when a treatment has several (dose_column was
   # ignored). Done on the caller's data, before the internal copy below.
@@ -390,8 +408,24 @@ bayesian_tumor_growth <- function(
     analysis_df[[volume_column]] <- sqrt(analysis_df[[volume_column]])
   }
 
+  # R25.6: time from the first study day. The treatment main effects are the
+  # arms' differences at time 0, under a normal(0, sd) prior; on raw days that
+  # was Day 0, before the first measurement when days count from
+  # implantation, and the prior pulled the arms together there: the effect
+  # moved from -2.41 to -3.68 (first day 7) and -5.16 (day 14), where lmer
+  # gives -2.40 throughout. At the first study day the arms are alike (they
+  # were randomised), so the prior holds there. Results are reported on study
+  # days; `day_offset` in the result is the shift.
+  day_offset <- min(analysis_df[[time_column]], na.rm = TRUE)
+  analysis_df[[time_column]] <- analysis_df[[time_column]] - day_offset
+
   # ── Formula ────────────────────────────────────────────────────────────────
   use_cage_re <- isTRUE(include_cage_effect) && !no_cage_mode
+  # R25.17 (R25-G): the model has no cage growth rates; where each cage holds
+  # one arm, the result says what that assumes.
+  cage_rate_caveat <- if (!no_cage_mode && me_cages_nested_replicated(tryCatch(
+    classify_cage_structure(df, cage_column, id_column, treatment_column),
+    error = function(e) NULL))) me_cage_rate_caveat("bayes")
 
   # The animal key already includes the cage, so a plain (1 | Cage) term plus a
   # per-animal term is the nested structure the former (1 | cage/ID) aimed at,
@@ -469,7 +503,8 @@ bayesian_tumor_growth <- function(
     seed     = as.integer(seed),
     backend  = backend,
     silent   = if (isTRUE(verbose)) 0L else 2L,
-    refresh  = if (isTRUE(verbose)) 100L else 0L
+    refresh  = if (isTRUE(verbose)) 100L else 0L,
+    control  = control   # R25.27
   )
   model_reused <- isTRUE(attr(model, "me_model_reused"))
 
@@ -478,8 +513,10 @@ bayesian_tumor_growth <- function(
   posterior_summary <- bayes_fixed_summary(model, levels(analysis_df[[treatment_column]]))
 
   # ── MCMC diagnostics ───────────────────────────────────────────────────────
-  mcmc_diagnostics <- make_mcmc_diagnostics(posterior_summary,
-                                            total_draws = n_chains * n_iter)
+  # R25.45: the group-level SDs and sigma are checked too.
+  mcmc_diagnostics <- make_mcmc_diagnostics(
+    bayes_diagnostic_summary(model, levels(analysis_df[[treatment_column]])),
+    total_draws = n_chains * n_iter)
   nuts_diagnostics <- make_nuts_diagnostics(model)
   # R23.6: each observation's animal, day and volume, for the influential-
   # observation table. The model's data holds the rows it fitted, in order.
@@ -488,7 +525,7 @@ bayesian_tumor_growth <- function(
     key <- strsplit(as.character(md$Animal), "|||", fixed = TRUE)
     y   <- md[[volume_column]]
     obs <- data.frame(Treatment = vapply(key, `[`, "", 1L), ID = vapply(key, `[`, "", 2L),
-                      Cage = vapply(key, `[`, "", 3L), Day = md[[time_column]],
+                      Cage = vapply(key, `[`, "", 3L), Day = md[[time_column]] + day_offset,
                       Volume = switch(transform, log = exp(y), sqrt = y^2, y),
                       stringsAsFactors = FALSE)
     if (isTRUE(no_cage_mode)) obs$Cage <- NULL
@@ -503,7 +540,7 @@ bayesian_tumor_growth <- function(
   pairwise_comparisons <- NULL
 
   if (requireNamespace("emmeans", quietly = TRUE)) {
-    mean_day <- mean(analysis_df[[time_column]])
+    mean_day <- me_model_mean_day(model, analysis_df, time_column)   # R25.1
 
     emm <- tryCatch(
       emmeans::emmeans(
@@ -595,6 +632,8 @@ bayesian_tumor_growth <- function(
       zero_floor = floor_value
     )
   }
+  # R24.3: without a cage column the placeholder's "1" is not a cage.
+  if (no_cage_mode && !is.null(growth_rates)) growth_rates$Cage <- NULL
 
   # ── Data summary ───────────────────────────────────────────────────────────
   data_summary <- tgs_compute_summary(
@@ -646,7 +685,7 @@ bayesian_tumor_growth <- function(
     residuals_plot <- tryCatch({
       md <- model$data
       tg_bayes_residuals_plot(
-        data.frame(study_day = md[[time_column]],
+        data.frame(study_day = md[[time_column]] + day_offset,
                    Residual  = stats::residuals(model, type = "ordinary")[, "Estimate"],
                    Treatment = md[[treatment_column]]),
         transform, time_column)
@@ -692,7 +731,8 @@ bayesian_tumor_growth <- function(
       compiled_model  = if (model_reused) "reused from an earlier fit" else "compiled for this fit",
       treatment_effects_note = paste0(
         "Estimated marginal means and 95 % HPD credible intervals ",
-        "at mean study day (day ", round(mean(analysis_df[[time_column]]), 1),
+        "at mean study day (day ",
+        round(me_model_mean_day(model, analysis_df, time_column) + day_offset, 1),
         ") via emmeans."
       )
     )
@@ -701,8 +741,10 @@ bayesian_tumor_growth <- function(
   # ── Return ─────────────────────────────────────────────────────────────────
   me_result(list(
     model                   = if (isTRUE(return_model)) model else NULL,
+    day_offset              = day_offset,   # R25.6
     model_type_used         = "bayes_tg",
     transform_used          = transform,
+    cage_rate_caveat        = cage_rate_caveat,   # R25.17
     meta = me_result_meta(
       analysis_type   = "Bayesian linear mixed-effects model (brms)",
       model_type_used = "bayes_tg",

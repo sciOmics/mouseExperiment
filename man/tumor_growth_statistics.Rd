@@ -18,9 +18,10 @@ tumor_growth_statistics(
     "none"),
   handle_cage_effects = c("auto", "include_if_not_collinear", "always_include",
     "never_include", "as_random_effect"),
+  cage_growth_rates = FALSE,
   comparison_family = c("vs_reference", "all_pairs", "custom"),
   custom_contrasts = NULL,
-  p_adjust_method = c("bonferroni", "holm", "fdr", "dunnett", "tukey", "none"),
+  p_adjust_method = c("auto", "bonferroni", "holm", "fdr", "dunnett", "tukey", "none"),
   reference_group = NULL,
   return_model = TRUE,
   include_diagnostics = TRUE,
@@ -31,7 +32,8 @@ tumor_growth_statistics(
   seed = NULL,
   permutation_test = NULL,
   volume_units = c("mm3", "cm3"),
-  zero_floor = NULL
+  zero_floor = NULL,
+  influence_max_animals = Inf
 )
 }
 \arguments{
@@ -108,6 +110,18 @@ The detected structure, the placement chosen, and the reason are returned
 in \code{summary$model_specification}; the cage ICC is in
 \code{cage_analysis$icc}.}
 
+\item{cage_growth_rates}{Logical, default \code{FALSE}. With cage as a
+random intercept (each cage in one arm, two or more cages per arm), also
+give each cage its own growth rate, \code{(0 + time | cage)}, on the
+\code{"lme4"} path. Use it when cages may differ in how fast their tumors
+grow, for example with dosing or bedding by cage. Without it, the
+growth-rate test assumes they do not, and \code{cage_rate_caveat} says
+so. In simulations with 2 to 4 cages per arm (CODE_REVIEW.md R25.17), the
+cage growth rate held the false-positive rate at 5 \% when cages
+differed, where the default model reached 9 to 28 \%, but cost 11 to 27
+points of power when they did not. Ignored, with a warning, where cage is
+not a random intercept.}
+
 \item{comparison_family}{Which set of comparisons to report and adjust over:
 "vs_reference" (default; each treatment against \code{reference_group}),
 "all_pairs" (every pairwise comparison), or "custom" (supply
@@ -121,10 +135,14 @@ names label the comparisons in the output. Not supported for
 than fitting a joint model.}
 
 \item{p_adjust_method}{Multiplicity adjustment applied across the comparison
-family: "bonferroni" (default, conservative), "holm" (step-down, less
-conservative), "fdr" (Benjamini-Hochberg), "dunnett" (exact many-to-one
-via the multivariate-t; requires \code{comparison_family = "vs_reference"}),
-"tukey" (HSD; requires \code{comparison_family = "all_pairs"}), or "none".
+family: "auto" (default; see below), "bonferroni", "holm" (step-down,
+never more conservative than Bonferroni), "fdr" (Benjamini-Hochberg),
+"dunnett" (exact many-to-one via the multivariate-t; requires
+\code{comparison_family = "vs_reference"}), "tukey" (HSD; requires
+\code{comparison_family = "all_pairs"}), or "none". "auto" is Dunnett for
+\code{"vs_reference"} and Tukey for \code{"all_pairs"} on the
+\code{"lme4"} path, and Holm otherwise (the AUC path, custom contrasts);
+it was "bonferroni" before 0.72.0.
 "dunnett" and "tukey" need comparisons from a single fitted model and are
 therefore rejected for \code{model_type = "auc"}. The family and method
 actually applied are returned in \code{comparison_family} and
@@ -161,7 +179,10 @@ model's own p-values it assumes neither the Kenward-Roger / Satterthwaite
 denominator-df approximation nor normal random effects — but it is only valid
 if \code{unit} matches how the study actually randomised, so the unit is an
 explicit choice rather than a default. See \code{\link{perm_spec}}.
-CODE_REVIEW.md H.3.}
+CODE_REVIEW.md H.3. With more than two arms each arm is also tested
+against \code{reference_group}, Holm-adjusted, in
+\code{permutation_test$by_arm} (R24.2; see
+\code{\link{trajectory_permutation_test}}).}
 
 \item{volume_units}{Units of the volume column, \code{"mm3"} (default) or
 \code{"cm3"}. Used for the zero floor, and to warn when the volumes do not
@@ -173,6 +194,12 @@ negative) volume, in the volume column's units. Default \code{NULL}: 2 mm3
 reported as \code{zero_floor} in the result. Until v0.30.0 zeros became
 half the smallest positive volume in the data, so one small reading in one
 arm changed another arm's estimate (CODE_REVIEW.md R20.32).}
+
+\item{influence_max_animals}{With \code{include_diagnostics}, the most animals
+for which the per-animal influence measures (Cook's distance, DFBETAS)
+are computed: each needs a refit. Above it they are left out, and
+\code{influence_note} says so. Default \code{Inf}; the dashboard uses 60
+(CODE_REVIEW.md R25.32).}
 }
 \value{
 A list containing the following components:
@@ -185,7 +212,18 @@ the same model-based AUC.}
 \item{random_effects}{The random-effects structure requested and used,
 and why any fallback happened.}
 \item{summary}{Detailed model summary with parameter estimates}
-\item{pairwise_comparisons}{Results of pairwise comparisons between treatment groups, showing treatment differences, p-values, and confidence intervals}
+\item{pairwise_comparisons}{Comparisons between treatment groups with the
+requested family and correction. For \code{model_type = "lme4"}, the
+differences in growth rate (each arm's Treatment x Day slope, from
+\code{emmeans::emtrends}, per day on the analysis scale), with
+\code{Growth_Inhibition_Pct} against the reference (CODE_REVIEW.md
+R25.19); for \code{"auc"}, ratios of AUCs.}
+\item{growth_rate_estimates}{(lme4) Each arm's growth rate with its 95 \%
+interval.}
+\item{level_comparisons}{(lme4) Each arm's volume at the mean study day
+against the reference, the table \code{pairwise_comparisons} held
+before 0.68.0, with the ratio of geometric means under the log
+transform.}
 \item{treatment_effects}{Estimated treatment effects on tumor growth, showing adjusted means for each treatment group}
 \item{growth_rates}{Data frame containing growth rates for each subject, calculated as the slope of log-volume over time. Higher values indicate faster tumor growth.}
 \item{cage_analysis}{Analysis of cage effects, including:
@@ -208,6 +246,15 @@ Nothing is selected by BIC.}
 \item{auc_data}{Area under the curve data and statistics (when model_type="auc")}
 \item{plots}{List of standard plots for visualizing results}
 \item{data_summary}{Descriptive statistics by treatment and time point, on the volume scale whatever the transform: mean, SD, SEM and n (measured volumes only), plus the geometric mean (zeros at the floor) with \code{transform = "log"}}
+\item{permutation_test}{(lme4) With \code{permutation_test} given, the
+randomization test of the treatment-by-time interaction, as
+\code{\link{trajectory_permutation_test}} returns it (with
+\code{by_arm}, each arm against the reference); NULL otherwise.}
+\item{cage_rate_caveat}{(lme4) When each cage holds one arm and the model
+has no cage growth rates (\code{cage_growth_rates = FALSE}): the
+statement that the growth-rate test assumes cages do not differ in
+growth rate, and what to do if they may. Also in
+\code{summary$notes}. NULL otherwise.}
 }
 }
 \description{

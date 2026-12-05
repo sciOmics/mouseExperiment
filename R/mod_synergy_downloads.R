@@ -27,7 +27,7 @@ add_syn_download_handlers <- function(input, output, session, rv,
       } else if (!is.null(rv$syn_results$synergy_metrics)) {
         as.data.frame(rv$syn_results$synergy_metrics)
       } else NULL
-      if (!is.null(df)) write.csv(df, file, row.names = FALSE)
+      if (!is.null(df)) write.csv(csv_safe(df), file, row.names = FALSE)
     }
   )
 

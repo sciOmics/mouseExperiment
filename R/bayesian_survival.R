@@ -5,7 +5,8 @@
 #'
 #' Fits a Bayesian parametric survival model via \pkg{brms} / Stan.
 #' Complements the frequentist \code{\link{survival_statistics}} with full
-#' posterior distributions, 95 % HPD credible intervals, optional cage-level
+#' posterior distributions, 95 % equal-tailed credible intervals (the 2.5th and
+#' 97.5th percentiles of the draws), optional cage-level
 #' frailty, and survival-curve plots. Four parametric families cover the most
 #' common preclinical endpoint distributions.
 #'
@@ -82,6 +83,7 @@
 #'   \code{FALSE}.
 #' @param backend brms backend: \code{"rstan"} (default) or \code{"cmdstanr"}.
 #'   See \code{\link{bayesian_tumor_growth}} for details.
+#' @param control Passed to Stan's sampler; see [bayesian_tumor_growth()].
 #'
 #' @param priors Optional \code{\link{tg_priors}()} object; its fields
 #'   override \code{prior_strength} and the \code{prior_*} arguments
@@ -100,13 +102,19 @@
 #'   \item{\code{summary}}{Named list of analysis metadata.}
 #'   \item{\code{treatment_effects}}{Data frame with columns \code{Group},
 #'     \code{Time_Ratio}, \code{Lower_CrI}, \code{Upper_CrI}, \code{HR}
+#'     with its credible interval \code{HR_Lower}, \code{HR_Upper} (the
+#'     2.5th and 97.5th percentiles of its draws)
 #'     (hazard ratio; Weibull only, \code{NA} for log-normal),
 #'     \code{Median_Survival}, \code{Events}, \code{Total}, \code{Event_Rate},
 #'     \code{Note}. Output schema mirrors \code{\link{survival_statistics}}.}
 #'   \item{\code{posterior_summary}}{Data frame of fixed-effect posterior
 #'     medians, 2.5 %–97.5 % CrI, Rhat, Bulk_ESS, Tail_ESS.}
 #'   \item{\code{mcmc_diagnostics}}{Per-parameter Rhat, ESS, and convergence
-#'     flags (Rhat > 1.01 flagged as not converged).}
+#'     flags (Rhat > 1.01 flagged as not converged), for the fixed effects,
+#'     the cage SD when a frailty is fitted, and the family's shape or sigma.}
+#'   \item{\code{bayes_R2}, \code{ppc_coverage}}{Bayes R-squared and the
+#'     posterior predictive coverage; \code{NULL} when any time is censored,
+#'     where neither measures the fit (\code{fit_checks_note} says so).}
 #'   \item{\code{survival_data}}{Data frame with \code{Time}, \code{Event},
 #'     \code{Treatment} — mirrors \code{\link{survival_statistics}}.}
 #'   \item{\code{pp_check_plot}}{Posterior predictive density overlay, or
@@ -138,11 +146,13 @@
 #' parameterisation via \pkg{brms}. Treatment coefficients are on the
 #' log(mean survival time)
 #' scale; exponentiating gives \strong{time ratios} (TR): TR > 1 means the
-#' treated group survives longer. For the Weibull family, an
-#' approximate \strong{hazard ratio} (HR = TR\eqn{^{-\hat{\kappa}}}, where
-#' \eqn{\hat{\kappa}} is the posterior-median Weibull shape) is also reported;
-#' HR < 1 indicates a protective treatment effect. Log-normal is not a
-#' proportional-hazards model, so its \code{HR} column is \code{NA}.
+#' treated group survives longer. For the Weibull family the \strong{hazard
+#' ratio} is also reported: HR = TR\eqn{^{-\kappa}}, computed on each
+#' posterior draw with that draw's Weibull shape \eqn{\kappa}, so its median
+#' and 95% credible interval (\code{HR_Lower}, \code{HR_Upper}) come from
+#' the same draws as the time ratio's. HR < 1 indicates a protective treatment
+#' effect. Log-normal is not a proportional-hazards model, so its \code{HR}
+#' columns are \code{NA}.
 #'
 #' @section Frailty:
 #' Cage-level frailty \code{(1 | cage)} models unobserved between-cage
@@ -199,7 +209,8 @@ bayesian_survival <- function(
   verbose          = FALSE,
   backend          = c("rstan", "cmdstanr"),
   priors           = NULL,
-  mcmc             = NULL
+  mcmc             = NULL,
+  control          = list(adapt_delta = 0.95)
 ) {
 
   # ── Dependency check ───────────────────────────────────────────────────────
@@ -270,6 +281,11 @@ bayesian_survival <- function(
   validate_one_row_per_subject(work, "ID", "Treatment",
                                if ("Cage" %in% names(work)) "Cage",
                                caller = "bayesian_survival()")
+  # R25.26: with no event at all, every number would come from the prior.
+  if (!any(work$Event %in% 1L)) {
+    stop("bayesian_survival(): no animal has an event, so the times say nothing ",
+         "beyond the prior. Check the event column, or the volume limit.", call. = FALSE)
+  }
   df               <- work
   time_column      <- "Time"
   event_column     <- "Event"
@@ -411,7 +427,8 @@ bayesian_survival <- function(
     seed     = as.integer(seed),
     backend  = backend,
     silent   = if (isTRUE(verbose)) 0L else 2L,
-    refresh  = if (isTRUE(verbose)) 100L else 0L
+    refresh  = if (isTRUE(verbose)) 100L else 0L,
+    control  = control   # R25.27
   )
   model_reused <- isTRUE(attr(model, "me_model_reused"))
 
@@ -420,7 +437,8 @@ bayesian_survival <- function(
   posterior_summary <- bayes_fixed_summary(model, treatment_levels)
 
   # ── MCMC diagnostics ───────────────────────────────────────────────────────
-  mcmc_diagnostics <- make_mcmc_diagnostics(posterior_summary,
+  # R25.45: the group-level SDs and the shape are checked too.
+  mcmc_diagnostics <- make_mcmc_diagnostics(bayes_diagnostic_summary(model, treatment_levels),
                                             total_draws = n_chains * n_iter)
   nuts_diagnostics <- make_nuts_diagnostics(model)
   # R23.6: each observation (one per animal) named, for the influential-
@@ -437,12 +455,22 @@ bayesian_survival <- function(
     if (nrow(obs) == nrow(model$data)) obs
   }, error = function(e) NULL)
   loo_diagnostics  <- bayes_loo(model, observations = loo_obs)
-  bayes_r2         <- bayes_r2_summary(model)
   # R20.74: a censored time is a lower bound, not an observation to cover.
   # model$data holds the rows brms used, in its order.
   uncensored       <- tryCatch(model$data$.brms_cens == 0L,
                                error = function(e) NULL)
-  ppc_coverage     <- bayes_ppc_coverage(model, seed = seed, observed = uncensored)
+  # R25.45 (review 2.7.4): with censoring, neither check means what it says.
+  # Coverage of the uncensored times alone read 18/66/91 % at the 50/80/95 %
+  # levels for a correctly specified Weibull with 27 % events (the uncensored
+  # times are the short ones), and Bayes R-squared rises with censoring. They
+  # are left out, with a note, when any time is censored.
+  any_censored     <- isTRUE(any(!uncensored))
+  bayes_r2         <- if (!any_censored) bayes_r2_summary(model)
+  ppc_coverage     <- if (!any_censored) bayes_ppc_coverage(model, seed = seed, observed = uncensored)
+  fit_checks_note  <- if (any_censored) paste(
+    "Posterior predictive coverage and Bayes R-squared are not shown: with censored times",
+    "neither measures the fit (coverage of the observed times alone is biased low, and",
+    "R-squared rises with censoring). Use the posterior predictive plot and LOO instead.")
 
   # ── Treatment effects table ────────────────────────────────────────────────
   treatment_effects <- bs_build_treatment_table(
@@ -556,6 +584,7 @@ bayesian_survival <- function(
     loo_diagnostics     = loo_diagnostics,
     bayes_R2            = bayes_r2,
     ppc_coverage        = ppc_coverage,
+    fit_checks_note     = fit_checks_note,   # R25.45
     survival_data       = data.frame(
       Time      = df[[time_column]],
       Event     = df[[event_column]],
@@ -616,6 +645,8 @@ bs_build_treatment_table <- function(
     Lower_CrI       = NA_real_,
     Upper_CrI       = NA_real_,
     HR              = NA_real_,
+    HR_Lower        = NA_real_,   # R25.45: the HR's own interval
+    HR_Upper        = NA_real_,
     Median_Survival = NA_real_,
     Events          = NA_integer_,
     Total           = NA_integer_,
@@ -630,6 +661,7 @@ bs_build_treatment_table <- function(
   results$Lower_CrI[ref_idx]  <- 1
   results$Upper_CrI[ref_idx]  <- 1
   results$HR[ref_idx]          <- 1
+  if (family == "weibull") results$HR_Lower[ref_idx] <- results$HR_Upper[ref_idx] <- 1
   results$Note[ref_idx]        <- "Reference group"
   if (!is.null(intercept_draws)) {
     results$Median_Survival[ref_idx] <- bs_median_from_draws(
@@ -654,6 +686,8 @@ bs_build_treatment_table <- function(
       if (family == "weibull" && !is.null(shape_draws)) {
         hr_draws <- exp(-shape_draws * coef_draws)
         results$HR[idx] <- round(stats::median(hr_draws), 4)
+        results$HR_Lower[idx] <- round(stats::quantile(hr_draws, 0.025, names = FALSE), 4)
+        results$HR_Upper[idx] <- round(stats::quantile(hr_draws, 0.975, names = FALSE), 4)
       }
 
       if (!is.null(intercept_draws)) {
@@ -676,6 +710,30 @@ bs_build_treatment_table <- function(
     results$Total[idx]      <- total
     results$Event_Rate[idx] <- if (total > 0)
       round(events / total, 3) else NA_real_
+  }
+
+  # R25.26: an arm with no events has no time ratio, hazard ratio or median
+  # the data support: its numbers came from the prior (a median of 32 to 144
+  # days in a 26-day study, depending on the prior). They are blanked, with a
+  # note, as aft_survival() does.
+  none <- results$Events %in% 0L
+  if (any(none)) {
+    # The reference keeps its ratio of 1 by definition; its median goes.
+    results$Median_Survival[none] <- NA_real_
+    arm <- none & results$Group != reference_group
+    results$Time_Ratio[arm] <- NA_real_
+    results$Lower_CrI[arm]  <- NA_real_
+    results$Upper_CrI[arm]  <- NA_real_
+    results$HR[arm]         <- NA_real_
+    results$HR_Lower[arm]   <- NA_real_
+    results$HR_Upper[arm]   <- NA_real_
+    results$Note[arm] <- ifelse(nzchar(results$Note[arm]), paste0(results$Note[arm], "; "), "")
+    results$Note[arm] <- paste0(results$Note[arm],
+      "no events: every time is censored, so the estimates would come from the prior")
+    if (none[results$Group == reference_group][1]) {
+      warning("bayesian_survival(): the reference arm (", reference_group, ") has no ",
+              "events, so every time ratio against it leans on the prior.", call. = FALSE)
+    }
   }
 
   # Reference group row first

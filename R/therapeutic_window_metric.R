@@ -54,9 +54,10 @@
 #' @param n_boot Integer >= 0. Draws behind the 95% intervals. Under the model
 #'   estimand the TGI intervals come from draws of the endpoint model's fixed
 #'   effects; under the per-animal estimands, from a bootstrap of animals
-#'   (control included). Weight-loss intervals always come from a bootstrap of
-#'   animals within arm (CODE_REVIEW.md R3.6 / R3.7, R20.2). Default 2000; 0
-#'   skips the intervals, and with them the tolerability flag.
+#'   (control included). Weight-loss intervals are t intervals of the arm's
+#'   mean worst loss (CODE_REVIEW.md R25.22: a percentile bootstrap covered
+#'   80-88 % for these skewed losses). Default 2000; 0 skips the intervals,
+#'   and with them the tolerability flag.
 #' @param seed Optional integer seed for reproducible resampling.
 #' @param zero_floor The volume a regression to zero takes on the endpoint
 #'   model's log scale: 2 mm3 or 0.002 cm3 (from \code{volume_units}, mm3 when
@@ -87,12 +88,12 @@
 #' @section Reading the table:
 #' The two axes are read separately; the table is not a ranking.
 #' \code{Tolerability} is "Tolerated" when the upper bound of the arm's mean
-#' worst loss is below the threshold, "Not tolerated" when the lower bound is
-#' at or above it, and "Unclear" when the interval contains it; it is
-#' \code{NA} when there is no interval (\code{n_boot = 0}, or fewer than two
-#' animals). The flag describes the arm's average animal:
-#' \code{N_Over_Threshold} counts the animals that crossed the threshold on
-#' their own, which can happen in a "Tolerated" arm. Worst loss is taken over
+#' worst loss is below the threshold and no animal reached it, "Not tolerated"
+#' when the lower bound is at or above it, and "Unclear" otherwise: when the
+#' interval contains the threshold, or when some animals reached it although
+#' the mean is below it (R25.22). It is \code{NA} when there is no interval
+#' (\code{n_boot = 0}, or fewer than two animals). \code{N_Over_Threshold}
+#' counts the animals that crossed the threshold. Worst loss is taken over
 #' each animal's whole record, not only up to the evaluation day, because
 #' toxicity after that day still counts.
 #' @examples
@@ -119,6 +120,9 @@ therapeutic_window_metric <- function(df,
                                       seed        = NULL,
                                       zero_floor       = NULL) {
 
+  # R25.9: a numeric column with text in it says so, instead of losing values.
+  df <- me_numeric_columns(df, list(weight_column, volume_column, time_column), "therapeutic_window_metric")
+  df <- me_resolve_cages(df, treatment_column, id_column, cage_column, time_column, "therapeutic_window_metric")
   endpoint_method <- match.arg(endpoint_method)
   if (!is.numeric(tolerability_threshold) || length(tolerability_threshold) != 1L ||
       !is.finite(tolerability_threshold) || tolerability_threshold >= 100) {
@@ -187,11 +191,13 @@ therapeutic_window_metric <- function(df,
                    Treatment = as.character(df[[treatment_column]]),
                    Day       = as.numeric(df[[time_column]]),
                    Volume    = as.numeric(df[[volume_column]]),
+                   Cage      = cage_vec,   # R25.17
                    stringsAsFactors = FALSE)
   vd <- vd[is.finite(vd$Day) & is.finite(vd$Volume), , drop = FALSE]
   ep <- endpoint_volumes(
     vd, id_column = "MouseKey", treatment_column = "Treatment",
     time_column = "Day", volume_column = "Volume",
+    cage_column = if (cage_col_present) "Cage",
     endpoint_day = endpoint_day, endpoint_method = endpoint_method,
     arms = sort(unique(vd$Treatment)),
     # R20-W: the endpoint model's fixed floor, in the declared units (mm3
@@ -248,8 +254,7 @@ therapeutic_window_metric <- function(df,
                         seed = seed)
     }
   }
-  wl_ci <- if (n_boot >= 2L) twm_wl_bootstrap(mouse_wl, n_boot = n_boot,
-                                              seed = seed)
+  wl_ci <- if (n_boot >= 2L) twm_wl_interval(mouse_wl)
   pick <- function(ci, col) {
     if (is.null(ci)) return(rep(NA_real_, length(arms)))
     ci[[col]][match(arms, ci$Treatment)]
@@ -260,8 +265,10 @@ therapeutic_window_metric <- function(df,
   win$Worst_Loss_Upper <- pick(wl_ci, "WL_Upper")
   lo <- win$Worst_Loss_Lower
   hi <- win$Worst_Loss_Upper
+  # R25.22: not "Tolerated" while any animal reached the threshold.
+  over <- win$N_Over_Threshold
   win$Tolerability <- ifelse(!is.finite(lo) | !is.finite(hi), NA_character_,
-                      ifelse(hi < tolerability_threshold, "Tolerated",
+                      ifelse(hi < tolerability_threshold & !(over > 0), "Tolerated",
                       ifelse(lo >= tolerability_threshold, "Not tolerated",
                              "Unclear")))
   win <- me_add_tc(win[, c("Treatment", "N_Animals", "TGI", "TGI_Lower", "TGI_Upper",
@@ -278,8 +285,9 @@ therapeutic_window_metric <- function(df,
     tolerability_threshold = tolerability_threshold,
     tolerability_rule = paste0(
       "Tolerated: the upper 95% bound of the arm's mean worst weight loss is ",
-      "below ", thr, "%. Not tolerated: its lower bound is at or above ", thr,
-      "%. Unclear: the interval contains ", thr, "%."),
+      "below ", thr, "% and no animal lost ", thr, "% or more. Not tolerated: its ",
+      "lower bound is at or above ", thr, "%. Unclear: the interval contains ", thr,
+      "%, or some animals reached it."),
     # Per-group n at the endpoint day -- the number that makes survivor
     # attrition visible instead of implicit (see R3.5).
     n_at_endpoint    = ep$attrition,
@@ -293,9 +301,10 @@ therapeutic_window_metric <- function(df,
       "No intervals (n_boot = 0), so no tolerability flag."
     } else if (model_based) {
       paste("TGI intervals: draws from the endpoint model's fixed effects.",
-            "Weight-loss intervals: bootstrap of animals within arm.")
+            "Weight-loss intervals: t intervals of each arm's mean worst loss.")
     } else {
-      "TGI and weight-loss intervals: bootstrap of animals within arm."
+      paste("TGI intervals: bootstrap of animals within arm.",
+            "Weight-loss intervals: t intervals of each arm's mean worst loss.")
     }
   ), "me_therapeutic_window")
 }
@@ -318,23 +327,23 @@ twm_model_tgi_ci <- function(em, arms, reference_group, t, n_draws = 2000L,
   }))
 }
 
-#' Bootstrap intervals for each arm's mean weight loss
+#' t intervals for each arm's mean worst weight loss
 #' @noRd
 #' @keywords internal
-twm_wl_bootstrap <- function(mouse_wl, n_boot = 2000L, seed = NULL) {
-  if (n_boot < 2L) return(NULL)
+twm_wl_interval <- function(mouse_wl) {
+  # R25.22: a t interval of the mean. The percentile bootstrap covered 80 %
+  # (5 animals) to 88 % (12) for skewed losses, and with a true mean loss at
+  # the threshold called the arm "Tolerated" in 11-14 % of studies.
   by <- split(as.numeric(mouse_wl$Pct_Loss), mouse_wl$Treatment)
   by <- lapply(by, function(v) v[is.finite(v)])
-  me_with_seed(seed, do.call(rbind, lapply(names(by), function(g) {
+  do.call(rbind, lapply(names(by), function(g) {
     v <- by[[g]]
     if (length(v) < 2L) {
       return(data.frame(Treatment = g, WL_Lower = NA_real_, WL_Upper = NA_real_))
     }
-    m <- vapply(seq_len(n_boot), function(i) mean(sample(v, length(v), TRUE)),
-                numeric(1L))
-    q <- stats::quantile(m, c(0.025, 0.975), names = FALSE)
-    data.frame(Treatment = g, WL_Lower = q[1], WL_Upper = q[2])
-  })))
+    h <- stats::qt(0.975, length(v) - 1L) * stats::sd(v) / sqrt(length(v))
+    data.frame(Treatment = g, WL_Lower = mean(v) - h, WL_Upper = mean(v) + h)
+  }))
 }
 
 #' TGI intervals from a bootstrap of animals (per-animal estimands)

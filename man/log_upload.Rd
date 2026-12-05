@@ -4,16 +4,19 @@
 \alias{log_upload}
 \title{Log a data-upload event}
 \usage{
-log_upload(session, filename, nrow, ncol)
+log_upload(session, filename, nrow, ncol, demo = FALSE)
 }
 \arguments{
 \item{session}{Shiny session object.}
 
-\item{filename}{Uploaded filename.}
+\item{filename}{Uploaded filename (logged as a fingerprint, R25.7), or a
+demo's label.}
 
 \item{nrow}{Number of rows.}
 
 \item{ncol}{Number of columns.}
+
+\item{demo}{TRUE when \code{filename} is a demo's label, logged as it is.}
 }
 \description{
 Log a data-upload event

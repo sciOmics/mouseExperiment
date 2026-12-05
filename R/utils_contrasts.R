@@ -26,6 +26,27 @@ ME_COMPARISON_FAMILIES <- c("vs_reference", "all_pairs", "custom")
 #' @keywords internal
 ME_P_ADJUST_METHODS <- c("bonferroni", "holm", "fdr", "dunnett", "tukey", "none")
 
+#' The default multiplicity adjustment
+#'
+#' One rule for every analysis (decided 2026-12-04, Round 25 proposals). The
+#' defaults were Dunnett (Tumor Growth in the dashboard), Bonferroni
+#' (`tumor_growth_statistics()`, Cox, body weight) and Holm (growth delay,
+#' AFT). Comparisons from one fitted model use the adjustment that allows for
+#' their correlation: Dunnett for each arm against the reference, Tukey for all
+#' pairs. Everything else uses Holm. Bonferroni is never the default: Holm
+#' rejects everything it rejects, and more.
+#' @param comparison_family The comparison family.
+#' @param joint TRUE when the comparisons come from one fitted model whose
+#'   joint covariance the adjustment can use.
+#' @return An adjustment code.
+#' @noRd
+#' @keywords internal
+me_default_p_adjust <- function(comparison_family, joint = TRUE) {
+  if (isTRUE(joint) && identical(comparison_family, "vs_reference")) return("dunnett")
+  if (isTRUE(joint) && identical(comparison_family, "all_pairs")) return("tukey")
+  "holm"
+}
+
 #' Validate a comparison family / adjustment pairing and resolve the emmeans code
 #'
 #' Some adjustments are only meaningful for a particular family: Dunnett's
@@ -86,11 +107,11 @@ resolve_comparison_spec <- function(comparison_family,
   }
 
   if (!supports_joint && p_adjust_method %in% c("dunnett", "tukey")) {
-    stop("p_adjust_method = '", p_adjust_method, "' requires comparisons from ",
-         "a single fitted model. The AUC path uses independent Welch t-tests, ",
-         "which have no common error term or joint covariance, so Tukey and ",
-         "Dunnett are undefined there. Use 'bonferroni', 'holm', 'fdr', or ",
-         "'none'.", call. = FALSE)
+    # R25.45 (review 9): the AUC path has not used Welch t-tests since R20.4.
+    stop("p_adjust_method = '", p_adjust_method, "' is not available for the AUC ",
+         "path, which compares arms by the ratio of their areas, from draws of the ",
+         "endpoint model; Tukey and Dunnett are not implemented there. Use ",
+         "'bonferroni', 'holm', 'fdr', or 'none'.", call. = FALSE)
   }
 
   # emmeans applies tukey / mvt itself using the joint covariance; the p-value

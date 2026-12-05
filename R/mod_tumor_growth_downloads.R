@@ -17,12 +17,15 @@
 #'   Reactive plot expressions defined in `tumor_growth_server()`.
 #' @param tg_post_plot,post_record The posterior distributions' plot and
 #'   their call for the R script (R23.12).
+#' @param tg_delay_plot,delay_record A growth-delay run's Kaplan-Meier curves
+#'   and their calls for the R script (R24.5).
 #' @keywords internal
 add_tg_download_handlers <- function(input, output, session, rv,
                                      tg_growth_plot, tg_rates_plot,
                                      tg_auc_plot, tg_forest_plot,
-                                     tg_wf_plot, endpoints = NULL, growth_record = NULL,
-                                     tg_post_plot = NULL, post_record = NULL) {
+                                     tg_wf_plot, growth_record = NULL,
+                                     tg_post_plot = NULL, post_record = NULL,
+                                     tg_delay_plot = NULL, delay_record = NULL) {
 
   output$download_tg_pp_check <- downloadHandler(
     filename = "posterior_predictive_check.png",
@@ -50,7 +53,7 @@ add_tg_download_handlers <- function(input, output, session, rv,
     filename = "necrosis_summary.csv",
     content = function(file) {
       req(!is.null(rv$tg_results$necrosis_summary))
-      write.csv(rv$tg_results$necrosis_summary, file, row.names = FALSE)
+      write.csv(csv_safe(rv$tg_results$necrosis_summary), file, row.names = FALSE)
     }
   )
 
@@ -70,7 +73,7 @@ add_tg_download_handlers <- function(input, output, session, rv,
     content = function(file) {
       shinyjs::runjs("window.trackDownload('tumor_growth', 'table', 'csv');")
       if (!is.null(rv$tg_results$pairwise_comparisons)) {
-        write.csv(as.data.frame(rv$tg_results$pairwise_comparisons), file, row.names = FALSE)
+        write.csv(csv_safe(as.data.frame(rv$tg_results$pairwise_comparisons)), file, row.names = FALSE)
       }
     }
   )
@@ -80,7 +83,7 @@ add_tg_download_handlers <- function(input, output, session, rv,
     content = function(file) {
       shinyjs::runjs("window.trackDownload('tumor_growth', 'table', 'csv');")
       if (!is.null(rv$tg_results$treatment_effects)) {
-        write.csv(as.data.frame(rv$tg_results$treatment_effects), file, row.names = FALSE)
+        write.csv(csv_safe(as.data.frame(rv$tg_results$treatment_effects)), file, row.names = FALSE)
       }
     }
   )
@@ -89,7 +92,7 @@ add_tg_download_handlers <- function(input, output, session, rv,
     filename = "growth_rates.csv",
     content = function(file) {
       df <- tg_growth_rates_table(rv$tg_results)
-      if (!is.null(df)) write.csv(df, file, row.names = FALSE)
+      if (!is.null(df)) write.csv(csv_safe(df), file, row.names = FALSE)
     }
   )
 
@@ -97,7 +100,7 @@ add_tg_download_handlers <- function(input, output, session, rv,
     filename = "auc_individual_data.csv",
     content = function(file) {
       if (!is.null(rv$tg_results$auc_analysis$individual)) {
-        write.csv(as.data.frame(rv$tg_results$auc_analysis$individual), file, row.names = FALSE)
+        write.csv(csv_safe(as.data.frame(rv$tg_results$auc_analysis$individual)), file, row.names = FALSE)
       }
     }
   )
@@ -106,7 +109,7 @@ add_tg_download_handlers <- function(input, output, session, rv,
     filename = "auc_summary.csv",
     content = function(file) {
       if (!is.null(rv$tg_results$auc_analysis$summary)) {
-        write.csv(as.data.frame(rv$tg_results$auc_analysis$summary), file, row.names = FALSE)
+        write.csv(csv_safe(as.data.frame(rv$tg_results$auc_analysis$summary)), file, row.names = FALSE)
       }
     }
   )
@@ -115,7 +118,7 @@ add_tg_download_handlers <- function(input, output, session, rv,
     filename = "data_summary.csv",
     content = function(file) {
       if (!is.null(rv$tg_results$data_summary)) {
-        write.csv(as.data.frame(rv$tg_results$data_summary), file, row.names = FALSE)
+        write.csv(csv_safe(as.data.frame(rv$tg_results$data_summary)), file, row.names = FALSE)
       }
     }
   )
@@ -209,6 +212,20 @@ add_tg_download_handlers <- function(input, output, session, rv,
     }
   )
 
+  output$download_tg_plot_delay <- downloadHandler(   # R24.5
+    filename = "time_to_volume.png",
+    content = function(file) {
+      shinyjs::runjs("window.trackDownload('tumor_growth', 'plot', 'png');")
+      p <- if (is.function(tg_delay_plot)) tryCatch(tg_delay_plot(), error = function(e) NULL)
+      if (!is.null(p)) {
+        png(file, width  = input$tg_plot_width  %||% 800,
+                  height = input$tg_plot_height %||% 550,
+                  units  = "px", res = input$tg_plot_dpi %||% 100)
+        tryCatch(print(p), finally = dev.off())
+      }
+    }
+  )
+
   # ---- "Download Results" (CODE_REVIEW.md R20-D.X) -------------------------
   # Replaced "Download All", which zipped a fixed set of tables and PNG plots.
   # The checklist is built from what the result holds; plots are drawn only
@@ -223,13 +240,12 @@ add_tg_download_handlers <- function(input, output, session, rv,
     bayes <- identical(mt, "bayes")
     auc   <- identical(mt, "auc")
     draws <- res$posterior_draws
-    # F2: the Growth Delay tab's results, as shown, with their call.
+    delay <- tg_is_delay(res)   # R24.5: a growth-delay run
     ep    <- function(r) if (is.function(r)) tryCatch(r(), error = function(e) NULL)
-    ok    <- function(x) !is.null(x) && !inherits(x$result, "error")
-    delay <- ep(endpoints$delay)
     # F9: the plots the script redraws, with the dashboard's styling.
     growth <- ep(growth_record)
     post   <- ep(post_record)   # R23.12
+    km     <- if (delay) ep(delay_record)   # R24.5
     items <- list(
       # Tables
       if (has(res$anova))
@@ -238,7 +254,18 @@ add_tg_download_handlers <- function(input, output, session, rv,
       if (has(res$pairwise_comparisons))
         dl_item("comparisons", "tables", "Comparisons", "comparisons", "table",
                 get(res$pairwise_comparisons),
-                "Comparisons between arms, with the correction selected"),
+                if (has(res$growth_rate_estimates))
+                  "Growth-rate differences between arms, with the correction selected"
+                else "Comparisons between arms, with the correction selected"),
+      # R25.19: each arm's growth rate, and volume at the mean day.
+      if (has(res$growth_rate_estimates))
+        dl_item("growth_rate_estimates", "tables", "Growth rate by arm", "growth_rate_by_arm",
+                "table", get(res$growth_rate_estimates),
+                "Each arm's growth rate (per day, analysis scale) with its 95% interval"),
+      if (has(res$level_comparisons))
+        dl_item("level_comparisons", "tables", "Volume at the mean day", "volume_at_mean_day",
+                "table", get(res$level_comparisons),
+                "Each arm's volume at the mean study day against the reference (ratio of geometric means)"),
       if (has(res$treatment_effects))
         dl_item("effects", "tables", if (auc) "AUC by arm" else "Treatment effects",
                 "treatment_effects", "table", get(res$treatment_effects),
@@ -262,13 +289,20 @@ add_tg_download_handlers <- function(input, output, session, rv,
       if (has(res$necrosis_summary))
         dl_item("necrosis", "tables", "Necrosis summary", "necrosis_summary", "table",
                 get(res$necrosis_summary), "Necrotic observations by arm"),
-      if (ok(delay))
+      # R24.2: the randomisation test, once its result has arrived.
+      if (!is.null(perm_tab <- me_perm_table(res$permutation_test)))
+        dl_item("randomisation", "tables", "Randomisation test", "randomisation_test", "table",
+                get(perm_tab),
+                if (nrow(perm_tab) > 1L)
+                  "The randomisation test: all arms together, then each arm against the reference (Holm-adjusted)"
+                else "The randomisation test of the treatment x time interaction"),
+      if (delay && has(res$delay_table))
         dl_item("growth_delay", "tables", "Growth delay", "growth_delay", "table",
-                get(delay$result$delay_table),
+                get(res$delay_table),
                 "Each arm's median time to the volume, T - C with its interval, the specific growth delay and the log-rank test"),
-      if (ok(delay))
+      if (delay && has(res$per_animal))
         dl_item("growth_delay_animals", "tables", "Growth delay by animal", "growth_delay_by_animal",
-                "table", get(delay$result$per_animal),
+                "table", get(res$per_animal),
                 "Each animal's time to the volume (Reached = 0: censored at its last measurement)"),
       if (bayes && has(res$posterior_summary))
         dl_item("posterior_summary", "tables", "Posterior summary", "posterior_summary",
@@ -276,6 +310,10 @@ add_tg_download_handlers <- function(input, output, session, rv,
       # Plots
       dl_item("plot_growth", "plots", "Growth curves", "growth_curves", "plot",
               drawn(tg_growth_plot), "Tumour volume over time by arm"),
+      if (delay && is.function(tg_delay_plot))
+        dl_item("plot_delay", "plots", "Time to volume (Kaplan-Meier)", "time_to_volume", "plot",
+                drawn(tg_delay_plot),
+                "Each arm's share of animals not yet at the volume, by day, as displayed"),
       if (has(res$growth_rates))
         dl_item("plot_rates", "plots", "Growth rates", "growth_rates", "plot",
                 drawn(tg_rates_plot), "Growth-rate distribution by arm"),
@@ -338,8 +376,8 @@ add_tg_download_handlers <- function(input, output, session, rv,
                 "The data as analysed: one row per measurement, with the derived Day and Volume"),
       # R script, with the data it reads (R20-Z)
       if (!is.null(res$call_record))
-        script_dl_item(function(up) tg_script_bundle(res, up, extra = c(
-          tg_endpoint_steps(delay), tg_plot_steps(growth, post))))
+        script_dl_item(function(up) tg_script_bundle(res, up, extra =
+          tg_plot_steps(growth, post, km)))
     )
     Filter(Negate(is.null), items)
   })

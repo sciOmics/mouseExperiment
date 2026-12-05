@@ -16,21 +16,24 @@
 
 # ---- colour and shape vectors ----------------------------------------------
 
-test_that("D.9: build_color_vector returns NULL on partial coverage", {
-  # The comment in the source explains why this matters: ggplot2's
-  # scale_colour_manual maps unlisted groups to grey, so a partially-filled
-  # vector silently renders an arm invisible rather than failing. All-or-nothing
-  # is the correct contract and it was untested.
+test_that("D.9: build_color_vector never leaves an arm without a colour", {
+  # ggplot2's scale_colour_manual maps unlisted groups to grey, so a
+  # partially-filled vector would render an arm invisible. D.9 returned NULL
+  # (ggplot2's default palette) unless every picker had a value; since 0.70.0
+  # (R25.37) a group without a value takes its arm's default colour, so the
+  # colours match the other tabs.
   groups <- c("Control", "DrugA")
   full <- list(tg_Control = "#111111", tg_DrugA = "#222222")
   expect_identical(unname(build_color_vector(full, "tg", groups)),
                    c("#111111", "#222222"))
 
   partial <- list(tg_Control = "#111111")            # DrugA missing
-  expect_null(build_color_vector(partial, "tg", groups))
+  out <- build_color_vector(partial, "tg", groups)
+  expect_identical(unname(out), c("#111111", unname(arm_colors(groups)["DrugA"])))
+  expect_false(anyNA(out))
 
   blank <- list(tg_Control = "#111111", tg_DrugA = "")  # present but empty
-  expect_null(build_color_vector(blank, "tg", groups))
+  expect_identical(build_color_vector(blank, "tg", groups), out)
 })
 
 test_that("D.9: build_color_vector handles names needing make.names()", {

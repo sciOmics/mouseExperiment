@@ -47,8 +47,8 @@
 #' @seealso [apriori_power_analysis()] for a volume endpoint.
 #' @export
 #' @examples
-#' # Animals per arm to detect a halving of the hazard, most controls reaching
-#' # the volume limit, three arms with Dunnett's correction
+#' # Animals per arm to detect a hazard ratio of 0.3 (a 70% lower hazard), most
+#' # controls reaching the volume limit, three arms with Dunnett's correction
 #' apriori_survival_power(hazard_ratio = 0.3, control_event_prob = 0.9, n_groups = 3,
 #'                        p_adjust_method = "dunnett")$scenario_table
 apriori_survival_power <- function(hazard_ratio, control_event_prob, n_groups = 2L,

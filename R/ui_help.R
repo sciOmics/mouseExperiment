@@ -3,8 +3,16 @@
 #' Help/About UI
 #' @keywords internal
 helpUI <- function() {
+  # R25.45 (review 6.6): the page is long; a table of contents at the top.
+  toc <- c("Quick start" = "help-quick-start", "Basic workflow" = "help-workflow",
+           "Data format" = "help-data-format", "Collecting and recording data" = "help-collecting-data",
+           "Key concepts" = "help-key-concepts", "Analysis modules" = "help-modules",
+           "Troubleshooting" = "help-troubleshooting")
   fluidPage(
     h2("Help & Documentation"),
+    tags$nav(`aria-label` = "Contents of this page", class = "help-toc",
+      tags$ul(class = "list-inline",
+        lapply(names(toc), function(nm) tags$li(tags$a(href = paste0("#", toc[[nm]]), nm))))),
 
     div(
       class = "alert alert-warning",
@@ -27,7 +35,7 @@ helpUI <- function() {
     # Quick start (26.10.009): the shortest path to a first result.
     div(
       class = "alert alert-info",
-      h4(icon("rocket"), " Quick start"),
+      h4(id = "help-quick-start", icon("rocket"), " Quick start"),
       tags$ol(style = "margin-bottom:0;",
         tags$li("On the ", strong("Data"), " tab, under ", strong("Try Demo Data"), ", choose ",
                 strong("All Features"), " and click ", strong("Load Demo Data"), "."),
@@ -40,9 +48,9 @@ helpUI <- function() {
       )
     ),
 
-    h3(icon("arrows-turn-right"), " Basic Workflow"),
+    h3(id = "help-workflow", icon("arrows-turn-right"), " Basic Workflow"),
     tags$ol(
-      tags$li(strong("Data tab"), " \u2014 upload a CSV file and map your columns (ID, time, volume, treatment). Optional columns: cage, dose, body weight, survival/censor indicator. The Data check below the summary then lists likely errors in the file (duplicates, negative volumes, large jumps, missed days) with their line numbers."),
+      tags$li(strong("Data tab"), " \u2014 upload a CSV file or an Excel workbook and map your columns (ID, time, volume, treatment). Optional columns: cage, dose, body weight, survival/censor indicator. The Data check below the summary then lists likely errors in the file (duplicates, negative volumes, large jumps, missed days) with their line numbers."),
       tags$li(strong("Study Design"), " (on the Data tab) \u2014 declare the tumour volume units (mm\u00b3 or cm\u00b3), the control group, and, when a cage column is mapped, whether cage labels are unique across the study or numbered within each arm (C1 and C2 in every arm are then different cages) and whether individual animals or whole cages were randomised. With a removal-reason column mapped, say what each reason means (death, weight loss, the volume limit, a planned end); Survival and Toxicity use it. Every analysis tab uses these settings; none has its own reference selector."),
       tags$li(strong("Analysis tabs"), " \u2014 each tab activates once the required columns are mapped:"),
       tags$ul(
@@ -63,8 +71,8 @@ helpUI <- function() {
     hr(),
 
     # \u2500\u2500 Data format \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
-    h3(icon("table"), " Data Format"),
-    p("Upload data in ", strong("long format"), ": one row per measurement per animal, as a CSV file (.csv) of up to 30 MB. Commas, semicolons or tabs can separate the columns (with a semicolon or tab, a decimal comma is read correctly), and the file can be UTF-8, Latin-1 or UTF-16."),
+    h3(id = "help-data-format", icon("table"), " Data Format"),
+    p("Upload a CSV file (.csv) or an Excel workbook (.xlsx or .xls; one sheet, which you choose) of up to 30 MB, with ", strong("one row per measurement per animal"), ". A sheet with one row per animal and a column per day (\u201cDay 0\u201d, \u201cDay 3\u201d, or a date in each column's name) is turned into one row per measurement; the Data tab says so, and lets you keep the sheet as it is. In a CSV file, commas, semicolons or tabs can separate the columns, each column's decimal mark is read from its values, and the file can be UTF-8, Windows-1252 (Excel's) or UTF-16. In a workbook, rows above the header, such as a title, are skipped."),
 
     h4("Demo data"),
     p("No data of your own? The Data tab ships four demo datasets:"),
@@ -116,8 +124,80 @@ helpUI <- function() {
 
     hr(),
 
+    # R24.7 (issue #51): how to collect and record data so it can be analysed.
+    # Data Upload links here (id "help-collecting-data").
+    tags$div(id = "help-collecting-data",
+      h3(icon("clipboard-list"), " Collecting and recording data")),
+    p("Most problems in an analysis start in the spreadsheet. These habits keep a study's records ",
+      "complete and readable, by the dashboard and by anyone who checks the work later. The ",
+      strong("data template"), " on the Data tab (", strong("Download data template"), ", or ",
+      code("data_template()"), " in R) has every column the dashboard reads, filled in for eight ",
+      "example animals."),
+    h4("The layout"),
+    tags$ul(
+      tags$li(strong("One row per animal per measurement day"), ", with one header row and nothing above ",
+              "it: no titles, merged cells, blank spacer rows or totals. Keep notes in a column of their ",
+              "own or in a separate file, not in the cells of the data."),
+      tags$li(strong("One column per kind of value"), ", the same column for the whole study. A sheet ",
+              "with a column per day (\u201cDay 0\u201d, \u201cDay 7\u201d) is read too: name each of those ",
+              "columns with its day or date, and say what it holds when a day has more than one value ",
+              "(\u201cDay 0 L\u201d and \u201cDay 0 W\u201d for a length and a width)."),
+      tags$li(strong("Numbers only in number columns"), ": write 152.3, not \u201c152.3 mm3\u201d or ",
+              "\u201c~150\u201d. Put the unit in the column name or the study notes, and use one unit ",
+              "for the whole study."),
+      tags$li(strong("No meaning in colour or bold"), ": a highlighted cell is lost when the file is saved ",
+              "as CSV. Record what the colour meant in a column (Necrotic, Removal_Reason).")
+    ),
+    h4("Animals, arms and cages"),
+    tags$ul(
+      tags$li(strong("Give every animal an ID it keeps for the whole study"), " and that no other animal ",
+              "in the study has. Ear-punch codes repeat from cage to cage: if you use them, add the cage to ",
+              "the ID (C2-R1), so that no two animals in an arm share one."),
+      tags$li(strong("Spell each arm the same way on every row"), ": \u201cVehicle\u201d, \u201cvehicle\u201d ",
+              "and \u201cVehicle \u201d (with a trailing space) are three arms to the dashboard."),
+      tags$li(strong("Record the cage"), " each animal lives in, and whether animals or whole cages were ",
+              "assigned to the arms. Animals that share a cage are not independent, and the analyses ",
+              "need to know.")
+    ),
+    h4("Measurements"),
+    tags$ul(
+      tags$li(strong("Write dates as YYYY-MM-DD"), " (2025-03-14). 03/04/2025 is 3 April in one country ",
+              "and 4 March in another."),
+      tags$li(strong("Record the caliper length and width"), " in mm, the longer one as the length, rather ",
+              "than only a volume you calculated: the dashboard calculates the volume, and anyone can ",
+              "check it."),
+      tags$li(strong("0 and blank are different"), ": record 0 when you looked and found no palpable ",
+              "tumour, and leave the cell empty when the animal was not measured."),
+      tags$li(strong("Weigh the animals on the measurement days"), ", in grams, so each weight sits on the ",
+              "same row as that day's tumour."),
+      tags$li(strong("Measure without knowing the arm"), " where you can (cage cards that show only a code), ",
+              "and have the same person measure throughout when possible.")
+    ),
+    h4("When an animal leaves the study"),
+    tags$ul(
+      tags$li("On its last row, record ", strong("why"), " (Removal_Reason: \u201cTumour volume limit\u201d, ",
+              "\u201cBody condition\u201d, \u201cFound dead\u201d, \u201cEnd of study\u201d) and, for survival, ",
+              strong("whether it reached the endpoint"), " (Survival_Censor: 1 if it did, 0 if not)."),
+      tags$li("Keep its rows. An animal removed early still tells the analysis how its tumour grew, and ",
+              "removing it biases the arm toward the animals that stayed.")
+    ),
+    h4("Keeping the records"),
+    tags$ul(
+      tags$li(strong("Keep the raw file unchanged"), ". Correct mistakes in a copy, and note each ",
+              "correction (what, when, why) in a log beside it."),
+      tags$li(strong("Upload the workbook itself"), ", or save the sheet as CSV UTF-8; either way, keep the ",
+              "original spreadsheet too."),
+      tags$li(strong("Write down what each column means"), ", with its unit, in a short data dictionary ",
+              "kept with the file, and back the files up in more than one place."),
+      tags$li("Before analysing, read the ", strong("Data check"), " on the Data tab: it lists duplicate ",
+              "measurements, negative volumes, large jumps and missed measurements, with each row's line ",
+              "in the file.")
+    ),
+
+    hr(),
+
     # \u2500\u2500 Analysis modules \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
-    h3(icon("book"), " Key Concepts"),
+    h3(id = "help-key-concepts", icon("book"), " Key Concepts"),
 
     h4("Evaluable days"),
     p(evaluable_rule_text()),
@@ -155,7 +235,11 @@ helpUI <- function() {
               "small by chance. An adjusted p-value (Dunnett, Tukey, Holm, Bonferroni or FDR) accounts ",
               "for the whole family of comparisons shown, and adjusted intervals do the same for ",
               "intervals. Report adjusted values when several arms are compared; an unadjusted value ",
-              "suits only a single planned comparison."),
+              "suits only a single planned comparison. The default follows one rule on every tab: ",
+              "comparisons from one model (Tumor Growth's mixed model, body weight) use Dunnett for ",
+              "each arm against the control, or Tukey for all pairs, which allow for the comparisons ",
+              "sharing data; every other analysis (AUC, survival, growth delay) uses Holm. ",
+              "Bonferroni is offered but never the default, because Holm finds everything it finds."),
       tags$dt("Confidence and credible intervals"),
       tags$dd("A 95 % confidence interval (frequentist) comes from a procedure that covers the true ",
               "value in 95 % of repeated studies. A 95 % credible interval (Bayesian) contains the ",
@@ -171,24 +255,26 @@ helpUI <- function() {
 
     hr(),
 
-    h3(icon("flask"), " Analysis Modules"),
+    h3(id = "help-modules", icon("flask"), " Analysis Modules"),
 
     h4("Tumor Growth"),
     tags$dl(
       tags$dt("LME4 (linear mixed-effects)"),
-      tags$dd("Log-transforms tumor volume and fits a linear mixed model with a Treatment \u00d7 Day interaction. Each animal has its own intercept and growth rate (random slopes), falling back to simpler structures only if the fit fails; the ANOVA reports F-tests with Satterthwaite degrees of freedom. Cage handling is chosen to match the housing design rather than applied uniformly \u2014 see the tab's Info panel. Pairwise contrasts via emmeans; the comparison family and its correction are two separate settings, defaulting to vs-reference with an exact Dunnett correction."),
+      tags$dd("Log-transforms tumor volume and fits a linear mixed model with a Treatment \u00d7 Day interaction. Each animal has its own intercept and growth rate (random slopes), falling back to simpler structures only if the fit fails; the ANOVA reports F-tests with Satterthwaite degrees of freedom. Cage handling is chosen to match the housing design rather than applied uniformly \u2014 see the tab's Info panel. Arms are compared by their growth rates (the Treatment \u00d7 Day slopes, via emmeans), with the volume at the mean study day as a second table; the comparison family and its correction are two separate settings, defaulting to vs-reference with an exact Dunnett correction."),
       tags$dt("AUC (area under the curve)"),
       tags$dd("The area under each arm's fitted growth curve over the window in which every arm is evaluable (at least 50 % of its enrolled animals, and at least 3, on study). Animals that die or are removed early count through all their measurements, so early deaths of large tumours do not pull the AUC down. Arms are compared by the ratio of their AUCs, with intervals and Wald p-values from the model and the selected correction. Each animal's own trapezoidal AUC is shown for description only: an animal removed early accumulates less area from being measured for less time."),
       tags$dt("Bayesian LMM (brms)"),
       tags$dd("The LME4 model fitted via MCMC (Stan). Returns posterior distributions for treatment effects with credible intervals, plus convergence diagnostics (Rhat, ESS, trace and rank plots) and PSIS-LOO influence measures. Requires the brms package."),
       tags$dt("Randomisation test (optional, any frequentist mode)"),
-      tags$dd("Permutes treatment labels and refits, giving an exact p-value for the Treatment \u00d7 Day interaction that assumes neither a denominator-df approximation nor normal random effects. The unit permuted, individual animals or whole cages, is the unit of randomisation declared under Study Design on the Data tab \u2014 the test is only valid if that matches how the experiment was actually run."),
-      tags$dt("Growth Delay"),
-      tags$dd("A per-animal endpoint from the data the run analysed, without the model: T \u2212 C, ",
-              "the median time for an arm's tumours to reach a volume you set, minus the reference ",
-              "arm's, with a bootstrap interval, a log-rank test against the reference, and the ",
-              "specific growth delay (T \u2212 C in the reference arm's doubling times). A table ",
-              "gives each animal's time.")
+      tags$dd("Permutes treatment labels and compares the arms' growth rates again (each animal's slope, counted equally), giving a p-value for the Treatment \u00d7 Day interaction that assumes neither a denominator-df approximation nor normal random effects: exact when every relabelling is enumerated (small designs), otherwise from 999 sampled relabellings by default. It asks whether any arm grows differently, not which; with more than two arms, a table under it repeats the test for each arm against the reference, relabelling only those two arms' animals, with Holm-adjusted p-values (untick \u201cAlso test each arm against the reference\u201d for the overall test alone, which is faster). The unit permuted, individual animals or whole cages, is the unit of randomisation declared under Study Design on the Data tab \u2014 the test is only valid if that matches how the experiment was actually run. With few units there are few distinct relabellings, so the smallest attainable p-value can exceed 0.05 whatever the effect; the table says so for each arm, also after Holm's correction. At the cage level, testing each arm against the reference needs 5 or more cages per arm."),
+      tags$dt("Growth delay (time to volume)"),
+      tags$dd("A Statistical Model choice, run with Run Analysis, that fits no model: T \u2212 C, ",
+              "the median time for an arm's tumours to reach a volume you set in the sidebar, minus ",
+              "the reference arm's, with a bootstrap interval, a log-rank test against the reference, ",
+              "and the specific growth delay (T \u2212 C in the reference arm's doubling times). The ",
+              "Growth Delay tab has the table and each animal's time; Plots has the Kaplan-Meier ",
+              "curves of the time to the volume (\u201cTime to Volume\u201d). Download Results, the R ",
+              "script and Results keep the run like any other.")
     ),
 
     h4("Survival Analysis"),
@@ -196,7 +282,7 @@ helpUI <- function() {
       tags$dt("Kaplan-Meier"),
       tags$dd("Non-parametric survival estimates with 95% confidence bands. Log-rank test for group differences."),
       tags$dt("Cox proportional hazards"),
-      tags$dd("Semi-parametric Cox PH model. Hazard ratios with 95% CI for each treatment vs. reference. When whole cages were randomised (Study Design), each arm is instead compared with the reference by a cage-level permutation log-rank, and the hazard ratios have no interval. Firth's bias-reduced estimation is applied automatically when any arm has zero events, where the standard partial likelihood would return infinite coefficients. The proportional-hazards assumption is tested and reported \u2014 if it fails, the hazard ratio is an average over a period in which the true ratio changed, and should not be quoted as a single number."),
+      tags$dd("Semi-parametric Cox PH model. Hazard ratios with 95% CI for each treatment vs. reference. When whole cages were randomised (Study Design), each arm is instead compared with the reference by a cage-level permutation log-rank, and the hazard ratios have no interval. Firth's bias-reduced estimation is applied automatically when any arm has zero events, or when one arm's events all come before another's, where the standard partial likelihood would return infinite coefficients (a hazard ratio near 0 with p near 1). The proportional-hazards assumption is tested and reported \u2014 if it fails, the hazard ratio is an average over a period in which the true ratio changed, and should not be quoted as a single number."),
       tags$dt("Accelerated failure time (AFT)"),
       tags$dd("A parametric model of the time to the endpoint (Weibull, log-normal or log-logistic, the best by AIC unless you choose). Each arm is compared with the reference as a time ratio: 1.8 means its animals take 1.8 times as long to reach the endpoint. It does not assume proportional hazards, so use it when the Cox model's check rejects them. Diagnostics compares the distributions and draws the fit against Kaplan-Meier."),
       tags$dt("Bayesian AFT (brms)"),
@@ -208,7 +294,7 @@ helpUI <- function() {
       tags$dt("LME4 body weight model"),
       tags$dd("Linear mixed model of body weight over time, with each animal's own intercept and slope. Each arm's rate of weight change (per day) is compared with the reference arm's; weight at the mean study day is reported as well. Tumour mass can be subtracted from body weight first (on by default)."),
       tags$dt("Therapeutic window"),
-      tags$dd("Sets each arm's tumor growth inhibition beside its mean worst weight loss (each animal's largest drop below its own first weighing), each with a 95% interval, and flags the weight loss as Tolerated, Not tolerated or Unclear against a threshold you set (default 20%). The two axes are read separately; a single efficacy-toxicity ratio was reported before version 26.09.005 and was withdrawn."),
+      tags$dd("Sets each arm's tumor growth inhibition beside its mean worst weight loss (each animal's largest drop below its own first weighing), each with a 95% interval, and flags the weight loss as Tolerated, Not tolerated or Unclear against a threshold you set (default 20%). The two axes are read separately; a single efficacy-toxicity ratio was reported by earlier versions and was withdrawn."),
       tags$dt("Weight-loss time-to-event"),
       tags$dd("Kaplan-Meier for time to crossing a weight-loss threshold. With a removal-reason column mapped on Data Upload, removals for weight loss count as events, planned ends as censoring, and other removals (such as tumour burden) as competing events, with an Aalen-Johansen cumulative incidence estimate. Without one, an animal whose record ends early is censored, and the tab says so. A per-arm breakdown of how animals left is reported."),
       tags$dt("Endpoint estimand"),
@@ -266,10 +352,10 @@ helpUI <- function() {
     hr(),
 
     # \u2500\u2500 Troubleshooting \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
-    h3(icon("wrench"), " Troubleshooting"),
+    h3(id = "help-troubleshooting", icon("wrench"), " Troubleshooting"),
     tags$dl(
       tags$dt("File won't upload"),
-      tags$dd("Save it as CSV (.csv), up to 30 MB. If a row is reported with the wrong number of fields, a value probably contains the separator, such as a comma inside a treatment name: quote that value or remove the comma."),
+      tags$dd("Upload a CSV file (.csv) or an Excel workbook (.xlsx or .xls), up to 30 MB. If a row is reported with the wrong number of fields, a value probably contains the separator, such as a comma inside a treatment name: quote that value or remove the comma."),
       tags$dt("Columns not auto-detected"),
       tags$dd("Use the column mapping dropdowns in the Data tab to assign columns manually."),
       tags$dt("Analysis tab is greyed out"),
@@ -277,7 +363,7 @@ helpUI <- function() {
       tags$dt("Analysis fails or produces no output"),
       tags$dd("Verify that the selected columns contain valid, non-missing data. Tumor volumes must be positive. Time points must be numeric. At least two groups must be present for any comparison."),
       tags$dt("Bayesian model is slow to start"),
-      tags$dd("The first fit of a model compiles it, which takes about two minutes on mouseexperiment.com and less on a fast computer; later fits with the same structure reuse it and usually take under a minute. On mouseexperiment.com compiled models are kept across restarts and updates of the server, so each structure is compiled once; on your own computer, see ?clear_compiled_model_cache to keep them between R sessions. Fits run one at a time on a background worker, so other users and tabs stay responsive, and yours may wait for one ahead of it."),
+      tags$dd("The first fit of a model compiles it, which takes about two minutes on the hosted dashboard and less on a fast computer; later fits with the same structure reuse it and usually take under a minute. The hosted dashboard keeps compiled models across restarts and updates of its server, so each structure is compiled once; on your own computer, see ?clear_compiled_model_cache to keep them between R sessions. Fits run one at a time on a background worker, so other users and tabs stay responsive, and yours may wait for one ahead of it."),
       tags$dt("Plot download produces a blank file"),
       tags$dd("Run the analysis first, then click the download button. Download Results draws every plot of the run with the current settings (colours, titles, sizes), including plot types you have not opened.")
     )
@@ -314,7 +400,7 @@ citationUI <- function() {
                 tags$td(strong("Source")),
                 tags$td(tags$a("github.com/sciOmics/mouseExperiment",
                                href = "https://github.com/sciOmics/mouseExperiment",
-                               target = "_blank"), " (MIT licence)")
+                               target = "_blank", rel = "noopener"), " (MIT licence)")
               ),
               tags$tr(
                 tags$td(strong("Run it yourself")),
@@ -332,9 +418,11 @@ citationUI <- function() {
       column(12,
         wellPanel(
           h4(icon("envelope"), " Contact"),
+          # 0.40.0: GitHub Issues only (the email address of 0.70.0 was withdrawn
+          # in 0.72.0).
           p("Report bugs, request features and ask questions on ",
             tags$a("GitHub Issues", href = "https://github.com/sciOmics/mouseExperiment/issues",
-                   target = "_blank"),
+                   target = "_blank", rel = "noopener"),
             ". Issues are public, so please don't attach unpublished study data: a few ",
             "made-up rows, or a demo dataset, that show the problem are enough.")
         )
@@ -345,13 +433,30 @@ citationUI <- function() {
     fluidRow(
       column(12,
         wellPanel(
-          h4(icon("chart-simple"), " Usage analytics"),
-          p("mouseexperiment.com counts page views and which features are used, with ",
-            "self-hosted Umami analytics: no cookies, and nothing sent to a third party. ",
-            "Events carry only the analysis type, the method, counts such as the number ",
-            "of rows, and yes/no flags. They never include your data, file names, column ",
-            "names, treatment names or error messages. Uploaded data stays in your ",
-            "session on this server.")
+          h4(icon("lock"), " Privacy"),
+          # R25.7: what is kept, where, and for how long.
+          tags$ul(
+            tags$li(strong("Your data"), " is held in memory for your session only. While a ",
+                    "background analysis runs, the background worker holds a copy; its result ",
+                    "is kept for 30 minutes after it finishes, so you can come back to it. ",
+                    "Temporary files (a run's history, a download being built) are deleted ",
+                    "when the session ends. Nothing is shared with other users."),
+            tags$li(strong("Compiled models"), " are kept, so a later fit with the same ",
+                    "structure starts sooner; they hold no data, labels or names from the ",
+                    "study they were first fitted to."),
+            tags$li(strong("One cookie"), " identifies your session, so your background ",
+                    "analyses stay yours; it lasts 24 hours and is not used for tracking."),
+            tags$li(strong("The server's logs"), " record events (an upload, an analysis started ",
+                    "or finished), with counts of rows and columns, a fingerprint of the file ",
+                    "name and the type of any error; never your data, file names, column or ",
+                    "treatment names, or error messages."),
+            tags$li(strong("Usage counts."), " The hosted dashboard counts page views and which ",
+                    "features are used, with self-hosted Umami analytics: no cookies, and nothing ",
+                    "sent to a third party. Events carry only the analysis type, the method, ",
+                    "counts and yes/no flags."),
+            tags$li(strong("On your own computer"), " (", code("run_dashboard()"),
+                    ") nothing is recorded or sent anywhere: the place for unpublished or confidential studies.")
+          )
         )
       )
     )

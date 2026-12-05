@@ -100,7 +100,7 @@ test_that("R20-Z: the randomisation test is written as the call that ran", {
   suppressWarnings(shiny::testServer(g("tumor_growth_server"), args = list(rv = rv), {
     session$setInputs(tg_model_type = "lme4", tg_transform = "log", tg_random_effects = "slope",
                       tg_cage_effect = "auto", tg_comparison_type = "reference",
-                      tg_p_adjust = "holm", tg_run_perm = TRUE, tg_perm_n = 19L)
+                      tg_p_adjust = "holm", tg_run_perm = TRUE, tg_perm_n = 99L)
     session$setInputs(run_tg_analysis = 1)
     res <- rv$tg_results
     # Outside a server the background worker runs in the session, so the
@@ -109,7 +109,7 @@ test_that("R20-Z: the randomisation test is written as the call that ran", {
     run <- run_downloaded_script(output, session)
     # perm_spec() is written as the call the dashboard evaluated, with its unit,
     # number of permutations and seed.
-    expect_true(any(grepl('perm_spec(unit = "mouse", n_perm = 19L, seed = 20260730L)',
+    expect_true(any(grepl('perm_spec(unit = "mouse", n_perm = 99L, seed = 20260730L)',
                           run$script, fixed = TRUE)))
     expect_equal(run$env$perm$p_value, res$permutation_test$p_value)
     # R22.19: the draws themselves, not just the p-value, which often ties at
@@ -117,6 +117,11 @@ test_that("R20-Z: the randomisation test is written as the call that ran", {
     expect_identical(run$env$perm$perm_statistics, res$permutation_test$perm_statistics)
     expect_equal(run$env$perm$observed_statistic, res$permutation_test$observed_statistic,
                  tolerance = 1e-8)
+    # R24.2: each arm against the reference, in the script and in Download Results.
+    expect_true(any(grepl("print(perm$by_arm)", run$script, fixed = TRUE)))
+    same_table(run$env$perm$by_arm, res$permutation_test$by_arm, "by_arm")
+    expect_match(paste(as.character(output$tg_dl_choices), collapse = " "),
+                 "Randomisation test", fixed = TRUE)
 
     # Before the test's result arrives, the script says so instead of running it.
     res$permutation_test <- NULL
@@ -147,7 +152,9 @@ test_that("R20-Z: a Bayesian run's script names the fit the worker made", {
   expect_silent(parse(text = s))
   expect_true(any(grepl("result <- bayesian_tumor_growth(", s, fixed = TRUE)))
   expect_true(any(grepl("n_chains = 2L", s, fixed = TRUE)))
-  expect_true(any(grepl("seed is the package default", s, fixed = TRUE)))
+  # 0.70.0 passes the seed to the worker (F25.7), so the script writes it.
+  expect_true(any(grepl("seed is in the call", s, fixed = TRUE)))
+  expect_true(any(grepl("seed = 42L", s, fixed = TRUE)))
   # The script's call has exactly the worker's arguments.
   call <- parse(text = s)[[grep("bayesian_tumor_growth", vapply(parse(text = s), function(e)
     paste(deparse(e), collapse = ""), ""))[1]]]
@@ -178,5 +185,9 @@ test_that("R20-Z: the endpoint model keeps its structure when the data move by 1
   num <- c("AUC", "Lower_CL", "Upper_CL")
   a <- as.matrix(fit(d)$treatment_effects[, num])
   b <- as.matrix(fit(d2)$treatment_effects[, num])
-  expect_lt(max(abs(a / b - 1)), 1e-4)
+  expect_lt(max(abs(a[, "AUC"] / b[, "AUC"] - 1)), 1e-6)
+  # v0.74.0: with cages the endpoint model's df are Satterthwaite's, from
+  # numerical derivatives (27.80 against 27.79 here), so the intervals agree
+  # to about 1e-4.
+  expect_lt(max(abs(a / b - 1)), 1e-3)
 })

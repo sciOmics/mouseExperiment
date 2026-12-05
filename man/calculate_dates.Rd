@@ -27,8 +27,9 @@ calculate_dates(
 \code{df} with a Day column.
 }
 \description{
-Reads the dates with one format, given or detected from the first date,
-and counts days from \code{reference_date}. For a column whose day/month order
+Reads the dates with one format, or, without \code{date_format}, as
+\code{\link[=study_days]{study_days()}} reads them (month-first where the column cannot say), and
+counts calendar days from \code{reference_date}. For a column whose day/month order
 is not known, use \code{\link[=study_days]{study_days()}}, which decides it from the whole column
 (a value such as 13/03/2025 settles day-first) and stops when the column
 cannot say; it is what the dashboard uses.

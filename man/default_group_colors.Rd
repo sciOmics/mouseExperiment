@@ -2,7 +2,7 @@
 % Please edit documentation in R/helpers_plot.R
 \name{default_group_colors}
 \alias{default_group_colors}
-\title{Generate n evenly-spaced ggplot2-style default colours for n groups}
+\title{Default colours for n groups}
 \usage{
 default_group_colors(n)
 }
@@ -13,6 +13,7 @@ default_group_colors(n)
 Character vector of hex colour strings.
 }
 \description{
-Generate n evenly-spaced ggplot2-style default colours for n groups
+Okabe-Ito up to eight groups (colour-blind safe, CODE_REVIEW.md R25.37);
+ggplot2's evenly spaced hues for more, where no palette stays distinct.
 }
 \keyword{internal}

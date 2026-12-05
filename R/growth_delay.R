@@ -58,6 +58,9 @@ growth_delay <- function(df, volume, time_column = "Day", volume_column = "Volum
                          cage_column = NULL, reference_group = NULL,
                          n_boot = 2000L, seed = NULL,
                          p_adjust_method = c("holm", "bonferroni", "fdr", "none")) {
+  # R25.9: a numeric column with text in it says so, instead of losing values.
+  df <- me_numeric_columns(df, list(time_column, volume_column), "growth_delay")
+  df <- me_resolve_cages(df, treatment_column, id_column, cage_column, time_column, "growth_delay")
   p_adjust_method <- match.arg(p_adjust_method)
   for (col in c(time_column, volume_column, treatment_column, id_column)) {
     if (!has_col(df, col)) stop("Column '", col, "' is not in the data.", call. = FALSE)
@@ -153,6 +156,73 @@ growth_delay <- function(df, volume, time_column = "Day", volume_column = "Volum
             "me_growth_delay")
 }
 
+#' Kaplan-Meier curves of the time to a tumour volume
+#'
+#' Each arm's share of animals whose tumour has not yet reached the volume of
+#' [growth_delay()], against the day (CODE_REVIEW.md R24.5). These are the
+#' Kaplan-Meier estimates the delay is read from: where an arm's curve
+#' crosses the dashed line at one half is its median time, and the horizontal
+#' gap between an arm's crossing and the reference arm's is its T - C. A "+"
+#' marks an animal that never reached the volume, censored at its last
+#' measurement. An arm whose curve stays above one half has not reached its
+#' median ("not reached" in the delay table).
+#'
+#' @param x A result of [growth_delay()].
+#' @param show_median Draw the dashed line at one half.
+#' @param show_censored Mark the censored animals with "+".
+#' @param volume_units `"mm3"` or `"cm3"`, for the title; NULL for none.
+#' @return A ggplot, with the arms in the order of `x$delay_table` (the
+#'   reference first). [style_plot()] restyles it: colours, labels, axis
+#'   ranges.
+#' @seealso [growth_delay()].
+#' @export
+#' @examples
+#' gd <- growth_delay(master_synthetic_data, volume = 1000, cage_column = "Cage",
+#'                    reference_group = "Vehicle", n_boot = 0)
+#' plot_growth_delay(gd, volume_units = "mm3")
+plot_growth_delay <- function(x, show_median = TRUE, show_censored = TRUE, volume_units = NULL) {
+  pa <- x$per_animal
+  if (!is.list(x) || !is.data.frame(pa) || !all(c("Treatment", "Time", "Reached") %in% names(pa))) {
+    stop("`x` must be a result of growth_delay().", call. = FALSE)
+  }
+  pa <- pa[is.finite(pa$Time), , drop = FALSE]
+  if (!nrow(pa)) stop("`x` has no animal with a time to the volume.", call. = FALSE)
+  arms <- unique(c(as.character(x$delay_table$Treatment), sort(unique(as.character(pa$Treatment)))))
+  arms <- arms[arms %in% pa$Treatment]
+  start <- min(0, pa$Time)
+  km <- lapply(arms, function(a) {
+    s <- pa[pa$Treatment == a, , drop = FALSE]
+    fit <- survival::survfit(survival::Surv(Time, Reached) ~ 1, data = s)
+    cens <- fit$n.censor > 0
+    list(step = data.frame(Treatment = a, Time = c(start, fit$time), Remaining = c(1, fit$surv),
+                           stringsAsFactors = FALSE),
+         cens = data.frame(Treatment = rep(a, sum(cens)), Time = fit$time[cens],
+                           Remaining = fit$surv[cens], stringsAsFactors = FALSE))
+  })
+  steps <- do.call(rbind, lapply(km, `[[`, "step"))
+  cens <- do.call(rbind, lapply(km, `[[`, "cens"))
+  steps$Treatment <- factor(steps$Treatment, levels = arms)
+  cens$Treatment <- factor(cens$Treatment, levels = arms)
+  unit <- switch(if (is.null(volume_units)) "" else volume_units,
+                 mm3 = " mm\u00b3", cm3 = " cm\u00b3", "")
+  sub <- c(if (isTRUE(show_median)) "Dashed line: the median",
+           if (isTRUE(show_censored)) "+: never reached it (censored)")
+  p <- ggplot2::ggplot(steps, ggplot2::aes(x = Time, y = Remaining, colour = Treatment))
+  if (isTRUE(show_median)) {
+    p <- p + ggplot2::geom_hline(yintercept = 0.5, linetype = "dashed", colour = "grey50",
+                                 linewidth = 0.5)
+  }
+  p <- p + ggplot2::geom_step(linewidth = 0.9, direction = "hv")
+  if (isTRUE(show_censored) && nrow(cens)) {
+    p <- p + ggplot2::geom_point(data = cens, shape = 3, size = 3, stroke = 1, show.legend = FALSE)
+  }
+  p + ggplot2::scale_y_continuous(breaks = seq(0, 1, 0.25)) +
+    ggplot2::labs(title = paste0("Time to a tumour volume of ", format(x$volume), unit),
+                  subtitle = if (length(sub)) paste(sub, collapse = "; "),
+                  x = "Day", y = "Share not yet at the volume", colour = "Treatment") +
+    ggplot2::theme_classic(base_size = 14)
+}
+
 #' The log-rank p-value of one arm's times against the reference's
 #' @noRd
 gd_logrank_p <- function(per_animal, reference, arm) {
@@ -174,9 +244,19 @@ gd_interpolate <- function(t0, t1, v0, v1, v) {
 #' Kaplan-Meier median time; Inf when not reached
 #' @noRd
 gd_km_median <- function(time, event) {
+  # R25.33: in closed form. survfit() was 97 % of growth delay's time, in the
+  # bootstrap; this is about 10 times faster and gives survfit()'s median,
+  # including the midpoint where the curve is flat at one half (checked on
+  # 20,000 random samples with ties and censoring).
   if (!length(time)) return(NA_real_)
   if (!any(event == 1L)) return(Inf)
-  fit <- survival::survfit(survival::Surv(time, event) ~ 1)
-  m <- unname(summary(fit)$table["median"])
-  if (is.na(m)) Inf else m
+  ut <- sort(unique(time[event == 1L]))
+  d <- vapply(ut, function(t) sum(time == t & event == 1L), numeric(1))
+  n <- vapply(ut, function(t) sum(time >= t), numeric(1))
+  s <- cumprod(1 - d / n)
+  tol <- sqrt(.Machine$double.eps)
+  k <- which(s <= 0.5 + tol)[1L]
+  if (is.na(k)) return(Inf)
+  if (abs(s[k] - 0.5) < tol && k < length(ut)) return((ut[k] + ut[k + 1L]) / 2)
+  ut[k]
 }

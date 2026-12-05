@@ -30,9 +30,11 @@
 #'   family.
 #' @param custom_contrasts Named list of contrast coefficient vectors over the
 #'   treatment levels; required when \code{comparison_family = "custom"}.
-#' @param p_adjust_method Multiplicity adjustment: "bonferroni" (default),
+#' @param p_adjust_method Multiplicity adjustment: "auto" (default), "bonferroni",
 #'   "holm", "fdr", "dunnett" (exact many-to-one, requires "vs_reference"),
-#'   "tukey" (requires "all_pairs"), or "none".
+#'   "tukey" (requires "all_pairs"), or "none". "auto" is Dunnett for
+#'   "vs_reference", Tukey for "all_pairs" and Holm for custom contrasts, as in
+#'   \code{tumor_growth_statistics()}; it was "bonferroni" before 0.72.0.
 #' @param reference_group Name of the control/reference group. NULL auto-selects.
 #' @return A list with components: model, fixed_effects, random_effects,
 #'   emmeans_table (group marginal means at the mean study day),
@@ -60,13 +62,18 @@ analyze_body_weight <- function(df,
                                 estimation       = c("REML", "ML"),
                                 comparison_family = c("vs_reference", "all_pairs", "custom"),
                                 custom_contrasts = NULL,
-                                p_adjust_method  = c("bonferroni", "holm", "fdr",
+                                p_adjust_method  = c("auto", "bonferroni", "holm", "fdr",
                                                      "dunnett", "tukey", "none"),
                                 reference_group  = NULL) {
 
+  # R25.9: a numeric column with text in it says so, instead of losing values.
+  df <- me_numeric_columns(df, list(weight_column, time_column, volume_column), "analyze_body_weight")
+  df <- me_resolve_cages(df, treatment_column, id_column, cage_column, time_column, "analyze_body_weight")
   estimation <- match.arg(estimation)
   comparison_family <- match.arg(comparison_family)
   p_adjust_method   <- match.arg(p_adjust_method)
+  if (p_adjust_method == "auto")   # 0.72.0: one rule (me_default_p_adjust())
+    p_adjust_method <- me_default_p_adjust(comparison_family, joint = TRUE)
 
   # CODE_REVIEW.md R3.12 / G.1 — same comparison-family contract as
   # tumor_growth_statistics(); both paths here fit a joint model, so Tukey and
@@ -155,6 +162,17 @@ analyze_body_weight <- function(df,
   wd <- wd[!is.na(wd$Net_Weight) & !is.na(wd$Day), ]
   if (nrow(wd) == 0) stop("No valid weight observations after cleaning.")
 
+  # R25.45: two arms, each with two animals (one arm stopped inside the
+  # contrasts), and no animal weighed twice on one day: a file pasted twice
+  # halved the SEs without a word.
+  me_check_arm_sizes(wd, "Treatment", ".MouseKey", fn = "analyze_body_weight")
+  dup <- duplicated(paste(wd$.MouseKey, wd$Day, sep = "\r"))
+  if (any(dup)) {
+    warning("analyze_body_weight(): ", sum(dup), " row(s) repeat an animal and day ",
+            "already in the data (same treatment, ID and cage). They are analysed as ",
+            "separate weighings; average or remove them if they are duplicates.", call. = FALSE)
+  }
+
   # R20.44: the baseline was computed before this filter, from each animal's
   # first row. Pre-implant weighings (no volume, so no net weight) made it fail
   # with "no rows to aggregate", and a missing first weight gave the animal a
@@ -193,6 +211,20 @@ analyze_body_weight <- function(df,
       "To condition on tumour volume instead of subtracting its mass, set ",
       "adjust_tumor_weight = FALSE."
     )
+  }
+
+  # R24.12: with one sex in the data (an all-female study, the usual
+  # xenograft design) sex cannot be a covariate. lmer() stopped with
+  # "contrasts can be applied only to factors with 2 or more levels", which
+  # was reported as a failure to converge.
+  if ("sex" %in% covariates && has_sex) {
+    sexes <- unique(as.character(wd$Sex[!is.na(wd$Sex) & !is.na(wd$Net_Weight)]))
+    if (length(sexes) < 2L) {
+      covariates <- setdiff(covariates, "sex")
+      warning(if (length(sexes)) paste0("Every animal's sex is \"", sexes, "\"")
+              else "No animal has a sex recorded",
+              ", so sex was left out of the model's covariates.", call. = FALSE)
+    }
   }
 
   fixed_terms <- "Treatment * Day"
@@ -243,17 +275,46 @@ analyze_body_weight <- function(df,
   } else if (any(grepl("converge", full$warnings, ignore.case = TRUE))) {
     "the random-slope model did not converge"
   } else NULL
+  random_effects <- re_full
   if (is.null(simplify_reason)) {
     model <- full$model
     for (w in full$warnings) warning(w, call. = FALSE)
   } else {
-    formula_simple <- stats::as.formula(paste(response_col, "~", fixed_terms, "+", re_simple))
-    simple <- fit_lmer(formula_simple)
-    if (is.null(simple$model)) {
-      stop("Mixed model failed to converge: ", paste(simple$warnings, collapse = "; "))
+    # R25.20: the cage term goes first. With a cage column, (1 | Cage) made
+    # the random-slope fit singular in 28 % of null studies, the fallback then
+    # dropped the animal slope, and the slope contrast was tested on residual
+    # df: 11.7 % false positives across arms (5.8 % without the cage column).
+    if (has_cage) {
+      no_cage <- fit_lmer(stats::as.formula(paste(response_col, "~", fixed_terms,
+                                                  "+ (1 + Day | Animal)")))
+      if (!is.null(no_cage$model) && !lme4::isSingular(no_cage$model) &&
+          !any(grepl("converge", no_cage$warnings, ignore.case = TRUE))) {
+        model <- no_cage$model
+        model_simplified <- TRUE
+        random_effects <- "(1 + Day | Animal)"
+        simplify_reason <- paste0(simplify_reason, "; the cage term was dropped, and ",
+                                  "each animal keeps its own rate")
+        for (w in no_cage$warnings) warning(w, call. = FALSE)
+      }
     }
-    model <- simple$model
-    model_simplified <- TRUE
+    if (is.null(model)) {
+      formula_simple <- stats::as.formula(paste(response_col, "~", fixed_terms, "+", re_simple))
+      simple <- fit_lmer(formula_simple)
+      if (is.null(simple$model)) {
+        # R24.12: not always a convergence failure; say what lmer() said.
+        stop("The mixed model could not be fitted: ", paste(simple$warnings, collapse = "; "),
+             call. = FALSE)
+      }
+      model <- simple$model
+      model_simplified <- TRUE
+      random_effects <- re_simple
+      simplify_reason <- paste0(simplify_reason, "; without a per-animal rate, the ",
+                                "comparison of weight-change rates treats the weighings as ",
+                                "independent, so if animals do differ in rate its p-values ",
+                                "are too small")
+      warning("analyze_body_weight(): the model has no per-animal rate of weight change (",
+              simplify_reason, ").", call. = FALSE)
+    }
   }
 
   # --- Extract results ---
@@ -301,7 +362,7 @@ analyze_body_weight <- function(df,
     "",
     sprintf("Response: %s", if (adjust_tumor_weight && has_volume) "Net Weight (body - tumor)" else "Body Weight"),
     sprintf("Estimation: %s", estimation),
-    sprintf("Random effects: %s", if (model_simplified) "(1 | Animal) [simplified]" else "(1 + Day | Animal)"),
+    sprintf("Random effects: %s%s", random_effects, if (model_simplified) " [simplified]" else ""),
     sprintf("Fixed effects: %s", fixed_terms),
     sprintf("Observations: %d  |  Subjects: %d  |  Groups: %d",
             n_obs_model, n_subj_model, length(levels(wd$Treatment))),
@@ -311,7 +372,7 @@ analyze_body_weight <- function(df,
 
   if (model_simplified) {
     lines <- c(lines,
-      paste0("NOTE: random intercept only, because ", simplify_reason, "."),
+      paste0("NOTE: simplified, because ", simplify_reason, "."),
       "")
   }
 
@@ -352,6 +413,7 @@ analyze_body_weight <- function(df,
       fixed_formula    = fixed_terms,
       model_simplified = model_simplified,
       simplify_reason  = if (model_simplified) simplify_reason else NA_character_,
+      random_effects   = random_effects,   # R25.20
       convergence_note = full$note,   # R20-T: how a gradient warning was checked
       adjust_tumor     = adjust_tumor_weight && has_volume,
       tumor_density    = tumor_density,

@@ -10,7 +10,8 @@
 #'     \item "modified_ellipsoid": V = (length × width²) / 2
 #'     \item "ellipsoid_3axis": V = (length × width × height × π) / 6 (requires height_column)
 #'     \item "cylinder": V = (π × width² × length) / 4
-#'     \item "sphere": V = (π × width³) / 6 (uses only the width/diameter)
+#'     \item "sphere": V = (π × width³) / 6, with the shorter of length and
+#'       width as the diameter
 #'     \item "box": V = length × width × height (requires height_column)
 #'   }
 #'
@@ -20,7 +21,9 @@
 #' @details
 #' This function calculates tumor volume using different formulas common in preclinical oncology research.
 #' For two-dimensional measurements (length and width), the function ensures the longer dimension
-#' is used as length and the shorter as width, regardless of how they are labeled in the input data.
+#' is used as length and the shorter as width, regardless of how they are labeled in the input data;
+#' a message says in how many rows the two were swapped. A negative length, width or height gives
+#' a missing volume, with a warning (it gave a positive volume before 0.71.0).
 #' 
 #' When 3D formulas are used and the height_column is not provided, the height is estimated as equal to
 #' the width (a common approximation in models like ellipsoid_3axis).
@@ -86,13 +89,23 @@ calculate_volume <- function(df, length_column = "Length", width_column = "Width
   wid_in <- df[[width_column]]
   length_tmp <- ifelse(len_in > wid_in, len_in, wid_in)
   width_tmp  <- ifelse(wid_in < len_in, wid_in, len_in)
-  
+  # R25.45: the swap is said, not silent.
+  n_swap <- sum(wid_in > len_in, na.rm = TRUE)
+  if (n_swap > 0L) {
+    message("calculate_volume(): in ", n_swap, " row(s) the width was larger than the ",
+            "length; the two were swapped, so the longer is the length.")
+  }
+
   # Get height if needed, otherwise use width as approximation
   if(!is.null(height_column) && height_column %in% colnames(df)) {
     height_tmp <- df[[height_column]]
   } else {
     height_tmp <- width_tmp  # Common approximation when height not measured
   }
+  # R25.45: a negative dimension is a recording error; squaring it gave a
+  # positive volume.
+  negative <- (!is.na(len_in) & len_in < 0) | (!is.na(wid_in) & wid_in < 0) |
+    (!is.na(height_tmp) & height_tmp < 0)
   
   # Calculate tumor volume using selected formula. match.arg() above
   # guarantees `formula` is one of the listed choices, so no default-catch
@@ -105,6 +118,11 @@ calculate_volume <- function(df, length_column = "Length", width_column = "Width
     "sphere" = (pi * width_tmp^3) / 6,
     "box" = length_tmp * width_tmp * height_tmp
   )
+  if (any(negative)) {
+    warning("calculate_volume(): ", sum(negative), " row(s) have a negative length, width ",
+            "or height; their volume is missing.", call. = FALSE)
+    Volume[negative] <- NA_real_
+  }
   
   # R20.30: cbind() appended a second "Volume" column when one existed, and
   # $Volume then returned the old values. Replace it, and say so.
