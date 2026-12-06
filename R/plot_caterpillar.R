@@ -109,7 +109,8 @@ plot_caterpillar <- function(model, title = "Fixed Effects with 95% Confidence I
     # Add vertical reference line at zero
     ggplot2::geom_vline(xintercept = 0, linetype = "dashed", color = "gray50") +
     # Add confidence intervals
-    ggplot2::geom_errorbarh(ggplot2::aes(xmin = ci_lower, xmax = ci_upper), height = 0.2) +
+    ggplot2::geom_errorbar(ggplot2::aes(xmin = ci_lower, xmax = ci_upper), orientation = "y",
+                           width = 0.2) +
     # Add point estimates
     ggplot2::geom_point(size = 3) +
     # Labels and title

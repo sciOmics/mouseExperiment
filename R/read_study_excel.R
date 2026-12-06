@@ -164,7 +164,7 @@ xl_text <- function(v) {
 #' Numbers stay numbers (whole numbers become integers, as read.csv() reads
 #' them), date cells become YYYY-MM-DD text (with the time when one is not
 #' midnight), logical cells stay logical; anything mixed becomes text, for
-#' [me_convert_columns()] to decide.
+#' `me_convert_columns()` to decide.
 #' @noRd
 xl_column <- function(cells) {
   type <- vapply(cells, function(v) {

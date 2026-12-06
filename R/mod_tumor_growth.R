@@ -1,6 +1,7 @@
 
 #' Tumor Growth Analysis Server Logic
 #' @keywords internal
+#' @noRd
 tumor_growth_server <- function(id, rv) {
   moduleServer(id, function(input, output, session) {
 
@@ -1869,6 +1870,7 @@ tumor_growth_server <- function(id, rv) {
 #' @return A tag list, or NULL when the run had no per-arm tests (two arms,
 #'   or a result from before 0.61.0).
 #' @keywords internal
+#' @noRd
 tg_perm_by_arm_ui <- function(pt) {
   ba <- pt$by_arm
   if (!is.data.frame(ba) || !nrow(ba)) return(NULL)
@@ -1909,9 +1911,10 @@ tg_perm_by_arm_ui <- function(pt) {
 #' @param unit The randomisation unit, "mouse" or "cage".
 #' @param n_perm Permutations.
 #' @param by_arm Test each arm against the reference too.
-#' @param seed The study's random seed ([analysis_seed()], F25.7).
+#' @param seed The study's random seed (`analysis_seed()`, F25.7).
 #' @return A call to [perm_spec()].
 #' @keywords internal
+#' @noRd
 tg_perm_call <- function(unit, n_perm, by_arm = TRUE, seed = 20260730L) {
   pc <- bquote(perm_spec(unit   = .(unit),
                          n_perm = .(as.integer(n_perm)),

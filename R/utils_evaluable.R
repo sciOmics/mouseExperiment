@@ -35,8 +35,7 @@ me_evaluable_rule_text <- function() {
 #' \code{\link{tumor_growth_statistics}} use only days on which every arm they
 #' compare is evaluable. By default they evaluate the last such day, and a
 #' requested day that is not evaluable is an error. Beyond that day an arm's
-#' mean would rest on a minority of its animals, or be extrapolated past them
-#' (CODE_REVIEW.md R20.1).
+#' mean would rest on a minority of its animals, or be extrapolated past them.
 #'
 #' Because an animal counts as on study up to its last measurement, each arm's
 #' evaluable days run from the first study day to a last evaluable day, and so

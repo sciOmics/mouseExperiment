@@ -24,7 +24,7 @@
 #'   the view zooms, nothing is dropped. With `y_scale = "log10"` the y range
 #'   is on the volume scale and must be positive; a bound of 0 or below is
 #'   dropped with a warning. An axis not given keeps the range the plot
-#'   already had (CODE_REVIEW.md R24.6).
+#'   already had.
 #' @return The styled ggplot.
 #' @export
 #' @examples

@@ -6,8 +6,7 @@
 #' Bundles the five prior-related arguments accepted by every
 #' `bayesian_*` entry point into a single named list so callers don't
 #' have to pass `prior_strength = ..., prior_b = ..., prior_intercept =
-#' ..., prior_sd = ..., prior_sigma = ...` five at a time. CODE_REVIEW.md
-#' Round 2 D.2.
+#' ..., prior_sd = ..., prior_sigma = ...` five at a time.
 #'
 #' The individual `prior_*` arguments on every Bayesian function continue
 #' to work; when a `priors = tg_priors(...)` argument is supplied, its
@@ -65,8 +64,7 @@ tg_priors <- function(strength  = c("skeptical", "weakly_informative",
 #' MCMC sampler configuration object
 #'
 #' Bundles the four-or-five MCMC-related arguments accepted by every
-#' `bayesian_*` entry point into a single named list. CODE_REVIEW.md
-#' Round 2 D.2.
+#' `bayesian_*` entry point into a single named list.
 #'
 #' The individual `n_chains`, `n_warmup`, `n_iter`, `seed`, and `backend`
 #' arguments on every Bayesian function continue to work; when an `mcmc =
@@ -79,8 +77,7 @@ tg_priors <- function(strength  = c("skeptical", "weakly_informative",
 #' @param backend "rstan" (default) or "cmdstanr". A request for
 #'   "cmdstanr" is checked before fitting: without the cmdstanr package and
 #'   a CmdStan toolchain the fit stops with installation instructions. (The
-#'   documentation used to say it fell back to rstan, which it never did;
-#'   CODE_REVIEW.md R20.74.)
+#'   documentation used to say it fell back to rstan, which it never did.)
 #' @return An object of class `tg_mcmc` (a tagged list).
 #' @seealso [tg_priors()]
 #' @examples

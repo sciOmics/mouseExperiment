@@ -14,6 +14,7 @@
 #' @param current_syn_main_plot,current_syn_trend_plot,current_syn_tgi_plot
 #'   Reactives defined in `synergy_server()` that build each panel's plot.
 #' @keywords internal
+#' @noRd
 add_syn_download_handlers <- function(input, output, session, rv,
                                       current_syn_main_plot,
                                       current_syn_trend_plot,

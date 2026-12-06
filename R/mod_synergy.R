@@ -1,5 +1,6 @@
 #' Drug Synergy Analysis UI
 #' @keywords internal
+#' @noRd
 synergyUI <- function(id) {
   ns <- NS(id)
   fluidPage(
@@ -330,6 +331,7 @@ synergyUI <- function(id) {
 
 #' Drug Synergy Analysis Server Logic
 #' @keywords internal
+#' @noRd
 synergy_server <- function(id, rv) {
   moduleServer(id, function(input, output, session) {
 
@@ -1285,6 +1287,7 @@ synergy_server <- function(id, rv) {
 #' @param syn_df The synergy summary, with TGI columns.
 #' @return Two numbers.
 #' @keywords internal
+#' @noRd
 syn_tgi_view <- function(syn_df) {
   cols <- intersect(c("TGI_Drug_A", "TGI_Drug_B", "TGI_Combo", "Bliss_Expected_TGI"), names(syn_df))
   v <- suppressWarnings(as.numeric(unlist(syn_df[cols])))
@@ -1303,6 +1306,7 @@ syn_tgi_view <- function(syn_df) {
 #' @param ctrl The control arm.
 #' @return list(drug_a, drug_b, combo); NA where there is no candidate.
 #' @keywords internal
+#' @noRd
 syn_default_roles <- function(groups, ctrl) {
   others <- setdiff(groups, ctrl)
   combo <- others[grepl("\\+|combo", others, ignore.case = TRUE)][1]

@@ -24,7 +24,7 @@ A ggplot.
 \description{
 Draws each treatment coefficient's posterior density, shading its
 highest-density interval (HDI), with the prior's density optionally
-overlaid (CODE_REVIEW.md R23.12). The dashed vertical line marks no effect
+overlaid. The dashed vertical line marks no effect
 (0, on the model's scale: log volume for \code{\link[=bayesian_tumor_growth]{bayesian_tumor_growth()}}, log
 time for \code{\link[=bayesian_survival]{bayesian_survival()}}).
 }

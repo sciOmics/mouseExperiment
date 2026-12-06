@@ -23,7 +23,7 @@ An R package for statistical analysis of mouse tumor growth experiments. Covers 
 | Item | State |
 |---|---|
 | Version | see `DESCRIPTION` |
-| Changes | [`CHANGELOG.md`](CHANGELOG.md), the latest first |
+| Changes | [`NEWS.md`](https://github.com/sciOmics/mouseExperiment/blob/production/NEWS.md) in brief; [`CHANGELOG.md`](https://github.com/sciOmics/mouseExperiment/blob/production/CHANGELOG.md) in full, the latest first |
 | Checks | `R CMD check` and the test suite run on every push and nightly (GitHub Actions) |
 | README | every non-Bayesian code block below is run by `tests/testthat/test-readme.R` |
 
@@ -48,7 +48,7 @@ remotes::install_github("sciOmics/mouseExperiment")
 
 # Optional: the cmdstanr backend, 3-10x faster Stan compilation
 install.packages("cmdstanr",
-                 repos = c("https://mc-stan.org/r-packages/", getOption("repos")))
+                 repos = c("https://stan-dev.r-universe.dev", getOption("repos")))
 cmdstanr::install_cmdstan()
 ```
 
@@ -78,7 +78,7 @@ Suggests, so installing `mouseExperiment` for its functions does not pull them i
 `run_dashboard()` offers to install any that are missing. Usage analytics are off
 unless a server enables them.
 
-The developer documentation is in [`docs/dashboard/`](docs/dashboard/README.md).
+The developer documentation is in [`docs/dashboard/`](https://github.com/sciOmics/mouseExperiment/blob/production/docs/dashboard/README.md).
 Until v0.34.0 the dashboard was a separate package, `mouseExperimentDashboard`.
 
 ## Usage
@@ -356,11 +356,11 @@ Rscript coverage.R              # coverage baseline (excludes Bayesian fits by
 Report bugs, request features and ask questions on
 [GitHub Issues](https://github.com/sciOmics/mouseExperiment/issues). Issues are public, so
 please don't attach unpublished study data: a few made-up rows, or a demo dataset, are enough.
-Report security problems privately, as [SECURITY.md](.github/SECURITY.md) describes.
+Report security problems privately, as [SECURITY.md](https://github.com/sciOmics/mouseExperiment/blob/production/.github/SECURITY.md) describes.
 
 ## License
 
-MIT License — see [LICENSE](LICENSE) for details.
+MIT License — see [LICENSE](https://github.com/sciOmics/mouseExperiment/blob/production/LICENSE) for details.
 
 ## Citation
 

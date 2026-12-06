@@ -11,6 +11,7 @@
 
 #' Launch the Bayesian TG fit through the job registry.
 #' @keywords internal
+#' @noRd
 launch_tg_bayes_job <- function(sid, bayes_params,
                                 input, output, session, rv) {
   # R20.D3: every session now has a registry key -- app.R gives a session
@@ -72,6 +73,7 @@ launch_tg_bayes_job <- function(sid, bayes_params,
 
 #' Register the bayes_tg resume handler. Called from `tumor_growth_server()`.
 #' @keywords internal
+#' @noRd
 register_tg_resume <- function(input, output, session, rv) {
   register_bayes_resume(
     kind                  = "bayes_tg",

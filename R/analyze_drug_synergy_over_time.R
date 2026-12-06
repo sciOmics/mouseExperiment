@@ -18,7 +18,7 @@
 #' @param id_column Column identifying individual animals (required). Before
 #'   v0.25.0 this function had no such argument: each day's analysis looked for a
 #'   column literally named "ID", and without one every animal in an arm shared a
-#'   key, so every day failed (CODE_REVIEW.md R20.15).
+#'   key, so every day failed.
 #' @param cage_column Optional cage column, part of the animal key.
 #' @param endpoint_method,n_boot,seed As in
 #'   \code{\link{analyze_drug_synergy}}. Under the model estimand one endpoint
@@ -26,7 +26,7 @@
 #' @param verbose Logical. If TRUE, prints detailed results to the console.
 #' @param volume_units,zero_floor The units of the volume column, \code{"mm3"}
 #'   (default) or \code{"cm3"}, and the volume a regression to zero takes on the
-#'   endpoint model's log scale: 2 mm3 or 0.002 cm3 unless set (R20.32, R20-W).
+#'   endpoint model's log scale: 2 mm3 or 0.002 cm3 unless set.
 #'        Default is TRUE for interactive use; set to FALSE for programmatic/dashboard use.
 #'
 #' @return A list containing the following components:
@@ -40,10 +40,10 @@
 #'   \item{evaluability}{The evaluable-day record: only days on which all four
 #'     arms have at least 50 % of their enrolled animals, and at least 3, on
 #'     study are analysed; the others are listed in \code{excluded} with the
-#'     arms that failed (CODE_REVIEW.md R20.1, R20-K).}
+#'     arms that failed.}
 #'   \item{peak_bliss_synergy}{The row of \code{synergy_summary} with the largest
 #'     Bliss difference among the days whose 95 % interval for it lies above
-#'     zero (CODE_REVIEW.md R25.21); a 0-row data frame when there is no such
+#'     zero; a 0-row data frame when there is no such
 #'     day. Without intervals, the largest Bliss difference among evaluable
 #'     days, as before.}
 #'   \item{per_day_note}{Each day's verdict is its own test, not corrected over

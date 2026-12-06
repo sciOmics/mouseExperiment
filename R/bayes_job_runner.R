@@ -33,6 +33,7 @@
 #'                                 before its outcome was delivered
 #'                                 (dismissed or evicted).
 #' @keywords internal
+#' @noRd
 attach_bayes_poller <- function(input, output, session, rv,
                                 job_id_field,
                                 finalize_success,
@@ -84,6 +85,7 @@ attach_bayes_poller <- function(input, output, session, rv,
 #' @param cancel_input The button's (unnamespaced) input id.
 #' @param job_id_field Name of the rv slot holding the active job id.
 #' @keywords internal
+#' @noRd
 observe_bayes_cancel <- function(input, rv, cancel_input, job_id_field) {
   shiny::observeEvent(input[[cancel_input]], {
     sid <- rv$session_id
@@ -111,8 +113,9 @@ observe_bayes_cancel <- function(input, rv, cancel_input, job_id_field) {
 #' @param job_id_field        Name of the rv slot for this module's
 #'                            active job_id.
 #' @param finalize_success,finalize_failure,finalize_cancellation
-#'                            See [attach_bayes_poller()].
+#'                            See `attach_bayes_poller()`.
 #' @keywords internal
+#' @noRd
 register_bayes_resume <- function(kind,
                                   tab_name,
                                   modal_title,
@@ -165,6 +168,7 @@ register_bayes_resume <- function(kind,
 #' the dashboard shows backend warnings (R20.D34), so they travel in the
 #' result as `analysis_warnings`, the field `safe_analysis()` uses.
 #' @keywords internal
+#' @noRd
 .run_capturing <- function(fun, args) {
   w <- character()
   value <- withCallingHandlers(do.call(fun, args),
@@ -187,8 +191,9 @@ register_bayes_resume <- function(kind,
 #'   the base environment.
 #' @param args Named list of arguments.
 #' @param packages Packages the worker attaches.
-#' @return `list(fun, args, packages)` for [launch_job()].
+#' @return `list(fun, args, packages)` for `launch_job()`.
 #' @keywords internal
+#' @noRd
 background_task <- function(fun, args, packages = "mouseExperiment") {
   run <- .run_capturing
   environment(run) <- baseenv()
@@ -197,11 +202,11 @@ background_task <- function(fun, args, packages = "mouseExperiment") {
 
 #' Launch a long analysis on the worker
 #'
-#' [launch_tg_bayes_job()], made general. One job per browser (R20.D7): with
+#' `launch_tg_bayes_job()`, made general. One job per browser (R20.D7): with
 #' one already queued or running, it says so and returns NULL.
 #'
 #' @param kind Registry kind, labelled by `.kind_to_label()`.
-#' @param task From [background_task()].
+#' @param task From `background_task()`.
 #' @param context Passed to the finalizers.
 #' @param modal_title,modal_detail The progress window, or `modal_title = NULL`
 #'   for none (the randomisation test runs while its results are on screen).
@@ -209,6 +214,7 @@ background_task <- function(fun, args, packages = "mouseExperiment") {
 #' @inheritParams attach_bayes_poller
 #' @return The job id, or NULL when this browser already has a job.
 #' @keywords internal
+#' @noRd
 launch_background_job <- function(kind, task, context = NULL,
                                   input, output, session, rv, job_id_field,
                                   modal_title = NULL, modal_detail = NULL,
@@ -244,6 +250,7 @@ launch_background_job <- function(kind, task, context = NULL,
 
 #' A failed background job as `safe_analysis()` reports a failure
 #' @keywords internal
+#' @noRd
 background_failure <- function(err_msg, module) {
   log_error(sprintf("analysis_failed | module=%s | %s", module, log_condition(err_msg)))   # R25.7
   list(error = TRUE, message = translate_error(err_msg %||% "unknown error"))

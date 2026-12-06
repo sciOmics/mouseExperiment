@@ -90,6 +90,7 @@
 #' @param task `list(fun, args)` to run as a future, or NULL.
 #' @return The new job_id (character).
 #' @keywords internal
+#' @noRd
 launch_job <- function(sid, kind, promise = NULL, context = NULL, task = NULL) {
   stopifnot(is.character(sid), length(sid) == 1L, nzchar(sid))
   stopifnot(is.character(kind), length(kind) == 1L, nzchar(kind))
@@ -150,6 +151,7 @@ launch_job <- function(sid, kind, promise = NULL, context = NULL, task = NULL) {
 #' The dashboard runs one Bayesian fit per browser at a time (R20.D7): a
 #' second Run click used to queue a second full fit behind the first.
 #' @keywords internal
+#' @noRd
 active_job <- function(sid) {
   jobs <- list_jobs(sid)
   for (job in jobs) if (job$status %in% c("queued", "running")) return(job)
@@ -161,6 +163,7 @@ active_job <- function(sid) {
 #' The running fits plus the jobs queued earlier, across every sid; the count
 #' says how long the queue is without saying whose fits are in it.
 #' @keywords internal
+#' @noRd
 jobs_ahead <- function(sid, job_id) {
   me <- get_job(sid, job_id)
   if (is.null(me) || !identical(me$status, "queued")) return(0L)
@@ -197,6 +200,7 @@ jobs_ahead <- function(sid, job_id) {
 #' @param job A registry entry.
 #' @return The PID, or NA (not started, sequential plan, or unreadable).
 #' @keywords internal
+#' @noRd
 .job_worker_pid <- function(job) {
   f <- job$pidfile
   if (is.null(f) || !file.exists(f)) return(NA_integer_)
@@ -212,6 +216,7 @@ jobs_ahead <- function(sid, job_id) {
 #' @param tag The job's mark (its id), or NULL.
 #' @return Integer PIDs (empty on Windows, or with none).
 #' @keywords internal
+#' @noRd
 .tagged_processes <- function(tag) {
   if (is.null(tag) || !nzchar(tag) || .Platform$OS.type != "unix") return(integer(0))
   needle <- paste0("MOUSEEXPERIMENT_JOB=", tag)
@@ -234,6 +239,7 @@ jobs_ahead <- function(sid, job_id) {
 
 #' Stop processes: TERM, then KILL those still there
 #' @keywords internal
+#' @noRd
 .kill_processes <- function(pids) {
   pids <- setdiff(as.integer(pids), Sys.getpid())
   if (!length(pids)) return(invisible(0L))
@@ -252,6 +258,7 @@ jobs_ahead <- function(sid, job_id) {
 #' counted as running and a cancelled job's chains as still there. Such a
 #' process counts as dead.
 #' @keywords internal
+#' @noRd
 .process_alive <- function(pid) {
   if (is.na(pid)) return(TRUE)
   if (.Platform$OS.type != "unix") return(TRUE)
@@ -263,6 +270,7 @@ jobs_ahead <- function(sid, job_id) {
 #'
 #' From `/proc/<pid>/stat` on Linux, from `ps` elsewhere.
 #' @keywords internal
+#' @noRd
 .process_state <- function(pid) {
   stat <- file.path("/proc", pid, "stat")
   line <- if (file.exists("/proc/self/stat")) {
@@ -322,6 +330,7 @@ jobs_ahead <- function(sid, job_id) {
 #' @param path The procfs file (a parameter for tests).
 #' @return `TRUE` (invisibly) when the score was raised.
 #' @keywords internal
+#' @noRd
 .prefer_oom_kill <- function(main_pid, path = "/proc/self/oom_score_adj") {
   if (Sys.getpid() == main_pid || !file.exists(path)) return(invisible(FALSE))
   invisible(!inherits(try(writeLines("500", path), silent = TRUE), "try-error"))
@@ -429,6 +438,7 @@ jobs_ahead <- function(sid, job_id) {
 
 #' End a running job as failed, stopping its worker and what it started
 #' @keywords internal
+#' @noRd
 .fail_running_job <- function(job, msg) {
   .cancel_future(job$future, job$id)
   .registry_set(job$sid, job$id, "status",       "failed")
@@ -446,6 +456,7 @@ jobs_ahead <- function(sid, job_id) {
 #' running jobs.
 #' @return TRUE when no further job should be queued.
 #' @keywords internal
+#' @noRd
 job_queue_full <- function() {
   cap <- getOption("mE.job_queue_cap",
                    suppressWarnings(as.numeric(Sys.getenv("MOUSEEXPERIMENT_JOB_QUEUE_CAP", "8"))))
@@ -459,6 +470,7 @@ job_queue_full <- function() {
 
 #' The notification when the queue is full
 #' @keywords internal
+#' @noRd
 notify_queue_full <- function() {
   shiny::showNotification(paste0(
     "The server's queue of background analyses is full. Try again in a few minutes, ",
@@ -473,6 +485,7 @@ notify_queue_full <- function() {
 #' queued or running (option `mE.job_pump`, default TRUE; the tests turn it
 #' off and call it directly).
 #' @keywords internal
+#' @noRd
 .pump_jobs <- function(schedule = getOption("mE.job_pump", TRUE)) {
   for (bucket in .job_registry$sessions) for (job in bucket) {
     if (identical(job$status, "running")) .collect_job(job)
@@ -499,9 +512,10 @@ notify_queue_full <- function() {
 #' sid. This is the isolation primitive.
 #'
 #' @param sid    Session-identity cookie value.
-#' @param job_id Job ID returned by [launch_job()].
+#' @param job_id Job ID returned by `launch_job()`.
 #' @return One job entry (list) or `NULL`.
 #' @keywords internal
+#' @noRd
 get_job <- function(sid, job_id) {
   if (!is.character(sid) || length(sid) != 1L || !nzchar(sid)) return(NULL)
   if (!is.character(job_id) || length(job_id) != 1L || !nzchar(job_id)) return(NULL)
@@ -518,6 +532,7 @@ get_job <- function(sid, job_id) {
 #' @param sid Session-identity cookie value.
 #' @return Named list of jobs (possibly empty).
 #' @keywords internal
+#' @noRd
 list_jobs <- function(sid) {
   if (!is.character(sid) || length(sid) != 1L || !nzchar(sid)) return(list())
   bucket <- .job_registry$sessions[[sid]]
@@ -533,10 +548,11 @@ list_jobs <- function(sid) {
 #' cancelled job is a no-op.
 #'
 #' @param sid    Session-identity cookie value.
-#' @param job_id Job ID returned by [launch_job()].
+#' @param job_id Job ID returned by `launch_job()`.
 #' @return `TRUE` when the job's status was changed; `FALSE` when the
 #'   job didn't exist or was already terminal.
 #' @keywords internal
+#' @noRd
 cancel_job <- function(sid, job_id) {
   cur <- get_job(sid, job_id)
   if (is.null(cur)) return(FALSE)
@@ -558,6 +574,7 @@ cancel_job <- function(sid, job_id) {
 #' banner's "Dismiss finished". A job that is still queued or running is
 #' cancelled first, so a removed job cannot keep the worker busy.
 #' @keywords internal
+#' @noRd
 retire_job <- function(sid, job_id) {
   cur <- get_job(sid, job_id)
   if (is.null(cur)) return(FALSE)
@@ -585,6 +602,7 @@ retire_job <- function(sid, job_id) {
 #'   Bayesian fit time.
 #' @return Number of jobs evicted.
 #' @keywords internal
+#' @noRd
 evict_stale_jobs <- function(max_done_age = 1800, max_run_age = 14400) {
   now <- Sys.time()
   n_evicted <- 0L
@@ -619,6 +637,7 @@ evict_stale_jobs <- function(max_done_age = 1800, max_run_age = 14400) {
 
 #' Reset the registry. Test-only.
 #' @keywords internal
+#' @noRd
 .reset_job_registry <- function() {
   for (bucket in .job_registry$sessions) for (job in bucket) {
     if (inherits(job$future, "Future")) {

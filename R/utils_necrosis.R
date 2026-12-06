@@ -26,6 +26,7 @@
 #'       N_Mice_Total, N_Mice_With_Necrosis, First_Necrotic_Day.}
 #'   }
 #' @keywords internal
+#' @noRd
 tgs_handle_necrosis <- function(df, necrotic_column, necrotic_handling,
                                 treatment_column, id_column, time_column) {
   raw        <- df[[necrotic_column]]

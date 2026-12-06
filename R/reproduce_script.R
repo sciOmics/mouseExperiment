@@ -28,6 +28,7 @@
 #' @return A list: fun, args (without the data), data_arg, data, exprs and the
 #'   time of the run.
 #' @keywords internal
+#' @noRd
 record_call <- function(fun, args, data_arg = "df", exprs = list(), keep_data = TRUE) {
   stopifnot(is.character(fun), length(fun) == 1L,
             is.null(data_arg) || data_arg %in% names(args))
@@ -44,12 +45,13 @@ record_call <- function(fun, args, data_arg = "df", exprs = list(), keep_data = 
 #' file (R20-AC), which every run handler stored in the same three lines
 #' (R22-K). A result with an error is returned as it is.
 #' @param result The run's result.
-#' @param call_record Its [record_call()], or a named list of them.
+#' @param call_record Its `record_call()`, or a named list of them.
 #' @param prep_steps The recorded preparation.
-#' @param source_file The uploaded file (see [source_file_record()]).
+#' @param source_file The uploaded file (see `source_file_record()`).
 #' @param field Where the record goes: `"call_record"`, or `"call_records"`
 #'   for a list.
 #' @keywords internal
+#' @noRd
 with_provenance <- function(result, call_record, prep_steps = NULL, source_file = NULL,
                             field = "call_record") {
   if (!is.list(result) || isTRUE(result$error)) return(result)
@@ -65,6 +67,7 @@ with_provenance <- function(result, call_record, prep_steps = NULL, source_file 
 #' functions, such as coercing a column to numeric. `code` writes `{d}` for
 #' the data, e.g. `{d}[["Dose"]] <- suppressWarnings(as.numeric({d}[["Dose"]]))`.
 #' @keywords internal
+#' @noRd
 record_code <- function(code) list(code = code)
 
 #' The uploaded file, kept for the R script (R20-AC)
@@ -75,6 +78,7 @@ record_code <- function(code) list(code = code)
 #'   `list(day_columns, value_name)`; NULL otherwise.
 #' @return list(name, ext, bytes, sheet, wide).
 #' @keywords internal
+#' @noRd
 source_file_record <- function(path, name = basename(path), sheet = NULL, wide = NULL) {
   ext <- tolower(tools::file_ext(name))
   if (!is.null(sheet) && !ext %in% c("xlsx", "xls", "xlsm")) ext <- "xlsx"
@@ -91,6 +95,7 @@ source_file_record <- function(path, name = basename(path), sheet = NULL, wide =
 #' @param prep list(steps, source): the recorded preparation and the file.
 #' @param var The variable that holds the analysed data.
 #' @keywords internal
+#' @noRd
 script_prep_lines <- function(prep, var) {
   path <- paste0("data/original_upload.", prep$source$ext)
   steps <- unlist(lapply(prep$steps, function(st) {
@@ -129,6 +134,7 @@ script_prep_lines <- function(prep, var) {
 #' Single line, with integers, NAs and names kept, so the script passes the
 #' same values: `999L` stays an integer and `NULL` stays `NULL`.
 #' @keywords internal
+#' @noRd
 script_value <- function(x) {
   if (is.language(x)) return(paste(deparse(x, width.cutoff = 500L), collapse = " "))
   # A data frame as data.frame(col = c(...)), not structure(list(...)):
@@ -145,12 +151,13 @@ script_value <- function(x) {
 #'
 #' Every recorded argument is written, NULLs included: a NULL the dashboard
 #' passed can differ from the default (`cage_column` defaults to "Cage").
-#' @param rec A [record_call()] record.
+#' @param rec A `record_call()` record.
 #' @param name The variable the result is assigned to.
 #' @param data_name The variable holding the data in the script.
 #' @param override Named values that replace or add arguments.
 #' @param suffix Text after the call, e.g. "$permutation_test".
 #' @keywords internal
+#' @noRd
 script_call <- function(rec, name, data_name = "df", override = list(), suffix = "") {
   args <- rec$args
   args[names(override)] <- override
@@ -166,7 +173,7 @@ script_call <- function(rec, name, data_name = "df", override = list(), suffix =
 
 #' One recorded call in a script
 #'
-#' @param rec A [record_call()] record.
+#' @param rec A `record_call()` record.
 #' @param name The variable the result is assigned to.
 #' @param data_file The step's data in the ZIP, without the extension. Steps
 #'   that share a file must have the same data.
@@ -174,8 +181,9 @@ script_call <- function(rec, name, data_name = "df", override = list(), suffix =
 #' @param comment Lines written above the call (without "# ").
 #' @param prints Named: result field -> what it is; each is printed.
 #' @param after Lines written after the prints.
-#' @param suffix,override As for [script_call()].
+#' @param suffix,override As for `script_call()`.
 #' @keywords internal
+#' @noRd
 script_step <- function(rec, name, data_file = "data/analysed_data", data_var = "df",
                         comment = character(0), prints = character(0), after = character(0),
                         suffix = "", override = list()) {
@@ -192,6 +200,7 @@ script_step <- function(rec, name, data_file = "data/analysed_data", data_var = 
 #' @param from_upload Whether the script starts from the uploaded file.
 #' @param draws_plots Whether the script redraws plots (F9).
 #' @keywords internal
+#' @noRd
 script_header <- function(title, when, data_files, from_upload = FALSE, draws_plots = FALSE) {
   ver <- tryCatch(utils::packageDescription("mouseExperiment")$Version, error = function(e) NULL) %||% "?"
   sha <- tryCatch(utils::packageDescription("mouseExperiment")$RemoteSha, error = function(e) NULL)
@@ -245,7 +254,7 @@ script_header <- function(title, when, data_files, from_upload = FALSE, draws_pl
 #' A script and the data it reads
 #'
 #' @param title What was run.
-#' @param steps A list of [script_step()]s, in the order they are written;
+#' @param steps A list of `script_step()`s, in the order they are written;
 #'   NULLs are dropped.
 #' @param notes Lines written after the header (without "# ").
 #' @param prep NULL, or list(steps, source): the recorded preparation and the
@@ -254,6 +263,7 @@ script_header <- function(title, when, data_files, from_upload = FALSE, draws_pl
 #' @return list(lines, data, source): the script, the data frames to write
 #'   (named by their file, without extension), and the uploaded file or NULL.
 #' @keywords internal
+#' @noRd
 script_bundle <- function(title, steps, notes = character(0), prep = NULL) {
   steps <- Filter(Negate(is.null), steps)
   stopifnot(length(steps) > 0L)
@@ -291,10 +301,11 @@ script_bundle <- function(title, steps, notes = character(0), prep = NULL) {
 }
 
 #' Write a script bundle into a directory
-#' @param bundle A [script_bundle()].
+#' @param bundle A `script_bundle()`.
 #' @param dir The ZIP's top level.
 #' @return The files written, relative to `dir`.
 #' @keywords internal
+#' @noRd
 write_script_bundle <- function(bundle, dir) {
   writeLines(bundle$lines, file.path(dir, "analysis.R"))
   out <- "analysis.R"
@@ -329,16 +340,35 @@ write_script_bundle <- function(bundle, dir) {
 #' CRAN nor GitHub (a local build) is marked "Unknown", which renv skips.
 #' @return A list in renv's lockfile format.
 #' @keywords internal
+#' @noRd
 package_lock <- function() {
-  ip <- utils::installed.packages()
-  ip <- ip[!duplicated(ip[, "Package"]), , drop = FALSE]
-  base <- rownames(ip)[ip[, "Priority"] %in% "base"]
-  deps <- tools::package_dependencies("mouseExperiment", db = ip, recursive = TRUE,
-                                      which = c("Depends", "Imports", "LinkingTo"))[[1L]]
-  pkgs <- sort(intersect(setdiff(unique(c("mouseExperiment", deps, loadedNamespaces())), base),
-                         rownames(ip)))
+  # The installed DESCRIPTION files are walked from mouseExperiment, rather
+  # than read through utils::installed.packages(), which scans every library
+  # on the path (slow; CRAN asks packages not to call it).
+  desc <- function(p) {
+    d <- suppressWarnings(utils::packageDescription(p))
+    if (is.list(d) && !identical(d$Priority, "base")) d else NULL
+  }
+  needs <- function(d) {
+    x <- unlist(strsplit(unlist(d[c("Depends", "Imports", "LinkingTo")]), ","))
+    x <- trimws(sub("[(].*$", "", x))
+    setdiff(x[nzchar(x)], "R")
+  }
+  descs <- list()
+  queue <- "mouseExperiment"
+  while (length(queue)) {
+    p <- queue[[1L]]
+    queue <- queue[-1L]
+    if (p %in% names(descs) || is.null(d <- desc(p))) next
+    descs[[p]] <- d
+    queue <- c(queue, setdiff(needs(d), names(descs)))
+  }
+  for (p in setdiff(loadedNamespaces(), names(descs))) {
+    if (!is.null(d <- desc(p))) descs[[p]] <- d
+  }
+  pkgs <- sort(names(descs))
   entry <- function(p) {
-    d <- utils::packageDescription(p)
+    d <- descs[[p]]
     out <- list(Package = p, Version = d$Version)
     if (identical(tolower(d$RemoteType %||% ""), "github")) {
       c(out, list(Source = "GitHub", RemoteType = "github",
@@ -358,9 +388,10 @@ package_lock <- function() {
 
 #' The Download Results item for a module's R script
 #' @param bundle_fn A function(include_upload) returning the
-#'   [script_bundle()], or NULL. `include_upload` is the "Include my original
+#'   `script_bundle()`, or NULL. `include_upload` is the "Include my original
 #'   file" tick (R20-AC).
 #' @keywords internal
+#' @noRd
 script_dl_item <- function(bundle_fn) {
   dl_item("script", "code", "R script, with the data it reads", "analysis.R", "files",
           function(dir, opts = list()) {
@@ -374,6 +405,7 @@ script_dl_item <- function(bundle_fn) {
 #' @param res A stored result with `prep_steps` and `source_file`.
 #' @param include_upload The "Include my original file" tick.
 #' @keywords internal
+#' @noRd
 script_prep <- function(res, include_upload) {
   if (!isTRUE(include_upload) || is.null(res$source_file) || is.null(res$prep_steps)) return(NULL)
   list(steps = res$prep_steps, source = res$source_file)
@@ -383,10 +415,11 @@ script_prep <- function(res, include_upload) {
 #'
 #' @param res The stored Tumor Growth result, with its `call_record` (and
 #'   `perm_call_record` when the randomisation test ran).
-#' @param include_upload Start from the uploaded file (see [script_prep()]).
-#' @param extra More steps after the run's: its plots ([tg_plot_steps()]).
-#' @return A [script_bundle()], or NULL when the run left no record.
+#' @param include_upload Start from the uploaded file (see `script_prep()`).
+#' @param extra More steps after the run's: its plots (`tg_plot_steps()`).
+#' @return A `script_bundle()`, or NULL when the run left no record.
 #' @keywords internal
+#' @noRd
 tg_script_bundle <- function(res, include_upload = FALSE, extra = list()) {
   rec <- res$call_record
   if (is.null(rec)) return(NULL)
@@ -440,6 +473,7 @@ tg_script_bundle <- function(res, include_upload = FALSE, extra = list()) {
 #' @param delay A growth-delay run's Kaplan-Meier curves: list(plot, style),
 #'   the call on the script's `result` (R24.5).
 #' @keywords internal
+#' @noRd
 tg_plot_steps <- function(growth = NULL, posterior = NULL, delay = NULL) {
   Filter(Negate(is.null), list(
     if (!is.null(growth$plot))
@@ -455,15 +489,16 @@ tg_plot_steps <- function(growth = NULL, posterior = NULL, delay = NULL) {
 
 #' A plot as script steps: the plotting call, then style_plot() (F9)
 #'
-#' @param rec The plotting call's [record_call()]. With data, the data are
+#' @param rec The plotting call's `record_call()`. With data, the data are
 #'   written to `data_file`; without (`data_arg = NULL`), the call names an
 #'   earlier result in `exprs`.
 #' @param name The plot's variable in the script.
 #' @param style Named [style_plot()] arguments, or empty.
 #' @param comment Lines above the call.
 #' @param data_file,data_var Where the plot's data go, when it has its own.
-#' @return A [script_step()].
+#' @return A `script_step()`.
 #' @keywords internal
+#' @noRd
 plot_script_step <- function(rec, name, style = list(), comment = character(0),
                              data_file = "data/plot_data", data_var = "plot_df") {
   styled <- if (length(style)) {
@@ -476,9 +511,10 @@ plot_script_step <- function(rec, name, style = list(), comment = character(0),
 
 #' The Survival run as a script bundle
 #' @param res The stored Survival result, with its `call_record`.
-#' @param include_upload Start from the uploaded file (see [script_prep()]).
-#' @return A [script_bundle()], or NULL when the run left no record.
+#' @param include_upload Start from the uploaded file (see `script_prep()`).
+#' @return A `script_bundle()`, or NULL when the run left no record.
 #' @keywords internal
+#' @noRd
 surv_script_bundle <- function(res, include_upload = FALSE) {
   rec <- res$call_record
   if (is.null(rec)) return(NULL)
@@ -524,9 +560,10 @@ surv_script_bundle <- function(res, include_upload = FALSE) {
 #' A body-weight run makes two calls on the same data (the model and the
 #' weight-loss threshold); a therapeutic-window run makes one.
 #' @param res The stored Toxicity result, with its `call_records`.
-#' @param include_upload Start from the uploaded file (see [script_prep()]).
-#' @return A [script_bundle()], or NULL when the run left no record.
+#' @param include_upload Start from the uploaded file (see `script_prep()`).
+#' @return A `script_bundle()`, or NULL when the run left no record.
 #' @keywords internal
+#' @noRd
 tox_script_bundle <- function(res, include_upload = FALSE) {
   recs <- res$call_records
   if (is.null(recs)) return(NULL)
@@ -564,10 +601,11 @@ script_prints <- function(res, prints) {
 
 #' The Drug Synergy run as a script bundle
 #' @param res The stored Drug Synergy result, with its `call_record`.
-#' @param include_upload Start from the uploaded file (see [script_prep()]).
-#' @return A [script_bundle()], or NULL when the run left no record.
+#' @param include_upload Start from the uploaded file (see `script_prep()`).
+#' @return A `script_bundle()`, or NULL when the run left no record.
 #' @param plot The Bliss plot's record, list(plot, style) (F9), or NULL.
 #' @keywords internal
+#' @noRd
 syn_script_bundle <- function(res, include_upload = FALSE, plot = NULL) {
   rec <- res$call_record
   if (is.null(rec)) return(NULL)
@@ -589,9 +627,10 @@ syn_script_bundle <- function(res, include_upload = FALSE, plot = NULL) {
 
 #' The Dose Response run as a script bundle
 #' @param res The stored Dose Response result, with its `call_record`.
-#' @param include_upload Start from the uploaded file (see [script_prep()]).
-#' @return A [script_bundle()], or NULL when the run left no record.
+#' @param include_upload Start from the uploaded file (see `script_prep()`).
+#' @return A `script_bundle()`, or NULL when the run left no record.
 #' @keywords internal
+#' @noRd
 dr_script_bundle <- function(res, include_upload = FALSE) {
   rec <- res$call_record
   if (is.null(rec)) return(NULL)
@@ -613,8 +652,9 @@ dr_script_bundle <- function(res, include_upload = FALSE) {
 #' stacks the scenario tables, as the dashboard does; the LMM mode is one
 #' seeded simulation. Neither reads data.
 #' @param res The stored Power result, with its `call_records`.
-#' @return A [script_bundle()], or NULL when the run left no record.
+#' @return A `script_bundle()`, or NULL when the run left no record.
 #' @keywords internal
+#' @noRd
 pw_script_bundle <- function(res) {
   recs <- res$call_records
   if (!length(recs)) return(NULL)

@@ -15,7 +15,7 @@ The template, a data frame; invisibly when \code{file} is given.
 }
 \description{
 The layout the dashboard and the package's functions read, as a data frame
-to fill in or to copy (CODE_REVIEW.md R24.7, issue #51). One row per animal
+to fill in or to copy. One row per animal
 per measurement day ("long format"). The first four columns are required;
 the others are used by particular analyses and may be left out:
 }

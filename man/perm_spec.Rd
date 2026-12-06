@@ -28,9 +28,8 @@ quick look.}
 \item{seed}{Optional integer seed. The caller's RNG state is restored on exit.}
 
 \item{by_arm}{With a reference arm and more than two arms, also test each
-arm against the reference (CODE_REVIEW.md R24.2; see
-\code{\link[=trajectory_permutation_test]{trajectory_permutation_test()}}). \code{FALSE} runs the overall test only,
-which saves the per-arm tests' refits (R24.14).}
+arm against the reference (see \code{\link[=trajectory_permutation_test]{trajectory_permutation_test()}}).
+\code{FALSE} runs the overall test only.}
 }
 \value{
 An object of class \code{perm_spec}.
@@ -38,7 +37,7 @@ An object of class \code{perm_spec}.
 \description{
 Bundles the settings for \code{\link[=trajectory_permutation_test]{trajectory_permutation_test()}}, following the same
 config-helper pattern as \code{\link[=tg_priors]{tg_priors()}} and \code{\link[=tg_mcmc]{tg_mcmc()}} so entry-point
-signatures stay readable (CODE_REVIEW.md Round 2 D.2).
+signatures stay readable.
 }
 \examples{
 perm_spec()

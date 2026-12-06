@@ -20,8 +20,7 @@ column); all by default.}
 A data frame: \code{Parameter}, \code{Lower}, \code{Upper}, \code{Level}.
 }
 \description{
-The narrowest interval holding \code{hdi} of each coefficient's posterior draws
-(CODE_REVIEW.md R23.12).
+The narrowest interval holding \code{hdi} of each coefficient's posterior draws.
 }
 \examples{
 d <- data.frame(Parameter = "x", Source = "Posterior", Value = stats::qnorm(ppoints(2000)))

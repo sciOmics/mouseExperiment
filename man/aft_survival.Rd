@@ -68,7 +68,6 @@ parametric accelerated failure time model (\code{\link[survival:survreg]{surviva
 reports \strong{time ratios}: how many times longer (or shorter) an arm's
 animals take to reach the endpoint than the reference's. A time ratio of
 1.8 means the treatment stretches the time to the endpoint by 80 \%.
-(CODE_REVIEW.md R23.11.)
 }
 \details{
 Unlike the Cox model, an AFT model does not assume proportional hazards; it
@@ -80,7 +79,7 @@ AIC is used; \code{distribution_comparison} reports each one's AIC.
 \item \strong{The time ratio} is \code{exp(coefficient)}, with an interval and p-value on
 the log scale from a t reference with events - arms degrees of freedom
 and the standard error inflated by \code{sqrt(events / (events - arms))}
-(CODE_REVIEW.md R25.18: the Wald z test rejected a true null 10-15 \% of
+(the Wald z test rejected a true null 10-15 \% of
 the time at 5-8 animals per arm; this gave 5.3-5.6 \%). The p-values are
 corrected over the arms compared with the reference (\code{p_adjust_method}).
 \item \strong{An arm with no events} has no finite time ratio (its times are all

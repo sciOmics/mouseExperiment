@@ -26,8 +26,10 @@ run_dashboard <- function(host = "127.0.0.1", port = 3838) {
   startup_proxy_reminder(host)
 
   # R20.D23: uploads were capped at Shiny's default 5 MB without anyone having
-  # chosen it. A study CSV of 100,000 rows is about 8 MB.
-  options(shiny.maxRequestSize = 30 * 1024^2)
+  # chosen it. A study CSV of 100,000 rows is about 8 MB. The caller's value
+  # comes back when the app stops.
+  old_options <- options(shiny.maxRequestSize = 30 * 1024^2)
+  on.exit(options(old_options), add = TRUE)
 
   app <- dashboard_app()
 
@@ -46,6 +48,7 @@ run_dashboard <- function(host = "127.0.0.1", port = 3838) {
 #' They are Suggests, so that installing mouseExperiment for its analysis
 #' functions does not pull in the Shiny stack; [run_dashboard()] checks them.
 #' @keywords internal
+#' @noRd
 dashboard_packages <- function() {
   c("DT", "shinyjs", "shinyFeedback", "shinycssloaders", "colourpicker", "sortable",
     "logger", "future", "promises", "later", "survminer", "scales", "jsonlite",
@@ -62,6 +65,7 @@ dashboard_packages <- function() {
 #' set, as on any local run, the dashboard loads no tracker.
 #' @return The tracker's `<script>` tag, or `NULL`.
 #' @keywords internal
+#' @noRd
 dashboard_analytics <- function() {
   setting <- function(name) {
     trimws(Sys.getenv(paste0("MOUSEEXPERIMENT_ANALYTICS_", name)))
@@ -87,6 +91,7 @@ dashboard_analytics <- function() {
 #' `https://example.org`). Without it, as on any local run, there are none.
 #' @return A `tagList`, or `NULL`.
 #' @keywords internal
+#' @noRd
 dashboard_preview_tags <- function() {
   url <- sub("/+$", "", trimws(Sys.getenv("MOUSEEXPERIMENT_PUBLIC_URL")))
   if (!nzchar(url)) return(NULL)
@@ -121,6 +126,7 @@ dashboard_preview_tags <- function() {
 #' @param host The address `run_dashboard()` binds.
 #' @return `TRUE` (invisibly) when the reminder was shown.
 #' @keywords internal
+#' @noRd
 startup_proxy_reminder <- function(host) {
   behind_proxy <- !host %in% c("127.0.0.1", "localhost", "::1") ||
     nzchar(Sys.getenv("SHINY_PORT", unset = "")) ||
@@ -145,6 +151,7 @@ startup_proxy_reminder <- function(host) {
 #' behaved as if it ran elsewhere. `workers = I(1)` asks for one real worker
 #' (future >= 1.33.2).
 #' @keywords internal
+#' @noRd
 use_background_worker <- function() {
   future::plan(future::multisession, workers = I(1L))
 }
@@ -159,6 +166,7 @@ use_background_worker <- function() {
 #'
 #' @return A `shiny.appobj`.
 #' @keywords internal
+#' @noRd
 dashboard_app <- function() {
   # Mount static assets from inst/www/ (bundled with package)
   # system.file() returns the installation path during normal use, and the

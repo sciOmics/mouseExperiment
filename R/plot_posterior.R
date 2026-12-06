@@ -2,7 +2,7 @@
 #'
 #' Draws each treatment coefficient's posterior density, shading its
 #' highest-density interval (HDI), with the prior's density optionally
-#' overlaid (CODE_REVIEW.md R23.12). The dashed vertical line marks no effect
+#' overlaid. The dashed vertical line marks no effect
 #' (0, on the model's scale: log volume for [bayesian_tumor_growth()], log
 #' time for [bayesian_survival()]).
 #'
@@ -78,8 +78,7 @@ plot_posterior <- function(x, show_prior = FALSE, hdi = 0.95, parameters = NULL)
 
 #' Highest-density intervals of a Bayesian fit's treatment effects
 #'
-#' The narrowest interval holding `hdi` of each coefficient's posterior draws
-#' (CODE_REVIEW.md R23.12).
+#' The narrowest interval holding `hdi` of each coefficient's posterior draws.
 #' @inheritParams plot_posterior
 #' @return A data frame: `Parameter`, `Lower`, `Upper`, `Level`.
 #' @export

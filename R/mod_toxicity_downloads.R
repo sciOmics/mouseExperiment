@@ -11,8 +11,9 @@
 #' @param input,output,session Standard moduleServer arguments.
 #' @param rv Shared reactiveValues.
 #' @param plots The module's plot reactives, `traj` and `km`
-#'   ([add_tox_plots()]).
+#'   (`add_tox_plots()`).
 #' @keywords internal
+#' @noRd
 add_tox_download_handlers <- function(input, output, session, rv, plots = list()) {
 
   # ── Active plot PNG (trajectory / KM / TWM) ───────────────────────────
@@ -105,6 +106,7 @@ add_tox_download_handlers <- function(input, output, session, rv, plots = list()
 
 #' The run's settings, for the README
 #' @keywords internal
+#' @noRd
 tox_run_settings <- function(res) {
   list(analysis        = if (identical(res$model_type, "et")) "therapeutic window" else "body weight",
        reference_group = res$reference_group,

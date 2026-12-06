@@ -26,6 +26,7 @@
 #' @param legend_lab Character; if non-empty overrides the legend title.
 #' @return A ggplot2 object with the theme layers applied.
 #' @keywords internal
+#' @noRd
 apply_plot_labels <- function(p, title = "", subtitle = "", align = "center",
                               text_size = 12, xlab = "", ylab = "", legend_lab = "") {
   # F9: the exported style_plot(), which the R script calls too.
@@ -46,8 +47,9 @@ apply_plot_labels <- function(p, title = "", subtitle = "", align = "center",
 #'   e.g. `"tg_color"` → input ID `"tg_color_<make.names(group)>"`.
 #' @param groups Character vector of group names.
 #' @return Named character vector of hex colours; a group without a picker
-#'   gets its [arm_colors()] default.
+#'   gets its `arm_colors()` default.
 #' @keywords internal
+#' @noRd
 build_color_vector <- function(input, prefix, groups) {
   if (is.null(groups) || length(groups) == 0L) return(NULL)
   colors <- vapply(groups, function(g) {
@@ -73,6 +75,7 @@ build_color_vector <- function(input, prefix, groups) {
 #' @param colors Named character vector (or NULL).
 #' @return Named character vector with treatment-group names, or NULL.
 #' @keywords internal
+#' @noRd
 remap_colors_to_treatment <- function(colors) {
   if (is.null(colors)) return(NULL)
   nms <- gsub(" - Dose: ", " ", names(colors))
@@ -89,6 +92,7 @@ remap_colors_to_treatment <- function(colors) {
 #' @param shapes Named integer vector (or NULL).
 #' @return Named integer vector with treatment-level names, or NULL.
 #' @keywords internal
+#' @noRd
 remap_shapes_to_treatment <- function(shapes) {
   if (is.null(shapes)) return(NULL)
   nms <- gsub(" - Dose: ", " ", names(shapes))
@@ -107,8 +111,9 @@ remap_shapes_to_treatment <- function(shapes) {
 #' @param prefix Input ID prefix, e.g. \code{"tg_shape"}.
 #' @param groups Character vector of group names.
 #' @return Named integer vector of pch codes; a group without a menu gets its
-#'   [arm_shapes()] default.
+#'   `arm_shapes()` default.
 #' @keywords internal
+#' @noRd
 build_shape_vector <- function(input, prefix, groups) {
   if (is.null(groups) || length(groups) == 0L) return(NULL)
   shapes <- vapply(groups, function(g) {
@@ -130,6 +135,7 @@ build_shape_vector <- function(input, prefix, groups) {
 #' under simulated deuteranopia, is 11.5; it was 0.9 with ggplot2's default
 #' palette (CODE_REVIEW.md R25.37).
 #' @keywords internal
+#' @noRd
 okabe_ito_colors <- function() {
   c("#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9",
     "#000000", "#F0E442")
@@ -143,6 +149,7 @@ okabe_ito_colors <- function() {
 #' @param n Integer number of colours.
 #' @return Character vector of hex colour strings.
 #' @keywords internal
+#' @noRd
 default_group_colors <- function(n) {
   if (n <= 0L) return(character(0L))
   if (n <= length(okabe_ito_colors())) return(okabe_ito_colors()[seq_len(n)])
@@ -159,6 +166,7 @@ default_group_colors <- function(n) {
 #' @param groups Character vector of group names.
 #' @return Named character vector of hex colours, in the order of `groups`.
 #' @keywords internal
+#' @noRd
 arm_colors <- function(groups) {
   groups <- as.character(groups)
   if (!length(groups)) return(stats::setNames(character(0), character(0)))
@@ -169,10 +177,11 @@ arm_colors <- function(groups) {
 #' The sorted arm names that colours, shapes and line types are keyed on
 #'
 #' In a dashboard session, the study's full list of arms (set when data are
-#' loaded, [set_session_arms()]), so a tab that shows some of the arms gives
+#' loaded, `set_session_arms()`), so a tab that shows some of the arms gives
 #' each the colour it has on the other tabs. Otherwise, the sorted `groups`.
 #' @param groups Character vector of group names.
 #' @keywords internal
+#' @noRd
 arm_key <- function(groups) {
   sess <- tryCatch(shiny::getDefaultReactiveDomain(), error = function(e) NULL)
   sets <- if (!is.null(sess)) tryCatch(sess$userData$me_arms, error = function(e) NULL)
@@ -180,7 +189,7 @@ arm_key <- function(groups) {
   sort(unique(groups), method = "radix")
 }
 
-#' Record the study's arms in the session, for [arm_key()]
+#' Record the study's arms in the session, for `arm_key()`
 #'
 #' The arms as each tab names them: the treatment, the treatment and dose
 #' ("Drug 10"), and the Tumor Growth groups ("Drug - Dose: 10"). The control
@@ -191,6 +200,7 @@ arm_key <- function(groups) {
 #' @param tx_col,dose_col The treatment and dose columns, or NULL.
 #' @param control The control group (Study Design), or NULL.
 #' @keywords internal
+#' @noRd
 set_session_arms <- function(session, data, tx_col, dose_col = NULL, control = NULL) {
   if (is.null(session)) return(invisible(NULL))
   sets <- NULL
@@ -219,15 +229,17 @@ set_session_arms <- function(session, data, tx_col, dose_col = NULL, control = N
 #' eight groups. Open shapes are kept for extrapolated points.
 #' @param n Integer number of shapes.
 #' @keywords internal
+#' @noRd
 default_group_shapes <- function(n) {
   if (n <= 0L) return(integer(0L))
   rep_len(c(16L, 15L, 17L, 25L, 18L, 3L, 4L, 8L), n)
 }
 
-#' One point shape per arm, the same on every tab (see [arm_colors()])
+#' One point shape per arm, the same on every tab (see `arm_colors()`)
 #' @param groups Character vector of group names.
 #' @return Named integer vector of pch codes, in the order of `groups`.
 #' @keywords internal
+#' @noRd
 arm_shapes <- function(groups) {
   groups <- as.character(groups)
   if (!length(groups)) return(stats::setNames(integer(0), character(0)))
@@ -240,6 +252,7 @@ arm_shapes <- function(groups) {
 #' @param groups Character vector of group names.
 #' @return Named character vector of line types, in the order of `groups`.
 #' @keywords internal
+#' @noRd
 arm_linetypes <- function(groups) {
   groups <- as.character(groups)
   if (!length(groups)) return(stats::setNames(character(0), character(0)))
@@ -252,7 +265,7 @@ arm_linetypes <- function(groups) {
 #'
 #' Returns a character vector of hex colours for the requested palette.
 #' \code{"okabe_ito"}, \code{"default"} or an unrecognised name give
-#' [default_group_colors()]. A fixed palette with fewer colours than \code{n}
+#' `default_group_colors()`. A fixed palette with fewer colours than \code{n}
 #' gives the hue palette instead of repeating colours.
 #'
 #' @param name Character palette name: \code{"default"}, \code{"viridis"},
@@ -260,6 +273,7 @@ arm_linetypes <- function(groups) {
 #' @param n    Number of colours required.
 #' @return Character vector of hex colour strings of length \code{n}.
 #' @keywords internal
+#' @noRd
 palette_colors <- function(name, n) {
   if (n <= 0L) return(character(0L))
   # A fixed palette with fewer colours than groups would repeat colours, so
@@ -287,6 +301,7 @@ palette_colors <- function(name, n) {
 #' @param prefix  Same \code{prefix} passed to \code{group_order_and_color_ui}.
 #' @param groups_rv A reactive expression returning the current group names.
 #' @keywords internal
+#' @noRd
 observe_palette_preset <- function(input, session, prefix, groups_rv) {
   pal_id <- paste0(prefix, "_palette")
   observeEvent(input[[pal_id]], {
@@ -315,6 +330,7 @@ observe_palette_preset <- function(input, session, prefix, groups_rv) {
 #' @param groups Character vector of group names in their default order.
 #' @return Character vector of group names in the current user-selected order.
 #' @keywords internal
+#' @noRd
 get_ordered_groups <- function(input, prefix, groups) {
   if (is.null(groups)) return(groups)
   ord <- input[[paste0(prefix, "_order")]]
@@ -339,6 +355,7 @@ get_ordered_groups <- function(input, prefix, groups) {
 #'   "inplot_bl" (bottom-left), or "inplot_br" (bottom-right).
 #' @return The modified ggplot2 object.
 #' @keywords internal
+#' @noRd
 apply_legend_pos <- function(p, pos) {
   if (is.null(pos)) return(p)
   style_plot(p, legend_position = pos)   # F9
@@ -357,6 +374,7 @@ apply_legend_pos <- function(p, pos) {
 #' @return A \code{tagList} containing HTML structure and colour inputs, or
 #'   \code{NULL} when fewer than 2 groups.
 #' @keywords internal
+#' @noRd
 group_order_and_color_ui <- function(prefix, groups, ns = NS(NULL)) {
   if (is.null(groups) || length(groups) < 2L) return(NULL)
 
@@ -537,6 +555,7 @@ group_order_and_color_ui <- function(prefix, groups, ns = NS(NULL)) {
 #' @param show_hr,show_ci,show_p Which annotations to print beside each row.
 #' @return A ggplot, or NULL when there is nothing to plot.
 #' @keywords internal
+#' @noRd
 build_surv_forest_plot <- function(res, ref_grp, pt_color, show_hr, show_ci, show_p,
                                    measure = "Hazard Ratio", abbrev = "HR") {
   plot_df <- res[!is.na(res$HR), ]
@@ -588,9 +607,9 @@ build_surv_forest_plot <- function(res, ref_grp, pt_color, show_hr, show_ci, sho
                  ggplot2::aes(x = HR, y = stats::reorder(Group, HR),
                               xmin = CI_Lower, xmax = CI_Upper)) +
     ggplot2::geom_vline(xintercept = 1, linetype = "dashed", color = "grey40") +
-    ggplot2::geom_errorbarh(
-      data = ~ subset(., !is_ref),
-      height = 0.25, linewidth = 0.8, color = pt_color
+    ggplot2::geom_errorbar(
+      data = ~ subset(., !is_ref), orientation = "y",
+      width = 0.25, linewidth = 0.8, color = pt_color
     ) +
     ggplot2::geom_point(
       data = ~ subset(., !is_ref), size = 5, color = pt_color
@@ -634,6 +653,7 @@ build_surv_forest_plot <- function(res, ref_grp, pt_color, show_hr, show_ci, sho
 #' @param grps List with `drug_a`, `drug_b` and `combo` labels.
 #' @return Data frame: Day, Treatment (factor), mean_tgi, lo, hi.
 #' @keywords internal
+#' @noRd
 syn_tgi_long <- function(ss, grps) {
   long <- function(label, est, lo, hi) data.frame(
     Day = ss$Time_Point, Treatment = label, mean_tgi = ss[[est]],
@@ -654,6 +674,7 @@ syn_tgi_long <- function(ss, grps) {
 #' @param fit A `survfit` object.
 #' @return Character vector, one per stratum, in the fit's order.
 #' @keywords internal
+#' @noRd
 km_strata_labels <- function(fit) {
   if (is.null(fit$strata)) return(NULL)
   sub("^[^=]*=", "", names(fit$strata))
@@ -666,6 +687,7 @@ km_strata_labels <- function(fit) {
 #' @param x Character vector.
 #' @param width Characters per line.
 #' @keywords internal
+#' @noRd
 wrap_labels <- function(x, width = 14) {
   vapply(as.character(x), function(s) {
     if (is.na(s) || nchar(s) <= width) return(s)
@@ -688,6 +710,7 @@ wrap_labels <- function(x, width = 14) {
 #' alternate between two rows (CODE_REVIEW.md R25.34).
 #' @param n_arms Number of arms on the axis.
 #' @keywords internal
+#' @noRd
 arm_axis <- function(n_arms) {
   width <- if (n_arms > 6L) 10L else 14L
   ggplot2::scale_x_discrete(
@@ -704,6 +727,7 @@ arm_axis <- function(n_arms) {
 #' @param data Data with `Time`, `Event` and `Treatment`.
 #' @return A label for `ggsurvplot(pval = )`, or TRUE when it cannot be computed.
 #' @keywords internal
+#' @noRd
 km_pval_label <- function(data) {
   sd <- tryCatch(survival::survdiff(survival::Surv(Time, Event) ~ Treatment, data = data),
                  error = function(e) NULL)

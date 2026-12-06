@@ -5,7 +5,6 @@
 #' reports **time ratios**: how many times longer (or shorter) an arm's
 #' animals take to reach the endpoint than the reference's. A time ratio of
 #' 1.8 means the treatment stretches the time to the endpoint by 80 %.
-#' (CODE_REVIEW.md R23.11.)
 #'
 #' Unlike the Cox model, an AFT model does not assume proportional hazards; it
 #' assumes a shape for the distribution of times instead.
@@ -15,7 +14,7 @@
 #' * **The time ratio** is `exp(coefficient)`, with an interval and p-value on
 #'   the log scale from a t reference with events - arms degrees of freedom
 #'   and the standard error inflated by `sqrt(events / (events - arms))`
-#'   (CODE_REVIEW.md R25.18: the Wald z test rejected a true null 10-15 % of
+#'   (the Wald z test rejected a true null 10-15 % of
 #'   the time at 5-8 animals per arm; this gave 5.3-5.6 %). The p-values are
 #'   corrected over the arms compared with the reference (`p_adjust_method`).
 #' * **An arm with no events** has no finite time ratio (its times are all
@@ -240,6 +239,7 @@ aft_survival <- function(df, time_column = "Time", event_column = "Event",
 #' @param colors Named colours by arm, or NULL.
 #' @return A ggplot.
 #' @keywords internal
+#' @noRd
 aft_fit_plot <- function(res, colors = NULL) {
   d <- res$survival_data
   km <- survival::survfit(survival::Surv(Time, Event) ~ Treatment, data = d)
