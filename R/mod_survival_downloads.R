@@ -15,6 +15,7 @@
 #' @param km_plot_r Reactive returning the Kaplan-Meier plot, defined in
 #'   `survival_server()`.
 #' @keywords internal
+#' @noRd
 add_surv_download_handlers <- function(input, output, session, rv, km_plot_r) {
 
   output$download_surv_pp_check <- downloadHandler(
@@ -102,6 +103,7 @@ add_surv_download_handlers <- function(input, output, session, rv, km_plot_r) {
 
 #' Risk table from a Kaplan-Meier fit: at risk, events and censored by arm and day
 #' @keywords internal
+#' @noRd
 surv_risk_table <- function(km_fit) {
   km_sum <- summary(km_fit)
   data.frame(
@@ -116,6 +118,7 @@ surv_risk_table <- function(km_fit) {
 
 #' The forest plot as the Plots tab styles it (labels, legend position)
 #' @keywords internal
+#' @noRd
 surv_forest_plot_styled <- function(res, input) {
   ef <- surv_effects(res)
   if (is.null(ef)) return(NULL)
@@ -145,6 +148,7 @@ surv_forest_plot_styled <- function(res, input) {
 #' @param input The module's input.
 #' @return A ggplot, or NULL for a run that is not Bayesian.
 #' @keywords internal
+#' @noRd
 surv_posterior_plot_styled <- function(res, input) {
   if (is.null(res) || isTRUE(res$error) || !identical(res$model_type_used, "bayes") ||
       !is.data.frame(res$prior_posterior_data)) return(NULL)
@@ -172,6 +176,7 @@ surv_posterior_plot_styled <- function(res, input) {
 #'   the same in the forest plot's columns (Group, HR, CI_Lower, CI_Upper,
 #'   P_Value), and the measure's name and abbreviation.
 #' @keywords internal
+#' @noRd
 surv_effects <- function(res) {
   if (is.null(res) || isTRUE(res$error)) return(NULL)
   # R23.11: an AFT run's time ratios, with confidence intervals and
@@ -201,6 +206,7 @@ surv_effects <- function(res) {
 
 #' The run's settings, for the README
 #' @keywords internal
+#' @noRd
 surv_run_settings <- function(res) {
   list(model           = res$model_type_used %||% "frequentist",
        method          = res$method_used,

@@ -8,6 +8,7 @@
 
 #' Store a toxicity run and report its status
 #' @keywords internal
+#' @noRd
 .tox_finish <- function(results, model_type, data, tx_col, n_err, n_total,
                         output, session, rv) {
   rv$tox_results <- results
@@ -54,6 +55,7 @@
 
 #' The rest of a body-weight run, once the model is back
 #' @keywords internal
+#' @noRd
 .tox_bw_rest <- function(mixed_model, pending, output, session, rv) {
   results <- pending$results
   data    <- pending$data

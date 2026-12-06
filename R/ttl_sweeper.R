@@ -24,9 +24,10 @@
 #'
 #' @param interval_seconds Seconds between sweeps. Default 60.
 #' @param max_done_age,max_run_age Passed through to
-#'   [evict_stale_jobs()].
+#'   `evict_stale_jobs()`.
 #' @return `invisible(NULL)`.
 #' @keywords internal
+#' @noRd
 start_ttl_sweeper <- function(interval_seconds = 60L,
                               max_done_age     = 1800L,
                               max_run_age      = 14400L) {
@@ -58,6 +59,7 @@ start_ttl_sweeper <- function(interval_seconds = 60L,
 
 #' Reset the sweeper state. Test-only.
 #' @keywords internal
+#' @noRd
 .reset_ttl_sweeper <- function() {
   # Cancel the pending callback too. Left on the global later loop, it keeps
   # the loop non-empty, and shiny's testServer() waits for an empty loop every

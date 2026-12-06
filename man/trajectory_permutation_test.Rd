@@ -33,12 +33,12 @@ trajectory_permutation_test(
 \item{verbose}{Print progress.}
 
 \item{zero_floor}{With \code{transform = "log"}, the volume a zero takes before
-the log (CODE_REVIEW.md R20.32): 2 for mm3 (the default), 0.002 for cm3.
+the log: 2 for mm3 (the default), 0.002 for cm3.
 \code{\link[=tumor_growth_statistics]{tumor_growth_statistics()}} passes its own floor, so both test the same
 response.}
 
 \item{reference_group}{Optional: the reference arm. With more than two
-arms, each other arm is also tested against it (CODE_REVIEW.md R24.2).
+arms, each other arm is also tested against it.
 The overall test asks whether the arms' trajectories differ at all; it
 does not say which arms differ. Each arm's test is the same test on only
 that arm's and the reference's units, so it asks whether that arm's
@@ -70,18 +70,18 @@ interpreting a null result as evidence of no effect.}
 \code{n_distinct_assignments} divided by the label symmetry.}
 \item{cage_caveat}{With \code{unit = "mouse"} and each cage in one arm: the
 statement that the test then assumes cages do not differ in growth rate
-(R25.17; under cage-level rate differences it rejected a true null in
-12-19 \% of simulated studies). NULL otherwise.}
+(under cage-level rate differences it rejected a true null in 12-19 \%
+of simulated studies). NULL otherwise.}
 \item{n_animals_without_rate}{Animals measured on fewer than two days,
 left out of the statistic. (\code{lrt_p_asymptotic}, the old statistic's
-chi-square p-value, was removed in 0.72.0: it was not a valid p-value,
-CODE_REVIEW.md R25.28.)}
+chi-square p-value, was removed in 0.72.0: it was not a valid
+p-value.)}
 \item{by_arm}{With \code{reference_group} and more than two arms, one row per
-other arm (R24.2): \code{Treatment}, \code{Reference}, \code{N_Arm} and \code{N_Reference}
+other arm: \code{Treatment}, \code{Reference}, \code{N_Arm} and \code{N_Reference}
 (the units permuted), \code{Statistic}, \code{P_Value} (that arm against the
 reference), \code{P_Adjusted} (Holm, over the arms), \code{Min_Attainable_P},
 \code{Min_Attainable_P_Adjusted} (the smallest p-value after Holm's
-correction, R25.23), \code{Exact} and \code{Note} (why a row has no p-value, or
+correction), \code{Exact} and \code{Note} (why a row has no p-value, or
 that p < 0.05 cannot be reached). Otherwise NULL.}
 \item{reference_group, p_adjust_method}{The reference (NULL without one)
 and \code{"holm"}.}

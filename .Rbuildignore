@@ -17,3 +17,4 @@
 ^Rplots\.pdf$
 ^docker$
 ^\.dockerignore$
+^cran-comments\.md$

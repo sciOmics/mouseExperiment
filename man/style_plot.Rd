@@ -49,7 +49,7 @@ data outside the range are kept, as with \code{\link[ggplot2:coord_cartesian]{gg
 the view zooms, nothing is dropped. With \code{y_scale = "log10"} the y range
 is on the volume scale and must be positive; a bound of 0 or below is
 dropped with a warning. An axis not given keeps the range the plot
-already had (CODE_REVIEW.md R24.6).}
+already had.}
 }
 \value{
 The styled ggplot.

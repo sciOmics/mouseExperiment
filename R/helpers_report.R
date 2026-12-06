@@ -9,6 +9,7 @@
 
 #' HTML-escape a value (vectors are joined with ", ")
 #' @keywords internal
+#' @noRd
 report_esc <- function(x) {
   if (is.null(x)) return("")
   xc <- as.character(x)
@@ -22,6 +23,7 @@ report_esc <- function(x) {
 #' @param df A data frame.
 #' @param caption Optional caption.
 #' @keywords internal
+#' @noRd
 report_table <- function(df, caption = NULL) {
   level <- attr(df, "conf_level")
   df <- tryCatch(as.data.frame(df), error = function(e) NULL)
@@ -43,9 +45,10 @@ report_table <- function(df, caption = NULL) {
 
 #' One Download Results item as a piece of the report: a table, or a plot
 #' drawn to PNG and embedded; NULL when it is not available
-#' @param x A [dl_item()].
+#' @param x A `dl_item()`.
 #' @param size list(width, height, dpi) for plots.
 #' @keywords internal
+#' @noRd
 report_item <- function(x, size) {
   if (x$kind == "table") {
     v <- tryCatch(x$value(), error = function(e) NULL)
@@ -67,9 +70,10 @@ report_item <- function(x, size) {
 #' One tab's part of a report: its settings, tables, plots and diagnostics
 #' @param title The tab, e.g. "Tumor Growth".
 #' @param items The tab's Download Results items.
-#' @param header The README's opening lines (see [dl_readme_header()]).
+#' @param header The README's opening lines (see `dl_readme_header()`).
 #' @param size Plot size: list(width, height, dpi).
 #' @keywords internal
+#' @noRd
 report_section <- function(title, items, header = character(0), size = list()) {
   part <- function(group, heading) {
     got <- Filter(Negate(is.null), lapply(Filter(function(x) x$group == group, items),
@@ -85,8 +89,9 @@ report_section <- function(title, items, header = character(0), size = list()) {
 #' Write a report: sections in one self-contained HTML file
 #' @param file Output path.
 #' @param title The document's title.
-#' @param sections HTML from [report_section()].
+#' @param sections HTML from `report_section()`.
 #' @keywords internal
+#' @noRd
 report_document <- function(file, title, sections) {
   html <- paste0(
     "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>", report_esc(title), "</title>",
@@ -119,6 +124,7 @@ report_document <- function(file, title, sections) {
 #' @param items A function returning the tab's other items.
 #' @param header,size Functions returning the README header and plot size.
 #' @keywords internal
+#' @noRd
 report_dl_item <- function(title, items, header, size) {
   dl_item("report", "report", "HTML report", "report.html", "file",
           function(path) report_document(path, paste(title, "report"),
@@ -131,6 +137,7 @@ report_dl_item <- function(title, items, header, size) {
 #'   items, header, size), each a function.
 #' @return HTML sections, in the registry's order.
 #' @keywords internal
+#' @noRd
 study_report_sections <- function(registry) {
   Filter(Negate(is.null), lapply(registry, function(r) {
     it <- tryCatch(r$items(), error = function(e) NULL)
@@ -152,6 +159,7 @@ study_report_sections <- function(registry) {
 #' @param res A tumour-growth result as stored in `rv$tg_results`.
 #' @return A named list for the README header and the report.
 #' @keywords internal
+#' @noRd
 tg_report_settings <- function(res) {
   rs <- res$run_settings %||% list()
   # R24.5: a growth-delay run has no model.

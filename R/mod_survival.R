@@ -1,5 +1,6 @@
 #' Survival Analysis UI
 #' @keywords internal
+#' @noRd
 survivalUI <- function(id) {
   ns <- NS(id)
   fluidPage(
@@ -559,6 +560,7 @@ survivalUI <- function(id) {
 
 #' Survival Analysis Server Logic
 #' @keywords internal
+#' @noRd
 survival_server <- function(id, rv) {
   moduleServer(id, function(input, output, session) {
 

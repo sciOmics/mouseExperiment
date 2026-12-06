@@ -574,8 +574,7 @@ tgs_compute_auc <- function(auc_df, id_column, treatment_column, cage_column,
 #'        "lme4" (linear mixed-effects model using lme4 — linear time × treatment),
 #'        "auc"  (area under each arm's fitted curve over the window in which
 #'        every arm is evaluable; see Details).
-#'        Default is "lme4". The GAMM option was removed in v0.23.0
-#'        (CODE_REVIEW.md R20-K).
+#'        Default is "lme4". The GAMM option was removed in v0.23.0.
 #' @param random_effects_specification The per-animal random effects:
 #'   \describe{
 #'     \item{"slope"}{(default since v0.26.0) correlated random intercepts and
@@ -585,7 +584,7 @@ tgs_compute_auc <- function(auc_df, id_column, treatment_column, cage_column,
 #'     \item{"intercept_only"}{\code{(1 | animal)}. Assumes all animals in an
 #'       arm grow at the same rate; when they do not, the Treatment x Day test
 #'       rejects a true null far too often: in 73 of every 100 simulated
-#'       null studies (CODE_REVIEW.md R20.5).}
+#'       null studies.}
 #'     \item{"none"}{no random effects (\code{lm}).}
 #'   }
 #'   A model that errors or fails to converge falls back along
@@ -621,7 +620,7 @@ tgs_compute_auc <- function(auc_df, id_column, treatment_column, cage_column,
 #'   \code{"lme4"} path. Use it when cages may differ in how fast their tumors
 #'   grow, for example with dosing or bedding by cage. Without it, the
 #'   growth-rate test assumes they do not, and \code{cage_rate_caveat} says
-#'   so. In simulations with 2 to 4 cages per arm (CODE_REVIEW.md R25.17), the
+#'   so. In simulations with 2 to 4 cages per arm, the
 #'   cage growth rate held the false-positive rate at 5 % when cages
 #'   differed, where the default model reached 9 to 28 %, but cost 11 to 27
 #'   points of power when they did not. Ignored, with a warning, where cage is
@@ -656,8 +655,7 @@ tgs_compute_auc <- function(auc_df, id_column, treatment_column, cage_column,
 #' @param influence_max_animals With `include_diagnostics`, the most animals
 #'   for which the per-animal influence measures (Cook's distance, DFBETAS)
 #'   are computed: each needs a refit. Above it they are left out, and
-#'   `influence_note` says so. Default `Inf`; the dashboard uses 60
-#'   (CODE_REVIEW.md R25.32).
+#'   `influence_note` says so. Default `Inf`; the dashboard uses 60.
 #' @param plots Boolean. Should standard plots be generated and returned? Default is TRUE.
 #' @param verbose Boolean. Should detailed information be printed during analysis? Default is FALSE.
 #' @param necrotic_column Optional. Name of a column flagging necrotic
@@ -678,7 +676,7 @@ tgs_compute_auc <- function(auc_df, id_column, treatment_column, cage_column,
 #'   (half a just-palpable 2 x 2 mm tumour, about 4 mm3), i.e. 0.002 cm3. It is
 #'   reported as \code{zero_floor} in the result. Until v0.30.0 zeros became
 #'   half the smallest positive volume in the data, so one small reading in one
-#'   arm changed another arm's estimate (CODE_REVIEW.md R20.32).
+#'   arm changed another arm's estimate.
 #' @param permutation_test Optional \code{\link{perm_spec}} object. When supplied
 #'   (and \code{model_type = "lme4"}), a randomisation test of the treatment x
 #'   time interaction is run and returned as \code{permutation_test}. Unlike the
@@ -686,10 +684,9 @@ tgs_compute_auc <- function(auc_df, id_column, treatment_column, cage_column,
 #'   denominator-df approximation nor normal random effects — but it is only valid
 #'   if \code{unit} matches how the study actually randomised, so the unit is an
 #'   explicit choice rather than a default. See \code{\link{perm_spec}}.
-#'   CODE_REVIEW.md H.3. With more than two arms each arm is also tested
-#'   against \code{reference_group}, Holm-adjusted, in
-#'   \code{permutation_test$by_arm} (R24.2; see
-#'   \code{\link{trajectory_permutation_test}}).
+#'   With more than two arms each arm is also tested against
+#'   \code{reference_group}, Holm-adjusted, in \code{permutation_test$by_arm}
+#'   (see \code{\link{trajectory_permutation_test}}).
 #'
 #' @return A list containing the following components:
 #' \describe{
@@ -705,8 +702,7 @@ tgs_compute_auc <- function(auc_df, id_column, treatment_column, cage_column,
 #'     requested family and correction. For \code{model_type = "lme4"}, the
 #'     differences in growth rate (each arm's Treatment x Day slope, from
 #'     \code{emmeans::emtrends}, per day on the analysis scale), with
-#'     \code{Growth_Inhibition_Pct} against the reference (CODE_REVIEW.md
-#'     R25.19); for \code{"auc"}, ratios of AUCs.}
+#'     \code{Growth_Inhibition_Pct} against the reference; for \code{"auc"}, ratios of AUCs.}
 #'   \item{growth_rate_estimates}{(lme4) Each arm's growth rate with its 95 %
 #'     interval.}
 #'   \item{level_comparisons}{(lme4) Each arm's volume at the mean study day
@@ -754,7 +750,7 @@ tgs_compute_auc <- function(auc_df, id_column, treatment_column, cage_column,
 #'    account for the correlation structure of repeated measurements on the same subjects. 
 #'    The default formula is log(Volume) ~ Day * Treatment + (Day | ID): per-animal random
 #'    slopes, falling back to uncorrelated slopes and then to a random intercept only when a
-#'    fit fails (CODE_REVIEW.md R20.5).
+#'    fit fails.
 #'
 #' 2. Area under the curve analysis (model_type="auc") compares arms by the area under each arm's
 #'    fitted curve (a mixed model of log volume with a natural spline in time per arm and random
@@ -762,7 +758,7 @@ tgs_compute_auc <- function(auc_df, id_column, treatment_column, cage_column,
 #'    compared by the ratio of their AUCs, with 95% intervals and Wald p-values from draws of the
 #'    model. Each animal's own trapezoidal AUC is kept in auc_analysis$individual for description
 #'    only: it covers that animal's follow-up, so it is not comparable across arms with different
-#'    attrition (CODE_REVIEW.md R20.4).
+#'    attrition.
 #'
 #' The function automatically handles:
 #' - Missing data patterns using appropriate methods

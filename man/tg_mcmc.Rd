@@ -24,16 +24,14 @@ tg_mcmc(
 \item{backend}{"rstan" (default) or "cmdstanr". A request for
 "cmdstanr" is checked before fitting: without the cmdstanr package and
 a CmdStan toolchain the fit stops with installation instructions. (The
-documentation used to say it fell back to rstan, which it never did;
-CODE_REVIEW.md R20.74.)}
+documentation used to say it fell back to rstan, which it never did.)}
 }
 \value{
 An object of class \code{tg_mcmc} (a tagged list).
 }
 \description{
 Bundles the four-or-five MCMC-related arguments accepted by every
-\verb{bayesian_*} entry point into a single named list. CODE_REVIEW.md
-Round 2 D.2.
+\verb{bayesian_*} entry point into a single named list.
 }
 \details{
 The individual \code{n_chains}, \code{n_warmup}, \code{n_iter}, \code{seed}, and \code{backend}

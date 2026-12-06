@@ -34,38 +34,36 @@ dose_response_statistics(
 \item{id_column}{Column with individual mouse identifiers. Default: "ID".}
 
 \item{cage_column}{Optional cage column, part of the animal key (treatment +
-ID + cage), so an ID reused across cages or arms is not one animal
-(CODE_REVIEW.md T1). NULL or absent means no cage information.}
+ID + cage), so an ID reused across cages or arms is not one animal. NULL or absent means no cage information.}
 
 \item{endpoint_day}{Day to analyse. Default \code{NULL}: the last day on which
 every dose group is evaluable (see \code{\link{evaluable_days}}). A day that
 is not evaluable is an error. Before v0.26.0 the default was each animal's
-own last observation (CODE_REVIEW.md R20.17).}
+own last observation.}
 
 \item{reference_group}{Name of the control arm in \code{treatment_column}.
 It must exist, and its dose must be 0 or missing (a missing dose is read
 as 0). \code{NULL} (default): the rows with dose 0 are the control. Before
-v0.27.0 a name that did not exist was ignored (CODE_REVIEW.md R20.16).}
+v0.27.0 a name that did not exist was ignored.}
 
 \item{treatments}{The arms that form the dose series, besides the control:
 one agent at several doses. \code{NULL} (default) takes every other arm,
 and is an error when there is more than one, because the analysis would
-then put different agents on one dose axis (R20.16). A dose level held by
+then put different agents on one dose axis. A dose level held by
 more than one of the chosen arms is also an error.}
 
 \item{verbose}{Logical; if TRUE, prints model summaries and statistics to the console. Default: TRUE.}
 
 \item{volume_units, zero_floor}{The units of the volume column, \code{"mm3"}
 (default) or \code{"cm3"}, and the volume a regression to zero takes on the
-endpoint model's log scale: 2 mm3 or 0.002 cm3 unless set (R20.32, R20-W).}
+endpoint model's log scale: 2 mm3 or 0.002 cm3 unless set.}
 }
 \value{
 A list containing:
 \item{dose_effect_test}{Statistical test results for dose-dependency}
 \item{trend_test}{Results of trend tests. \code{jonckheere_test} is
 two-sided since v0.27.0; its \code{direction} field describes the
-trend of the dose-group means without having chosen the test
-(CODE_REVIEW.md R20.20).}
+trend of the dose-group means without having chosen the test.}
 \item{linear_model}{Linear regression model}
 \item{anova_model}{ANOVA model comparing dose groups}
 \item{plots}{List of data visualizations}
@@ -87,13 +85,12 @@ of that and the 4-parameter curve's profile-likelihood bound (v0.74.0;
 delta method alone held the true EC50 in only 69-72 \% of simulated
 studies. \code{ec50_determined} is
 FALSE when that interval spans more than a 1,000-fold range of doses or
-reaches more than 10-fold beyond the tested doses (CODE_REVIEW.md
-R25.29); \code{ec50_in_range} is FALSE when the EC50 or its interval
+reaches more than 10-fold beyond the tested doses; \code{ec50_in_range} is FALSE when the EC50 or its interval
 lies outside the tested doses; and \code{ec50_note} gives any reason to
 read it as descriptive, including that the EC50 is the log-logistic
 curve's when the model comparison selected another model. The lower asymptote is
 constrained to be at least 0, and the 5-parameter curve is considered
-only with at least 6 dose levels (CODE_REVIEW.md R20.18).}
+only with at least 6 dose levels.}
 }
 \description{
 Performs statistical tests to determine if there is a significant dose-response

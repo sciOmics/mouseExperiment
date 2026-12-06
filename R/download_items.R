@@ -16,6 +16,7 @@ dl_drawn <- function(f) function() tryCatch(f(), error = function(e) NULL)
 #' @param posterior_plot A function returning the posterior distributions as
 #'   displayed (R23.12), or NULL.
 #' @keywords internal
+#' @noRd
 surv_dl_items <- function(res, km_plot, forest_plot, posterior_plot = NULL) {
   if (is.null(res) || isTRUE(res$error)) return(NULL)
   bayes <- identical(res$model_type_used, "bayes")
@@ -87,6 +88,7 @@ surv_dl_items <- function(res, km_plot, forest_plot, posterior_plot = NULL) {
 #' @param res `rv$tox_results`.
 #' @param traj_plot,km_plot,window_plot Functions returning the plots.
 #' @keywords internal
+#' @noRd
 tox_dl_items <- function(res, traj_plot, km_plot, window_plot) {
   if (is.null(res) || isTRUE(res$error)) return(NULL)
   if (identical(res$model_type, "et")) {
@@ -166,11 +168,12 @@ tox_dl_items <- function(res, traj_plot, km_plot, window_plot) {
 #' @param diag The diagnostics' source (the displayed result, or the last day's).
 #' @param plot_record A function returning the Bliss plot's record (F9), or NULL.
 #' @keywords internal
+#' @noRd
 syn_dl_items <- function(res, over_time, main_plot, trend_plot, tgi_plot, diag, plot_record = NULL) {
   if (is.null(res) || isTRUE(res$error)) return(NULL)
   metrics <- if (isTRUE(over_time) && dl_has(res$synergy_summary)) res$synergy_summary
              else res$synergy_metrics
-  shown <- "Drawn with the Plots tab's current settings (R23.14)."
+  shown <- "Drawn with the Plots tab's current settings."
   Filter(Negate(is.null), list(
     if (!is.null(res$call_record))
       script_dl_item(function(up) syn_script_bundle(res, up, plot = if (is.function(plot_record)) plot_record())),
@@ -212,10 +215,11 @@ syn_dl_items <- function(res, over_time, main_plot, trend_plot, tgi_plot, diag, 
 #' @param res `rv$dr_results`.
 #' @param scatter_plot,tgi_plot Functions returning the plots last drawn.
 #' @keywords internal
+#' @noRd
 dr_dl_items <- function(res, scatter_plot, tgi_plot) {
   if (is.null(res) || isTRUE(res$error)) return(NULL)
   st <- res$statistics
-  shown <- "Drawn with the Plots tab's current settings (R23.14)."
+  shown <- "Drawn with the Plots tab's current settings."
   Filter(Negate(is.null), list(
     if (!is.null(res$call_record)) script_dl_item(function(up) dr_script_bundle(res, up)),
     if (dl_has(res$summary_table))
@@ -256,6 +260,7 @@ dr_dl_items <- function(res, scatter_plot, tgi_plot) {
 #' @param res `rv$ap_results`.
 #' @param curve_plot Function returning the power-curve plot last drawn.
 #' @keywords internal
+#' @noRd
 pw_dl_items <- function(res, curve_plot) {
   if (is.null(res) || isTRUE(res$error)) return(NULL)
   lmm <- identical(res$mode, "apriori_lmm")

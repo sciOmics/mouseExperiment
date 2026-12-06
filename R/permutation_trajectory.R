@@ -24,7 +24,7 @@
 #'
 #' Bundles the settings for [trajectory_permutation_test()], following the same
 #' config-helper pattern as [tg_priors()] and [tg_mcmc()] so entry-point
-#' signatures stay readable (CODE_REVIEW.md Round 2 D.2).
+#' signatures stay readable.
 #'
 #' @param unit The unit of randomisation — **what was actually randomised to
 #'   treatment**, not what is convenient to permute.
@@ -44,9 +44,8 @@
 #'   quick look.
 #' @param seed Optional integer seed. The caller's RNG state is restored on exit.
 #' @param by_arm With a reference arm and more than two arms, also test each
-#'   arm against the reference (CODE_REVIEW.md R24.2; see
-#'   [trajectory_permutation_test()]). `FALSE` runs the overall test only,
-#'   which saves the per-arm tests' refits (R24.14).
+#'   arm against the reference (see [trajectory_permutation_test()]).
+#'   `FALSE` runs the overall test only.
 #' @return An object of class `perm_spec`.
 #' @seealso [trajectory_permutation_test()], [tg_priors()], [tg_mcmc()]
 #' @examples
@@ -192,11 +191,11 @@ enumerate_label_perms <- function(labels) {
 #' @param spec A [perm_spec()] object.
 #' @param verbose Print progress.
 #' @param zero_floor With `transform = "log"`, the volume a zero takes before
-#'   the log (CODE_REVIEW.md R20.32): 2 for mm3 (the default), 0.002 for cm3.
+#'   the log: 2 for mm3 (the default), 0.002 for cm3.
 #'   [tumor_growth_statistics()] passes its own floor, so both test the same
 #'   response.
 #' @param reference_group Optional: the reference arm. With more than two
-#'   arms, each other arm is also tested against it (CODE_REVIEW.md R24.2).
+#'   arms, each other arm is also tested against it.
 #'   The overall test asks whether the arms' trajectories differ at all; it
 #'   does not say which arms differ. Each arm's test is the same test on only
 #'   that arm's and the reference's units, so it asks whether that arm's
@@ -226,18 +225,18 @@ enumerate_label_perms <- function(labels) {
 #'     `n_distinct_assignments` divided by the label symmetry.}
 #'   \item{cage_caveat}{With `unit = "mouse"` and each cage in one arm: the
 #'     statement that the test then assumes cages do not differ in growth rate
-#'     (R25.17; under cage-level rate differences it rejected a true null in
-#'     12-19 % of simulated studies). NULL otherwise.}
+#'     (under cage-level rate differences it rejected a true null in 12-19 %
+#'     of simulated studies). NULL otherwise.}
 #'   \item{n_animals_without_rate}{Animals measured on fewer than two days,
 #'     left out of the statistic. (`lrt_p_asymptotic`, the old statistic's
-#'     chi-square p-value, was removed in 0.72.0: it was not a valid p-value,
-#'     CODE_REVIEW.md R25.28.)}
+#'     chi-square p-value, was removed in 0.72.0: it was not a valid
+#'     p-value.)}
 #'   \item{by_arm}{With `reference_group` and more than two arms, one row per
-#'     other arm (R24.2): `Treatment`, `Reference`, `N_Arm` and `N_Reference`
+#'     other arm: `Treatment`, `Reference`, `N_Arm` and `N_Reference`
 #'     (the units permuted), `Statistic`, `P_Value` (that arm against the
 #'     reference), `P_Adjusted` (Holm, over the arms), `Min_Attainable_P`,
 #'     `Min_Attainable_P_Adjusted` (the smallest p-value after Holm's
-#'     correction, R25.23), `Exact` and `Note` (why a row has no p-value, or
+#'     correction), `Exact` and `Note` (why a row has no p-value, or
 #'     that p < 0.05 cannot be reached). Otherwise NULL.}
 #'   \item{reference_group, p_adjust_method}{The reference (NULL without one)
 #'     and `"holm"`.}

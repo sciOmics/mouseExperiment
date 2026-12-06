@@ -21,8 +21,8 @@
 #' @param cage_column Name of column containing cage identifiers. Default: "Cage"
 #' @param id_column Name of column containing individual mouse identifiers. Default: "ID"
 #' @param randomisation_unit What treatment was assigned to: \code{"mouse"}
-#'   (default, individual animals) or \code{"cage"} (whole cages). CODE_REVIEW.md
-#'   R20.6: the function used to add \code{cluster(cage)} whenever cages were
+#'   (default, individual animals) or \code{"cage"} (whole cages). The
+#'   function used to add \code{cluster(cage)} whenever cages were
 #'   replicated, and a sandwich variance from 4-10 clusters gave a 28%
 #'   false-positive rate under the null.
 #'   \itemize{
@@ -37,8 +37,7 @@
 #'       with 3 it is 0.1, so neither can reach p < 0.05.
 #'   }
 #' @param dose_column Optional dose column. A treatment given at more than one
-#'   dose is analysed as one arm per dose, labelled "<treatment> <dose>"
-#'   (CODE_REVIEW.md R20.30). Default: NULL
+#'   dose is analysed as one arm per dose, labelled "<treatment> <dose>". Default: NULL
 #' @param reference_group Treatment group to use as reference. Default NULL:
 #'   the arm whose name marks it as a control ("Vehicle", "Control",
 #'   "Untreated" and the like); an error when no arm, or more than one, does.
@@ -55,7 +54,6 @@
 #'   is where the asymptotic test is least trustworthy and where permutation is
 #'   valid without any large-sample appeal. Falls back to \code{survdiff()} with
 #'   a message when \pkg{coin} is unavailable. Default TRUE.
-#'   CODE_REVIEW.md H.4.
 #' @param verbose Whether to print analysis details to the console. Default: TRUE
 #'
 #' @return A list containing:

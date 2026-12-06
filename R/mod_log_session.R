@@ -9,6 +9,7 @@
 #'
 #' @name mod_log_session
 #' @keywords internal
+#' @noRd
 NULL
 
 # ---------------------------------------------------------------------------
@@ -23,6 +24,7 @@ NULL
 #' @param ns Namespace function from the enclosing module.
 #' @return A \code{tagList}.
 #' @keywords internal
+#' @noRd
 settings_preset_ui <- function(ns) {
   wellPanel(
     h6(strong(icon("sliders-h"), " Settings preset (column mapping + methods)")),
@@ -55,6 +57,7 @@ settings_preset_ui <- function(ns) {
 #'   Design selections; a loaded preset writes to it so the control group
 #'   survives the treatment-column update that follows.
 #' @keywords internal
+#' @noRd
 setup_settings_preset <- function(input, output, session, rv,
                                   study_defaults = NULL) {
 
@@ -215,6 +218,7 @@ setup_settings_preset <- function(input, output, session, rv,
 #' @param ns Namespace function from the enclosing module.
 #' @return A \code{tagList}.
 #' @keywords internal
+#' @noRd
 subset_filter_ui <- function(ns) {
   wellPanel(
     h5(strong(icon("filter"), " Subset Filter"),
@@ -260,6 +264,7 @@ subset_filter_ui <- function(ns) {
 #' resolved; mirrors the user's selections into \code{rv$exclude_*} so
 #' downstream modules can read them via \code{apply_subset_filter()}.
 #' @keywords internal
+#' @noRd
 setup_subset_filter <- function(input, output, session, rv) {
 
   # Populate choices whenever uploaded_data + column mappings change, and

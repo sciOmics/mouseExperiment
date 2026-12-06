@@ -1,5 +1,6 @@
 #' Dose Response Analysis UI
 #' @keywords internal
+#' @noRd
 doseResponseUI <- function(id) {
   ns <- NS(id)
   fluidPage(
@@ -446,6 +447,7 @@ doseResponseUI <- function(id) {
 
 #' Dose Response Server
 #' @keywords internal
+#' @noRd
 dose_response_server <- function(id, rv) {
   moduleServer(id, function(input, output, session) {
 
@@ -1136,6 +1138,7 @@ dose_response_server <- function(id, rv) {
 
 #' The statistics table as downloaded: trend tests, EC50 and the curve
 #' @keywords internal
+#' @noRd
 dr_stats_table <- function(res) {
   stats <- res$statistics
   out <- data.frame(

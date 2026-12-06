@@ -2,6 +2,7 @@
 
 #' Data Upload Server Logic
 #' @keywords internal
+#' @noRd
 data_upload_server <- function(id, rv) {
   moduleServer(id, function(input, output, session) {
 

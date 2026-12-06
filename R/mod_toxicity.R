@@ -10,6 +10,7 @@ rate_table_note <- function() {
 
 #' Toxicity Analysis UI
 #' @keywords internal
+#' @noRd
 toxicityUI <- function(id) {
   ns <- NS(id)
   fluidPage(
@@ -547,6 +548,7 @@ toxicityUI <- function(id) {
 
 #' Toxicity Analysis Server
 #' @keywords internal
+#' @noRd
 toxicity_server <- function(id, rv) {
   moduleServer(id, function(input, output, session) {
 
@@ -1142,6 +1144,7 @@ toxicity_server <- function(id, rv) {
 #' @param adjust_tumor "Subtract estimated tumor weight" is on.
 #' @return The named choices for the Covariates checkboxes.
 #' @keywords internal
+#' @noRd
 tox_covariate_choices <- function(has_volume, sex = NULL, adjust_tumor = TRUE) {
   sexes <- unique(as.character(sex[!is.na(sex)]))
   choices <- c("Tumor Volume" = "volume", "Sex" = "sex", "Initial Mass" = "initial_mass")

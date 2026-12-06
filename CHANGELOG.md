@@ -5,6 +5,43 @@ All notable changes to the mouseExperiment package will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.76.0] - 2026-12-06
+
+CRAN preparation, part 2: the help pages, DESCRIPTION and the files CRAN reads
+(R25.44).
+
+### Changed
+- **Help pages only for what the package exports.** The 288 pages for
+  unexported functions are no longer built (`@noRd`); their documentation stays
+  in the source. CRAN asks every help page for a `\value` section, and these
+  had none. 54 pages remain: the 48 exports, the 4 datasets, the print methods
+  and a new package page (`?mouseExperiment`), which says where to start.
+- **Help pages no longer cite review items** ("CODE_REVIEW.md R20.6" and the
+  like): that log is not part of the package. Code comments and test names keep
+  them.
+- **DESCRIPTION:** the Description names the methods with references (lme4,
+  lmerTest, Firth's Cox regression, drc, Bliss independence, brms) and quotes
+  software names. `Author:` and `Maintainer:` are gone: R builds them from
+  `Authors@R`.
+- **`NEWS.md`** says in brief what the package does; `CHANGELOG.md` keeps the
+  full history. README's links to files outside the package are full GitHub
+  URLs.
+- **cmdstanr** is installed from one place everywhere,
+  https://stan-dev.r-universe.dev (`Additional_repositories`), not also from
+  mc-stan.org.
+- **`run_dashboard()` puts `shiny.maxRequestSize` back** when the app stops.
+- **The R script's package lockfile** reads the installed DESCRIPTION files
+  instead of `utils::installed.packages()`, which scans every library (CRAN
+  asks packages not to call it). It lists the same packages.
+- **`geom_errorbarh()`**, deprecated in ggplot2 4.0, is replaced with
+  `geom_errorbar(orientation = "y")` in the hazard-ratio, caterpillar and
+  contrast plots.
+- **A download note** no longer cites a review item.
+
+### Added
+- **`cran-comments.md`** (not in the package): the notes for the submission, to
+  complete with the final check results.
+
 ## [0.75.0] - 2026-12-06
 
 CRAN preparation, part 1: a check that fits CRAN's time (R25.42, R25.43). As

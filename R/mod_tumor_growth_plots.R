@@ -18,6 +18,7 @@
 #'   defined in `tumor_growth_server()`.
 #' @return Named list of the five plot reactives.
 #' @keywords internal
+#' @noRd
 add_tg_plots <- function(input, output, session, rv, ordered_tg_grps) {
 
   # Group order and color combined control for Plots tab
@@ -748,10 +749,10 @@ add_tg_plots <- function(input, output, session, rv, ordered_tg_grps) {
 
     p <- ggplot2::ggplot(forest_df, ggplot2::aes(x = Estimate, y = Contrast)) +
       ggplot2::geom_vline(xintercept = null_xint, linetype = "dashed", colour = "red", linewidth = 0.6) +
-      ggplot2::geom_errorbarh(
-        data = ~ subset(., !is_ref),
+      ggplot2::geom_errorbar(
+        data = ~ subset(., !is_ref), orientation = "y",
         ggplot2::aes(xmin = Lower, xmax = Upper, colour = Contrast),
-        height = 0.25) +
+        width = 0.25) +
       ggplot2::geom_point(data = ~ subset(., !is_ref),
         ggplot2::aes(colour = Contrast, shape = Contrast),
         size = input$tg_opt_forest_pt_size %||% 3) +

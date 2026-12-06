@@ -159,7 +159,7 @@ growth_delay <- function(df, volume, time_column = "Day", volume_column = "Volum
 #' Kaplan-Meier curves of the time to a tumour volume
 #'
 #' Each arm's share of animals whose tumour has not yet reached the volume of
-#' [growth_delay()], against the day (CODE_REVIEW.md R24.5). These are the
+#' [growth_delay()], against the day. These are the
 #' Kaplan-Meier estimates the delay is read from: where an arm's curve
 #' crosses the dashed line at one half is its median time, and the horizontal
 #' gap between an arm's crossing and the reference arm's is its T - C. A "+"

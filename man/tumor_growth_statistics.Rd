@@ -66,8 +66,7 @@ Options are "log", "sqrt", "none". Default is "log", which is recommended for ex
 "lme4" (linear mixed-effects model using lme4 — linear time × treatment),
 "auc"  (area under each arm's fitted curve over the window in which
 every arm is evaluable; see Details).
-Default is "lme4". The GAMM option was removed in v0.23.0
-(CODE_REVIEW.md R20-K).}
+Default is "lme4". The GAMM option was removed in v0.23.0.}
 
 \item{random_effects_specification}{The per-animal random effects:
 \describe{
@@ -78,7 +77,7 @@ slopes, \code{(Day | animal)}.}
 \item{"intercept_only"}{\code{(1 | animal)}. Assumes all animals in an
 arm grow at the same rate; when they do not, the Treatment x Day test
 rejects a true null far too often: in 73 of every 100 simulated
-null studies (CODE_REVIEW.md R20.5).}
+null studies.}
 \item{"none"}{no random effects (\code{lm}).}
 }
 A model that errors or fails to converge falls back along
@@ -116,7 +115,7 @@ give each cage its own growth rate, \code{(0 + time | cage)}, on the
 \code{"lme4"} path. Use it when cages may differ in how fast their tumors
 grow, for example with dosing or bedding by cage. Without it, the
 growth-rate test assumes they do not, and \code{cage_rate_caveat} says
-so. In simulations with 2 to 4 cages per arm (CODE_REVIEW.md R25.17), the
+so. In simulations with 2 to 4 cages per arm, the
 cage growth rate held the false-positive rate at 5 \% when cages
 differed, where the default model reached 9 to 28 \%, but cost 11 to 27
 points of power when they did not. Ignored, with a warning, where cage is
@@ -179,10 +178,9 @@ model's own p-values it assumes neither the Kenward-Roger / Satterthwaite
 denominator-df approximation nor normal random effects — but it is only valid
 if \code{unit} matches how the study actually randomised, so the unit is an
 explicit choice rather than a default. See \code{\link{perm_spec}}.
-CODE_REVIEW.md H.3. With more than two arms each arm is also tested
-against \code{reference_group}, Holm-adjusted, in
-\code{permutation_test$by_arm} (R24.2; see
-\code{\link{trajectory_permutation_test}}).}
+With more than two arms each arm is also tested against
+\code{reference_group}, Holm-adjusted, in \code{permutation_test$by_arm}
+(see \code{\link{trajectory_permutation_test}}).}
 
 \item{volume_units}{Units of the volume column, \code{"mm3"} (default) or
 \code{"cm3"}. Used for the zero floor, and to warn when the volumes do not
@@ -193,13 +191,12 @@ negative) volume, in the volume column's units. Default \code{NULL}: 2 mm3
 (half a just-palpable 2 x 2 mm tumour, about 4 mm3), i.e. 0.002 cm3. It is
 reported as \code{zero_floor} in the result. Until v0.30.0 zeros became
 half the smallest positive volume in the data, so one small reading in one
-arm changed another arm's estimate (CODE_REVIEW.md R20.32).}
+arm changed another arm's estimate.}
 
 \item{influence_max_animals}{With \code{include_diagnostics}, the most animals
 for which the per-animal influence measures (Cook's distance, DFBETAS)
 are computed: each needs a refit. Above it they are left out, and
-\code{influence_note} says so. Default \code{Inf}; the dashboard uses 60
-(CODE_REVIEW.md R25.32).}
+\code{influence_note} says so. Default \code{Inf}; the dashboard uses 60.}
 }
 \value{
 A list containing the following components:
@@ -216,8 +213,7 @@ and why any fallback happened.}
 requested family and correction. For \code{model_type = "lme4"}, the
 differences in growth rate (each arm's Treatment x Day slope, from
 \code{emmeans::emtrends}, per day on the analysis scale), with
-\code{Growth_Inhibition_Pct} against the reference (CODE_REVIEW.md
-R25.19); for \code{"auc"}, ratios of AUCs.}
+\code{Growth_Inhibition_Pct} against the reference; for \code{"auc"}, ratios of AUCs.}
 \item{growth_rate_estimates}{(lme4) Each arm's growth rate with its 95 \%
 interval.}
 \item{level_comparisons}{(lme4) Each arm's volume at the mean study day
@@ -270,14 +266,14 @@ depends on the experimental design, growth patterns, and research questions:
 account for the correlation structure of repeated measurements on the same subjects.
 The default formula is log(Volume) ~ Day * Treatment + (Day | ID): per-animal random
 slopes, falling back to uncorrelated slopes and then to a random intercept only when a
-fit fails (CODE_REVIEW.md R20.5).
+fit fails.
 \item Area under the curve analysis (model_type="auc") compares arms by the area under each arm's
 fitted curve (a mixed model of log volume with a natural spline in time per arm and random
 slopes) from the first study day to the last day on which every arm is evaluable. Arms are
 compared by the ratio of their AUCs, with 95\% intervals and Wald p-values from draws of the
 model. Each animal's own trapezoidal AUC is kept in auc_analysis$individual for description
 only: it covers that animal's follow-up, so it is not comparable across arms with different
-attrition (CODE_REVIEW.md R20.4).
+attrition.
 }
 
 The function automatically handles:

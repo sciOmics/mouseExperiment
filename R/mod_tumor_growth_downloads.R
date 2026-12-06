@@ -20,6 +20,7 @@
 #' @param tg_delay_plot,delay_record A growth-delay run's Kaplan-Meier curves
 #'   and their calls for the R script (R24.5).
 #' @keywords internal
+#' @noRd
 add_tg_download_handlers <- function(input, output, session, rv,
                                      tg_growth_plot, tg_rates_plot,
                                      tg_auc_plot, tg_forest_plot,
@@ -395,6 +396,7 @@ add_tg_download_handlers <- function(input, output, session, rv,
 #' Growth-rate table as downloaded: the backend's table plus the daily fold
 #' change and the percentage change per day.
 #' @keywords internal
+#' @noRd
 tg_growth_rates_table <- function(res) {
   if (is.null(res$growth_rates)) return(NULL)
   df <- as.data.frame(res$growth_rates)

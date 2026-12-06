@@ -28,6 +28,7 @@
 #' @param cage Optional cage vector; NULL when no cage column is mapped.
 #' @return Character vector of keys.
 #' @keywords internal
+#' @noRd
 animal_key <- function(treatment, id, cage = NULL) {
   if (is.null(cage)) make_mouse_key(treatment, id) else make_mouse_key(treatment, id, cage)
 }
@@ -35,6 +36,7 @@ animal_key <- function(treatment, id, cage = NULL) {
 #' Human-readable animal label, e.g. "3 (Vehicle, cage C1)"
 #' @inheritParams animal_key
 #' @keywords internal
+#' @noRd
 animal_label <- function(treatment, id, cage = NULL) {
   paste0(as.character(id), " (", as.character(treatment),
          if (!is.null(cage)) paste0(", cage ", as.character(cage)), ")")
@@ -60,6 +62,7 @@ animal_label <- function(treatment, id, cage = NULL) {
 #' @param rv Shared reactiveValues list.
 #' @return Filtered data frame.
 #' @keywords internal
+#' @noRd
 apply_subset_filter <- function(df, rv) {
   if (is.null(df) || nrow(df) == 0L) return(df)
   args <- subset_filter_args(df, rv)
@@ -69,12 +72,13 @@ apply_subset_filter <- function(df, rv) {
 
 #' The subset filter as [apply_exclusions()] arguments, or NULL when none is set
 #'
-#' Excluded animals are stored as [animal_key()]s; they are given to
+#' Excluded animals are stored as `animal_key()`s; they are given to
 #' apply_exclusions() as a data frame of arm, id and (with cages) cage.
 #' Columns that are not mapped, or not in `df`, are left out, as before.
 #' @param df The data the filter applies to.
 #' @param rv Shared reactiveValues.
 #' @keywords internal
+#' @noRd
 subset_filter_args <- function(df, rv) {
   ex_ids <- shiny::isolate(rv$exclude_ids)        %||% character(0)
   ex_tx  <- shiny::isolate(rv$exclude_treatments) %||% character(0)
@@ -116,6 +120,7 @@ subset_filter_args <- function(df, rv) {
 #' @param s `rv$settings`.
 #' @param stored `rv$exclude_cages`.
 #' @keywords internal
+#' @noRd
 cage_exclusions <- function(df, s, stored) {
   one_arm <- grepl("|||", stored, fixed = TRUE)
   if (!any(one_arm)) return(stored)
@@ -140,6 +145,7 @@ cage_exclusions <- function(df, s, stored) {
 #' @inheritParams cage_exclusions
 #' @return list(choices, selected).
 #' @keywords internal
+#' @noRd
 cage_filter_choices <- function(df, s, stored = character(0)) {
   if (!has_col(df, s$col_cage)) return(list(choices = character(0), selected = character(0)))
   cage <- as.character(df[[s$col_cage]])
@@ -170,6 +176,7 @@ cage_filter_choices <- function(df, s, stored = character(0)) {
 #' @param s `rv$settings`.
 #' @return Named character vector, values to labels.
 #' @keywords internal
+#' @noRd
 treatment_filter_choices <- function(df, s) {
   tx <- s$col_treatment
   if (!has_col(df, tx)) return(character(0))
@@ -189,6 +196,7 @@ treatment_filter_choices <- function(df, s) {
 
 #' Sorted distinct values of the treatment column
 #' @keywords internal
+#' @noRd
 treatment_values <- function(data, tx_col) {
   if (!has_col(data, tx_col)) return(character(0))
   sort(unique(as.character(stats::na.omit(data[[tx_col]]))))
@@ -199,6 +207,7 @@ treatment_values <- function(data, tx_col) {
 #' Tumour Growth and Survival analyse each treatment-dose combination as its
 #' own arm, labelled this way.
 #' @keywords internal
+#' @noRd
 arm_labels <- function(data, tx_col, dose_col = NULL) {
   if (has_col(data, dose_col)) {
     paste(as.character(data[[tx_col]]), as.character(data[[dose_col]]), sep = " ")
@@ -209,6 +218,7 @@ arm_labels <- function(data, tx_col, dose_col = NULL) {
 #' @param rv Shared reactiveValues.
 #' @return Sorted character vector (empty when the treatment column is unmapped).
 #' @keywords internal
+#' @noRd
 analysis_group_labels <- function(rv) {
   rv$filter_applied_at  # re-evaluate after Apply / Clear
   df <- apply_subset_filter(rv$uploaded_data, rv)
@@ -236,6 +246,7 @@ analysis_group_labels <- function(rv) {
 #' @return One row per animal, with the event column set to the animal's event
 #'   status and an `.animal_key` column.
 #' @keywords internal
+#' @noRd
 survival_animal_rows <- function(data, time_col, tx_col, id_col,
                                  cage_col = NULL, event_col = NULL) {
   key <- animal_key(data[[tx_col]], data[[id_col]],
@@ -270,13 +281,14 @@ survival_animal_rows <- function(data, time_col, tx_col, id_col,
 #'
 #' The first day each animal's volume reaches `threshold` is its event time
 #' (Event = 1); an animal that never reaches it is censored at its last
-#' observation (Event = 0). Keyed like [survival_animal_rows()] (R20.D2).
+#' observation (Event = 0). Keyed like `survival_animal_rows()` (R20.D2).
 #'
 #' @inheritParams survival_animal_rows
 #' @param vol_col Volume column.
 #' @param threshold Volume limit, in the data's units.
 #' @return Data frame with `.animal_key`, `Time` and `Event`.
 #' @keywords internal
+#' @noRd
 volume_threshold_events <- function(data, time_col, tx_col, id_col,
                                     cage_col = NULL, vol_col, threshold) {
   key  <- animal_key(data[[tx_col]], data[[id_col]],
@@ -311,6 +323,7 @@ volume_threshold_events <- function(data, time_col, tx_col, id_col,
 #' @param arms The arms to choose from (the control excluded).
 #' @return Character vector of arms.
 #' @keywords internal
+#' @noRd
 guess_dose_series <- function(data, tx_col, dose_col, arms) {
   if (length(arms) <= 1L) return(arms)
   single <- arms[!grepl("+", arms, fixed = TRUE)]
@@ -337,6 +350,7 @@ guess_dose_series <- function(data, tx_col, dose_col, arms) {
 #' events (R20.D13), and the weight-loss threshold separates weight-loss
 #' removals, planned ends and competing removals (package R20.23).
 #' @keywords internal
+#' @noRd
 removal_reason_categories <- c(
   "Tumour volume limit"           = "limit",
   "Death or moribund"             = "death",
@@ -351,6 +365,7 @@ removal_reason_categories <- c(
 #' @param x Character vector of reason values.
 #' @return Character vector of category codes.
 #' @keywords internal
+#' @noRd
 guess_removal_category <- function(x) {
   v <- tolower(as.character(x))
   out <- rep("other", length(v))
@@ -365,6 +380,7 @@ guess_removal_category <- function(x) {
 
 #' The distinct non-empty values of a removal-reason column
 #' @keywords internal
+#' @noRd
 removal_reason_values <- function(data, col) {
   if (!has_col(data, col)) return(character(0))
   v <- trimws(as.character(data[[col]]))
@@ -377,6 +393,7 @@ removal_reason_values <- function(data, col) {
 #' @return `list(column, map)`, where `map` is a named character vector from
 #'   each reason value to its category code.
 #' @keywords internal
+#' @noRd
 removal_reason_spec <- function(rv) {
   col <- rv$settings$col_removal_reason %||% ""
   map <- unlist(rv$settings$removal_reason_map)
@@ -385,9 +402,10 @@ removal_reason_spec <- function(rv) {
 }
 
 #' The reason values mapped to some categories
-#' @param spec Output of [removal_reason_spec()].
+#' @param spec Output of `removal_reason_spec()`.
 #' @param categories Category codes.
 #' @keywords internal
+#' @noRd
 reasons_in <- function(spec, categories) {
   if (is.null(spec)) return(character(0))
   names(spec$map)[spec$map %in% categories]
@@ -395,11 +413,12 @@ reasons_in <- function(spec, categories) {
 
 #' Each animal's removal reason: its last non-empty value
 #'
-#' Keyed like [survival_animal_rows()].
+#' Keyed like `survival_animal_rows()`.
 #' @inheritParams survival_animal_rows
 #' @param reason_col The removal-reason column.
 #' @return Named character vector, animal key to reason (NA when none).
 #' @keywords internal
+#' @noRd
 animal_removal_reasons <- function(data, tx_col, id_col, cage_col = NULL,
                                    reason_col, time_col = NULL) {
   key <- animal_key(data[[tx_col]], data[[id_col]],
@@ -529,6 +548,7 @@ animal_removal_reasons <- function(data, tx_col, id_col, cage_col = NULL,
 #'   `reference` (Date), `layout` (for example "DD/MM/YYYY"), `reason` (how a
 #'   d/d/yyyy order was decided, or NULL) and `notes` (warnings for the user).
 #' @keywords internal
+#' @noRd
 detect_date_format <- function(data, date_column, reference_date,
                                date_order = c("auto", "dmy", "mdy")) {
   date_order <- match.arg(date_order)
@@ -673,6 +693,7 @@ detect_date_format <- function(data, date_column, reference_date,
 #' @inheritParams detect_date_format
 #' @return A string: the date, or "".
 #' @keywords internal
+#' @noRd
 earliest_study_date <- function(data, date_column, date_order = "auto") {
   if (is.null(data) || is.null(date_column) || !nzchar(date_column) ||
       !date_column %in% names(data)) return("")
@@ -689,7 +710,7 @@ earliest_study_date <- function(data, date_column, date_order = "auto") {
 
 #' Add a study Day column computed from a date column
 #'
-#' Reads the dates with [detect_date_format()] and passes them to
+#' Reads the dates with `detect_date_format()` and passes them to
 #' `mouseExperiment::calculate_dates()` as unambiguous YYYY-MM-DD values, so
 #' the backend defines Day and the dashboard only decides what the dates are.
 #' Days before the reference date are reported (R20.D1). The exported
@@ -700,6 +721,7 @@ earliest_study_date <- function(data, date_column, date_order = "auto") {
 #' @return A list: `data` (with a `Day` column), `layout`, `reason` and
 #'   `notes`.
 #' @keywords internal
+#' @noRd
 study_days_info <- function(data, date_column, reference_date, date_order = "auto") {
   info <- detect_date_format(data, date_column, reference_date, date_order)
   tmp <- data
@@ -745,8 +767,9 @@ study_days_info <- function(data, date_column, reference_date, date_order = "aut
 #'
 #' @param rv The shared reactiveValues list.
 #' @return A list with \code{data}, \code{time_col}, \code{vol_col}, \code{tx_col}
-#'   and \code{steps}, the recorded preparation (see [prepare_upload()]).
+#'   and \code{steps}, the recorded preparation (see `prepare_upload()`).
 #' @keywords internal
+#' @noRd
 ensure_preprocessed <- function(rv) {
   # Reuse canonical result if available. CODE_REVIEW.md Round 2 F.5:
   # always re-apply the Subset Filter to the cached frame so changes to
@@ -789,15 +812,16 @@ ensure_preprocessed <- function(rv) {
 
 #' Prepare the upload, recording each step: exclusions, cage labels, study days, volume
 #'
-#' Tumor Growth and [ensure_preprocessed()] both prepare an upload this way.
+#' Tumor Growth and `ensure_preprocessed()` both prepare an upload this way.
 #' Each step is an exported function (R20-AB) and is recorded with
-#' [record_call()] (R20-AC), so the R script can replay it from the uploaded
+#' `record_call()` (R20-AC), so the R script can replay it from the uploaded
 #' file. The exclusions come first, so excluded rows play no part in deciding
 #' how dates are read.
 #' @param rv Shared reactiveValues.
 #' @return list(data, time_col, vol_col, steps, notes): `notes` are what
-#'   reading the dates found (see [study_days_info()]).
+#'   reading the dates found (see `study_days_info()`).
 #' @keywords internal
+#' @noRd
 prepare_upload <- function(rv) {
   s <- rv$settings
   data <- rv$uploaded_data
@@ -865,6 +889,7 @@ prepare_upload <- function(rv) {
 #' @param groups Character vector of treatment group names
 #' @return Single character string
 #' @keywords internal
+#' @noRd
 pick_reference_group <- function(groups) {
   if (length(groups) == 0) return("")
   control_patterns <- c("vehicle", "control", "igg", "dmso")
@@ -894,6 +919,7 @@ pick_reference_group <- function(groups) {
 #'   read, or NULL) and wide (NULL, or list(day_columns, value_name, applied)
 #'   when the data have a column per day).
 #' @keywords internal
+#' @noRd
 validate_uploaded_file <- function(file_path, file_ext, sheet = 1, reshape = TRUE,
                                    value_name = "Volume") {
   fail <- function(msg) list(valid = FALSE, message = msg, data = NULL)
@@ -986,6 +1012,7 @@ is_excel_file <- function(path) {
 #' @return List with detected column mappings, and the attribute `fuzzy`: the
 #'   roles matched from a word within a longer name.
 #' @keywords internal
+#' @noRd
 detect_columns <- function(col_names) {
   patterns <- list(
     id = c("id", "mouse_id", "animal_id", "mouse id", "animal id", "subject",
@@ -1050,6 +1077,7 @@ name_words <- function(x) {
 #' Length" for "length"; not "Width" for "id").
 #' @param exact_only,word_only Limit the search to one of the two passes.
 #' @keywords internal
+#' @noRd
 detect_column <- function(col_names, col_names_lower, patterns,
                           exact_only = FALSE, word_only = FALSE) {
   if (!length(col_names)) return(NULL)
@@ -1101,6 +1129,7 @@ detect_column <- function(col_names, col_names_lower, patterns,
 #' @param col  Column name (character scalar).
 #' @return Logical scalar.
 #' @keywords internal
+#' @noRd
 has_col <- function(data, col) {
   !is.null(col) && nzchar(col) && col %in% colnames(data)
 }
@@ -1115,6 +1144,7 @@ has_col <- function(data, col) {
 #'   Names (if any) are used in the error message.
 #' @return Character vector of missing column names.
 #' @keywords internal
+#' @noRd
 check_required_cols <- function(data, cols) {
   cn <- colnames(data)
   missing <- vapply(cols, function(col) {
@@ -1142,6 +1172,7 @@ check_required_cols <- function(data, cols) {
 #'     \item{\code{n_flagged}}{Number of mice flagged as early dropouts.}
 #'   }
 #' @keywords internal
+#' @noRd
 synthesize_censor_column <- function(data, id_col, time_col,
                                      new_col = "_auto_censor") {
   data[[new_col]] <- 0L
@@ -1174,6 +1205,7 @@ synthesize_censor_column <- function(data, id_col, time_col,
 #' @param id_col,tx_col,cage_col Column names in `data`.
 #' @return The animal's rows of `data`.
 #' @keywords internal
+#' @noRd
 drilldown_rows <- function(data, rate_row, id_col, tx_col, cage_col = NULL) {
   keep <- as.character(data[[id_col]]) == as.character(rate_row$ID[1L]) &
           as.character(data[[tx_col]]) == as.character(rate_row$Treatment[1L])
@@ -1197,6 +1229,7 @@ drilldown_rows <- function(data, rate_row, id_col, tx_col, cage_col = NULL) {
 #' @param max_animals The most animals drawn.
 #' @return A ggplot, or NULL when no selected animal has data.
 #' @keywords internal
+#' @noRd
 drilldown_plot <- function(data, rates, rows, id_col, tx_col, time_col, vol_col,
                            cage_col = NULL, max_animals = 12L) {
   rows <- unique(as.integer(rows))
@@ -1252,6 +1285,7 @@ drilldown_plot <- function(data, rates, rows, id_col, tx_col, time_col, vol_col,
 #' from `mouseExperiment.max_cols` or `MOUSEEXPERIMENT_MAX_COLS` (default 200).
 #' @return list(rows, cols).
 #' @keywords internal
+#' @noRd
 upload_limits <- function() {
   get <- function(opt, env, default) {
     v <- getOption(opt, suppressWarnings(as.numeric(Sys.getenv(env, ""))))

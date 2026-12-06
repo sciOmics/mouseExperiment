@@ -10,6 +10,7 @@
 #' The Growth Delay tab
 #' @param ns Namespace function.
 #' @keywords internal
+#' @noRd
 tg_endpoints_tab <- function(ns) {
   tabPanel("Growth Delay",
     tab_info(
@@ -40,6 +41,7 @@ tg_endpoints_tab <- function(ns) {
 #' Whether a stored Tumor Growth result is a growth-delay run (R24.5)
 #' @param res `rv$tg_results`.
 #' @keywords internal
+#' @noRd
 tg_is_delay <- function(res) {
   is.list(res) && !isTRUE(res$error) && identical(res$model_type_used, "delay")
 }
@@ -55,6 +57,7 @@ tg_is_delay <- function(res) {
 #' @param selected The Statistical Model selected.
 #' @return A named logical vector, by tab title.
 #' @keywords internal
+#' @noRd
 tg_tab_visibility <- function(shown = NULL, selected = "lme4") {
   delay <- identical(shown %||% selected, "delay")
   bayes <- !delay && (identical(selected, "bayes") || identical(shown, "bayes"))
@@ -67,6 +70,7 @@ tg_tab_visibility <- function(shown = NULL, selected = "lme4") {
 #' @param delay Whether the run shown is a growth-delay run (R24.5): its plots
 #'   are the growth curves and the time to the volume.
 #' @keywords internal
+#' @noRd
 tg_plot_choices <- function(delay = FALSE) {
   if (isTRUE(delay)) {
     return(c("Tumor Growth Curves"           = "growth_curves",
@@ -86,6 +90,7 @@ tg_plot_choices <- function(delay = FALSE) {
 #' @param rv Shared reactiveValues.
 #' @return NULL, invisibly.
 #' @keywords internal
+#' @noRd
 add_tg_endpoints <- function(input, output, session, rv) {
   output$tg_delay_volume_ui <- renderUI({
     u <- if (identical(rv$settings$volume_units, "cm3")) "cm\u00b3" else "mm\u00b3"
@@ -147,6 +152,7 @@ add_tg_endpoints <- function(input, output, session, rv) {
 #'   reference arm; `prep_steps` the recorded preparation.
 #' @return NULL, invisibly.
 #' @keywords internal
+#' @noRd
 tg_run_delay <- function(input, output, session, rv, data, col_names, ref, prep_steps) {
   v <- input$tg_delay_volume
   if (!is.numeric(v) || length(v) != 1L || !is.finite(v) || v <= 0) {
@@ -201,6 +207,7 @@ tg_run_delay <- function(input, output, session, rv, data, col_names, ref, prep_
 #' @param treatment_col The mapped treatment column; `dose_col` the dose
 #'   column or NULL.
 #' @keywords internal
+#' @noRd
 tg_plot_groups_of <- function(data, col_names, treatment_col, dose_col) {
   if (!is.null(dose_col) && dose_col %in% colnames(data) &&
       !is.null(treatment_col) && treatment_col %in% colnames(data)) {
@@ -214,6 +221,7 @@ tg_plot_groups_of <- function(data, col_names, treatment_col, dose_col) {
 #' The Summary tab's text for a growth-delay run (R24.5)
 #' @param res The stored result.
 #' @keywords internal
+#' @noRd
 delay_summary_text <- function(res) {
   rs <- res$run_settings %||% list()
   unit <- if (identical(rs$volume_units, "cm3")) "cm\u00b3" else "mm\u00b3"
@@ -253,6 +261,7 @@ delay_summary_text <- function(res) {
 #' @param t `growth_delay()$delay_table`.
 #' @param reference The reference arm.
 #' @keywords internal
+#' @noRd
 delay_display_table <- function(t, reference) {
   dash <- "\u2014"
   days <- function(x) ifelse(is.infinite(x), "not reached", ifelse(is.na(x), dash, sprintf("%.1f", x)))
@@ -283,6 +292,7 @@ delay_display_table <- function(t, reference) {
 #' Each animal's time to the volume, as shown (R23.2)
 #' @param pa `growth_delay()$per_animal`.
 #' @keywords internal
+#' @noRd
 delay_animal_table <- function(pa) {
   out <- pa
   out$Time <- round(out$Time, 1)

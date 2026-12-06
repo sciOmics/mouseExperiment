@@ -2,6 +2,7 @@
 
 #' Help/About UI
 #' @keywords internal
+#' @noRd
 helpUI <- function() {
   # R25.45 (review 6.6): the page is long; a table of contents at the top.
   toc <- c("Quick start" = "help-quick-start", "Basic workflow" = "help-workflow",
@@ -372,6 +373,7 @@ helpUI <- function() {
 
 #' About UI
 #' @keywords internal
+#' @noRd
 citationUI <- function() {
   pkg_version   <- tryCatch(as.character(utils::packageVersion("mouseExperiment")),      error = function(e) "(not installed)")
   # Neither package has a Date field any more (it went stale; R20.D26), and

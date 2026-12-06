@@ -194,7 +194,7 @@ resolve_brms_backend <- function(backend = c("rstan", "cmdstanr")) {
       stop(
         "backend = 'cmdstanr' requires the cmdstanr package. ",
         "Install it with: ",
-        "install.packages('cmdstanr', repos = c('https://mc-stan.org/r-packages/', getOption('repos'))) ",
+        "install.packages('cmdstanr', repos = c('https://stan-dev.r-universe.dev', getOption('repos'))) ",
         "and then a CmdStan toolchain via cmdstanr::install_cmdstan()."
       )
     }

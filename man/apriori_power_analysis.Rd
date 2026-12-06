@@ -25,7 +25,7 @@ detect between a treated arm and the control arm. If \code{delta} and
 \code{pooled_sd} are supplied instead, \code{effect_size} is computed as
 \code{abs(delta) / pooled_sd}.
 
-\strong{Three or more groups} (CODE_REVIEW.md R20.7). Each treated arm
+\strong{Three or more groups}. Each treated arm
 that differs from control by \code{d} is detected with the reported power;
 the chance of detecting several such arms at once is lower. Versions before
 0.24.0 powered an omnibus ANOVA with \eqn{f = d / \sqrt{2}} (the conversion

@@ -35,6 +35,7 @@
 #' @param session A Shiny session object (e.g. from `moduleServer()`).
 #' @return Character scalar (64 hex chars) or NULL.
 #' @keywords internal
+#' @noRd
 get_sid <- function(session) {
   cookie_header <- tryCatch(session$request$HTTP_COOKIE, error = function(e) NULL)
   if (is.null(cookie_header) || !nzchar(cookie_header)) return(NULL)
@@ -53,6 +54,7 @@ get_sid <- function(session) {
 #'
 #' @return Character scalar (64 hex chars).
 #' @keywords internal
+#' @noRd
 make_sid <- function() {
   # Sample 32 bytes (= 64 hex chars) from R's PRNG. Not as strong as
   # the browser CSPRNG but adequate for fallback identity that doesn't
@@ -68,6 +70,7 @@ make_sid <- function() {
 #' the banner observer which should silently no-op when the sid hasn't
 #' arrived yet (the JS init runs after Shiny's first server tick).
 #' @keywords internal
+#' @noRd
 SID_NONE <- ""
 
 #' Best-effort sid resolution suitable for top-of-server use.
@@ -77,6 +80,7 @@ SID_NONE <- ""
 #' NULL.
 #'
 #' @keywords internal
+#' @noRd
 get_sid_or_none <- function(session) {
   sid <- get_sid(session)
   if (is.null(sid)) SID_NONE else sid
@@ -97,4 +101,5 @@ get_sid_or_none <- function(session) {
 #'
 #' @return Character scalar: "local-" followed by 64 hex characters.
 #' @keywords internal
+#' @noRd
 make_local_sid <- function() paste0("local-", make_sid())

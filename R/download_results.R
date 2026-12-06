@@ -38,6 +38,7 @@ DL_TOP_LEVEL <- c("code", "report")
 #' @param about One line describing the file, for README.txt.
 #' @param row_names Write the data frame's row names (e.g. an ANOVA table).
 #' @keywords internal
+#' @noRd
 dl_item <- function(id, group, label, file, kind = c("table", "plot", "file", "files"),
                     value, about = label, row_names = FALSE) {
   kind <- match.arg(kind)
@@ -52,6 +53,7 @@ dl_item <- function(id, group, label, file, kind = c("table", "plot", "file", "f
 #' @param upload Offer to include the uploaded file, so the R script starts
 #'   from it (R20-AC); not on Power, which reads no data.
 #' @keywords internal
+#' @noRd
 download_results_ui <- function(ns, prefix, upload = TRUE) {
   id <- function(x) ns(paste0(prefix, "_dl_", x))
   tagList(
@@ -90,14 +92,15 @@ download_results_ui <- function(ns, prefix, upload = TRUE) {
 #' Server side of the "Download Results" tab
 #'
 #' @param input,output,session The module's.
-#' @param prefix Input-ID prefix, as in [download_results_ui()].
+#' @param prefix Input-ID prefix, as in `download_results_ui()`.
 #' @param module Short module name, for the ZIP's file name and analytics.
-#' @param items A reactive returning the list of [dl_item()]s for the current
+#' @param items A reactive returning the list of `dl_item()`s for the current
 #'   result, or NULL before a successful run. It must not draw plots.
 #' @param readme_header A function returning the README's opening lines.
 #' @param plot_size A function returning list(width, height, dpi): pixels and
 #'   pixels per inch.
 #' @keywords internal
+#' @noRd
 add_download_results <- function(input, output, session, prefix, module,
                                  items, readme_header, plot_size) {
   ns  <- session$ns
@@ -170,6 +173,7 @@ add_download_results <- function(input, output, session, prefix, module,
 #' file" tick (R20-AC).
 #' @return The ZIP's path, invisibly.
 #' @keywords internal
+#' @noRd
 write_results_zip <- function(zipfile, items, fmt = c("png", "pdf", "svg"),
                               size = list(width = 800, height = 600, dpi = 100),
                               header = character(0), opts = list()) {
@@ -185,10 +189,11 @@ write_results_zip <- function(zipfile, items, fmt = c("png", "pdf", "svg"),
 
 #' Write the chosen items and a README into a folder
 #'
-#' The body of [write_results_zip()]; the Results tab writes one folder per
+#' The body of `write_results_zip()`; the Results tab writes one folder per
 #' run (R23.15).
 #' @return The files written, relative to `outdir`, without the README.
 #' @keywords internal
+#' @noRd
 write_results_dir <- function(outdir, items, fmt = c("png", "pdf", "svg"),
                               size = list(width = 800, height = 600, dpi = 100),
                               header = character(0), opts = list()) {
@@ -281,6 +286,7 @@ dl_write <- function(x, dir, fmt, size, opts = list()) {
 #'
 #' R's svg() device needs Cairo; svglite, a suggested package, needs nothing.
 #' @keywords internal
+#' @noRd
 svg_available <- function() {
   isTRUE(capabilities("cairo")) || requireNamespace("svglite", quietly = TRUE)
 }
@@ -291,6 +297,7 @@ svg_available <- function() {
 #' @param settings_fn A function(res) returning the run's settings as a named
 #'   list (as for the HTML report), or NULL.
 #' @keywords internal
+#' @noRd
 dl_readme_header <- function(module_title, res, settings_fn = NULL) {
   # As written in DESCRIPTION: packageVersion() prints 26.10.008 as 26.10.8.
   ver <- function(p) tryCatch(utils::packageDescription(p)$Version %||% "?",
@@ -319,6 +326,7 @@ dl_readme_header <- function(module_title, res, settings_fn = NULL) {
 #' @param res A module's stored result.
 #' @return list(about, calls): lines.
 #' @keywords internal
+#' @noRd
 run_record_lines <- function(res) {
   if (!is.list(res)) return(list(about = character(0), calls = character(0)))
   # [[ ]], not $: res$call_record would match call_records.
@@ -356,6 +364,7 @@ run_record_lines <- function(res) {
 #' The exclusions of a run, in words (R25.39)
 #' @param rec The `apply_exclusions` step.
 #' @keywords internal
+#' @noRd
 exclusion_lines <- function(rec) {
   a <- rec$args
   parts <- c(
@@ -371,8 +380,9 @@ exclusion_lines <- function(rec) {
 }
 
 #' The random seed a run used, from its recorded calls (F25.7)
-#' @param recs Named list of [record_call()] records.
+#' @param recs Named list of `record_call()` records.
 #' @keywords internal
+#' @noRd
 run_seed <- function(recs) {
   for (r in recs) {
     if (!is.null(r[["args"]][["seed"]])) return(as.character(r[["args"]][["seed"]]))
@@ -391,6 +401,7 @@ run_seed <- function(recs) {
 #' @param df A data frame.
 #' @return The data frame, with text columns made safe.
 #' @keywords internal
+#' @noRd
 csv_safe <- function(df) {
   risky <- function(x) !is.na(x) & grepl("^[=+@\t\r]|^-[^0-9.]", x)
   for (nm in names(df)) {

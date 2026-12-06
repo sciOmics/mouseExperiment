@@ -2,6 +2,7 @@
 
 #' Tumor Growth Analysis UI
 #' @keywords internal
+#' @noRd
 tumorGrowthUI <- function(id) {
   ns <- NS(id)
   fluidPage(

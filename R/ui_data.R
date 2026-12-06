@@ -3,6 +3,7 @@
 
 #' Data Upload UI
 #' @keywords internal
+#' @noRd
 dataUploadUI <- function(id) {
   ns <- NS(id)
   fluidPage(
@@ -103,6 +104,7 @@ dataUploadUI <- function(id) {
 
 #' Column Mapping UI
 #' @keywords internal
+#' @noRd
 column_mapping_ui <- function(col_names, detected_cols, ns = NS(NULL),
                               reference_date = "") {
   # R25.5: suggestions made from a word within a longer column name.
@@ -309,6 +311,7 @@ column_mapping_ui <- function(col_names, detected_cols, ns = NS(NULL),
 #'   leaves the units undeclared.
 #' @param ns Namespace function.
 #' @keywords internal
+#' @noRd
 study_design_ui <- function(treatments, defaults = list(), ns = NS(NULL)) {
   control <- defaults$control_group %||% ""
   if (!control %in% treatments) control <- pick_reference_group(treatments)
@@ -371,6 +374,7 @@ study_design_ui <- function(treatments, defaults = list(), ns = NS(NULL)) {
 #'   when the arms reuse one set of labels.
 #' @param ns Namespace function.
 #' @keywords internal
+#' @noRd
 cage_labels_ui <- function(reused = character(0), selected = NULL, ns = NS(NULL)) {
   if (length(selected) != 1L || !selected %in% c("study", "arm")) {
     selected <- if (length(reused)) "arm" else "study"
@@ -388,6 +392,7 @@ cage_labels_ui <- function(reused = character(0), selected = NULL, ns = NS(NULL)
 #' @param reused The labels every arm reuses.
 #' @param choice The current answer, "study" or "arm".
 #' @keywords internal
+#' @noRd
 cage_labels_note <- function(reused, choice) {
   shown <- paste0(paste(utils::head(reused, 5L), collapse = ", "),
                   if (length(reused) > 5L) ", ...")
@@ -418,6 +423,7 @@ cage_labels_note <- function(reused, choice) {
 #' @param col The column's name.
 #' @param ns Namespace function.
 #' @keywords internal
+#' @noRd
 removal_reason_map_ui <- function(values, defaults = list(), col = "", ns = NS(NULL)) {
   if (!length(values)) {
     return(tags$p(class = "text-muted", style = "font-size:12px;",
@@ -451,6 +457,7 @@ removal_reason_map_ui <- function(values, defaults = list(), col = "", ns = NS(N
 #' @param qc The result of `check_study_data()`.
 #' @param ns Namespace function.
 #' @keywords internal
+#' @noRd
 data_check_panel <- function(qc, ns = NS(NULL)) {
   s <- qc$summary
   colour <- c(Problem = "#c62828", Check = "#b26a00", Note = "#6c757d")
@@ -489,6 +496,7 @@ data_check_panel <- function(qc, ns = NS(NULL)) {
 
 #' Data Preview UI
 #' @keywords internal
+#' @noRd
 data_preview_ui <- function(ns = NS(NULL)) {
   wellPanel(
     h4(strong("Data Preview")),

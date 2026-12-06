@@ -12,6 +12,7 @@
 #'   group vectors for the BW and ET sub-modules, defined in
 #'   `toxicity_server()`.
 #' @keywords internal
+#' @noRd
 add_tox_plots <- function(input, output, session, rv,
                           ordered_tox_grps, ordered_et_grps) {
 
@@ -239,6 +240,7 @@ add_tox_plots <- function(input, output, session, rv,
 #' @param input Module input, for the colour pickers.
 #' @param ordered_grps Arms in display order, or NULL.
 #' @keywords internal
+#' @noRd
 tox_window_plot <- function(twm, input, ordered_grps = NULL, text_size = 14) {
   w   <- twm$window_table
   thr <- twm$tolerability_threshold %||% 20

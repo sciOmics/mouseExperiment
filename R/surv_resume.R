@@ -2,6 +2,7 @@
 # Same shape as `tg_resume.R`; see that file for the design notes.
 
 #' @keywords internal
+#' @noRd
 launch_surv_bayes_job <- function(sid, bayes_params,
                                   input, output, session, rv) {
   # R20.D3: every session now has a registry key -- app.R gives a session
@@ -61,6 +62,7 @@ launch_surv_bayes_job <- function(sid, bayes_params,
 }
 
 #' @keywords internal
+#' @noRd
 register_surv_resume <- function(input, output, session, rv) {
   register_bayes_resume(
     kind                  = "bayes_surv",

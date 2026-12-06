@@ -1,5 +1,6 @@
 #' Power Analysis UI
 #' @keywords internal
+#' @noRd
 powerAnalysisUI <- function(id) {
   ns <- NS(id)
   fluidPage(
@@ -460,6 +461,7 @@ powerAnalysisUI <- function(id) {
 #' @param day Endpoint day, or NA/NULL for the default.
 #' @return `list(sd, day, n_animals)`, or NULL.
 #' @keywords internal
+#' @noRd
 seed_sd_at_day <- function(df, tx_col, time_col, vol_col, id_col = NULL,
                            cage_col = NULL, day = NULL) {
   d <- data.frame(tx = as.character(df[[tx_col]]),
@@ -502,6 +504,7 @@ seed_sd_at_day <- function(df, tx_col, time_col, vol_col, id_col = NULL,
 #' @param st The simulation's `power_table`.
 #' @return A `tags$p`, or NULL.
 #' @keywords internal
+#' @noRd
 lmm_power_note <- function(st) {
   if (is.null(st) || !nrow(st) || is.null(st$Alpha_Per_Comparison)) return(NULL)
   k <- st$N_Groups[1]
@@ -562,6 +565,7 @@ lmm_power_note <- function(st) {
 
 #' Power Analysis Server Logic
 #' @keywords internal
+#' @noRd
 power_server <- function(id, rv) {
   moduleServer(id, function(input, output, session) {
 
