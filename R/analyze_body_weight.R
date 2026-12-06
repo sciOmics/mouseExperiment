@@ -17,8 +17,8 @@
 #'   Required when \code{adjust_tumor_weight = TRUE} and a volume column is used,
 #'   because volume is converted to mass and subtracted from body weight: the
 #'   wrong unit scales that correction by 1000. Units were inferred from the data
-#'   before v0.25.0, which read small-tumour mm3 studies as cm3; the data are now only checked against the declared unit, with a
-#'   warning on disagreement and an error when the implied tumour mass exceeds
+#'   before v0.25.0, which read small-tumor mm3 studies as cm3; the data are now only checked against the declared unit, with a
+#'   warning on disagreement and an error when the implied tumor mass exceeds
 #'   half the body weight.
 #' @param tumor_density Density in g/cm³ for tumor weight estimation (default 1.0).
 #' @param covariates Character vector of optional covariates: "volume", "sex", "initial_mass".
@@ -170,7 +170,7 @@ analyze_body_weight <- function(df,
   dup <- duplicated(paste(wd$.MouseKey, wd$Day, sep = "\r"))
   if (any(dup)) {
     warning("analyze_body_weight(): ", sum(dup), " row(s) repeat an animal and day ",
-            "already in the data (same treatment, ID and cage). They are analysed as ",
+            "already in the data (same treatment, ID and cage). They are analyzed as ",
             "separate weighings; average or remove them if they are duplicates.", call. = FALSE)
   }
 
@@ -207,9 +207,9 @@ analyze_body_weight <- function(df,
   if (adjust_tumor_weight && has_volume && "volume" %in% covariates) {
     covariates <- setdiff(covariates, "volume")
     message(
-      "Tumour burden is already removed from the response via ",
+      "Tumor burden is already removed from the response via ",
       "adjust_tumor_weight = TRUE; dropping the redundant 'volume' covariate. ",
-      "To condition on tumour volume instead of subtracting its mass, set ",
+      "To condition on tumor volume instead of subtracting its mass, set ",
       "adjust_tumor_weight = FALSE."
     )
   }

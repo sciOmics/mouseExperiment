@@ -22,7 +22,7 @@ all_features_rv <- function() {
                     col_volume = "Volume", volume_method = "precalculated",
                     col_treatment = "Treatment", col_cage = "Cage", col_weight = "Weight",
                     control_group = "Vehicle", volume_units = "mm3",
-                    randomisation_unit = "mouse"))
+                    randomization_unit = "mouse"))
 }
 zip_names <- function(path) utils::unzip(path, list = TRUE)$Name
 read_zipped <- function(path, name) {
@@ -68,7 +68,7 @@ test_that("Tumour Growth lists what the run produced, and exports only what is t
     ui <- html_of(output$tg_dl_choices)
     for (lbl in c("Tables (CSV)", "Plots", "Diagnostics", "Data (CSV)", "Report",
                   "ANOVA", "Comparisons", "Growth curves", "Residual Q-Q",
-                  "Analysed data", "HTML report")) {
+                  "Analyzed data", "HTML report")) {
       expect_match(ui, lbl, fixed = TRUE, info = lbl)
     }
     # LME4: no AUC tables, no Bayesian diagnostics.
@@ -123,7 +123,7 @@ master_rv <- function() {
                     col_treatment = "Treatment", col_cage = "Cage", col_weight = "Weight",
                     col_dose = "Dose", col_survival_event = "Survival_Censor",
                     control_group = "Vehicle", volume_units = "mm3",
-                    randomisation_unit = "mouse"))
+                    randomization_unit = "mouse"))
 }
 combo_rv <- function() {
   shiny::reactiveValues(
@@ -136,7 +136,7 @@ combo_rv <- function() {
                     reference_date = "2025-03-24", date_order = "auto",
                     volume_method = "calculate", col_length = "Length", col_width = "Width",
                     volume_formula = "modified_ellipsoid", control_group = "Control",
-                    volume_units = "mm3", randomisation_unit = "mouse"))
+                    volume_units = "mm3", randomization_unit = "mouse"))
 }
 expect_listed <- function(ui, labels) for (l in labels) expect_match(ui, l, fixed = TRUE, info = l)
 

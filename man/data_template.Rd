@@ -25,14 +25,14 @@ the others are used by particular analyses and may be left out:
    \code{ID} \tab yes \tab The animal's identifier, the same on every row of that animal and different from every other animal's \cr
    \code{Treatment} \tab yes \tab Its arm, spelled the same way on every row \cr
    \code{Day} \tab yes, or \code{Date} \tab Study day of the measurement (0 = the first day of treatment) \cr
-   \code{Volume} \tab yes, or \code{Length} and \code{Width} \tab Tumour volume, mm3 \cr
+   \code{Volume} \tab yes, or \code{Length} and \code{Width} \tab Tumor volume, mm3 \cr
    \code{Date} \tab  \tab The measurement's date, YYYY-MM-DD \cr
    \code{Length}, \code{Width} \tab  \tab Caliper measurements, mm; the longer one is the length \cr
    \code{Cage} \tab  \tab The animal's cage \cr
    \code{Dose} \tab  \tab The dose, a number (0 for the vehicle) \cr
    \code{Weight} \tab  \tab Body weight, g, weighed on the day of the measurement \cr
    \code{Sex} \tab  \tab \code{F} or \code{M} \cr
-   \code{Necrotic} \tab  \tab 1 when the tumour was necrotic at the measurement, else 0 \cr
+   \code{Necrotic} \tab  \tab 1 when the tumor was necrotic at the measurement, else 0 \cr
    \code{Survival_Censor} \tab  \tab 1 on the last row of an animal removed at an endpoint, else 0 \cr
    \code{Removal_Reason} \tab  \tab Why the animal left the study, on its last row; empty on the others \cr
 }

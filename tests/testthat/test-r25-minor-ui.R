@@ -58,7 +58,7 @@ test_that("internal errors read as instructions", {
   expect_match(te("No rows with dose 0 to serve as the control."), "write 30, not", fixed = TRUE)
   expect_match(g("translate_warning")('x; consider transform = "sqrt".'), "Square Root", fixed = TRUE)
   expect_error(g("me_resolve_reference")(character(0), "Vehicle", fn = "f"),
-               "there are no rows to analyse")
+               "there are no rows to analyze")
 })
 
 test_that("exported tables: no formula cells, and intervals with their level", {

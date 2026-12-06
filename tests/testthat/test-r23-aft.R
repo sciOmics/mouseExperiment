@@ -81,7 +81,7 @@ test_that("R23.11: no events in an arm, in the reference, doses, cages, repeated
   d3$Treatment[d3$Treatment == "Drug2"] <- "Drug"
   a3 <- suppressWarnings(aft_survival(d3, dose_column = "Dose", reference_group = "Vehicle"))
   expect_identical(a3$time_ratios$Treatment, c("Vehicle", "Drug 10", "Drug 30"))
-  expect_warning(aft_survival(d, reference_group = "Vehicle", randomisation_unit = "cage"),
+  expect_warning(aft_survival(d, reference_group = "Vehicle", randomization_unit = "cage"),
                  "treats animals as independent")
   expect_error(aft_survival(rbind(d, d[1, ]), reference_group = "Vehicle"), "one row per")
   d4 <- d; d4$Time[1] <- 0
@@ -96,7 +96,7 @@ test_that("R23.11: the Survival tab fits AFT, shows and downloads it, and its R 
     settings = list(col_id = "ID", col_day = "Day", time_method = "day", col_volume = "Volume",
                     volume_method = "precalculated", col_treatment = "Treatment", col_cage = "Cage",
                     col_weight = "Weight", col_dose = "Dose", col_survival_event = "Survival_Censor",
-                    control_group = "Vehicle", volume_units = "mm3", randomisation_unit = "mouse"))
+                    control_group = "Vehicle", volume_units = "mm3", randomization_unit = "mouse"))
   shiny::isolate(g("ensure_preprocessed")(rv))
   suppressWarnings(shiny::testServer(g("survival_server"), args = list(rv = rv), {
     session$setInputs(surv_model_type = "aft", surv_aft_dist = "auto", surv_p_adjust = "bonferroni")
@@ -148,4 +148,19 @@ test_that("R23.11: a failed proportional-hazards check points to the AFT model",
     session$flushReact()
     expect_identical(paste(as.character(output$surv_ph_test_banner$html), collapse = ""), "")
   })
+})
+
+test_that("randomization_unit: the earlier spelling still works, with a warning (0.77.0)", {
+  ev <- survival_events(master_synthetic_data, volume_column = "Volume", volume_limit = 1000,
+                        cage_column = "Cage")
+  expect_warning(
+    a <- suppressMessages(aft_survival(ev, reference_group = "Vehicle", cage_column = "Cage",
+                                       randomisation_unit = "cage")),
+    "`randomisation_unit` is now spelled `randomization_unit`", fixed = TRUE)
+  expect_identical(a$randomization_unit, "cage")
+  expect_warning(
+    s <- suppressMessages(survival_statistics(ev, reference_group = "Vehicle",
+                                              randomisation_unit = "mouse", verbose = FALSE)),
+    "`randomisation_unit` is now spelled `randomization_unit`", fixed = TRUE)
+  expect_identical(s$randomization_unit, "mouse")
 })

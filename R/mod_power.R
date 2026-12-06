@@ -20,7 +20,7 @@ powerAnalysisUI <- function(id) {
                        label    = tagList("Analysis Mode", help_tip(paste(
                          "Analytic: a two-sample t-test for each treated-vs-control",
                          "comparison, from an effect size, in seconds. LMM Simulation: simulates whole growth studies",
-                         "and fits the Tumour Growth model to each, so it plans for the",
+                         "and fits the Tumor Growth model to each, so it plans for the",
                          "analysis you will run; it takes longer."))),
                        choices  = c("A priori \u2014 Analytic"      = "apriori_analytic",
                                     "A priori \u2014 LMM Simulation" = "apriori_lmm"),
@@ -52,7 +52,7 @@ powerAnalysisUI <- function(id) {
             conditionalPanel(ns = ns, condition = "input.pw_ap_es_mode == 'hazard_ratio'",
               textInput(ns("pw_ap_hr"),
                         tagList("Hazard ratios (comma-separated)", help_tip(paste(
-                          "Treated vs control, for the time to the event (usually the tumour",
+                          "Treated vs control, for the time to the event (usually the tumor",
                           "volume limit). 0.5 halves the hazard; below 1 means treatment delays",
                           "the event."))),
                         value = "0.3, 0.4, 0.5", placeholder = "e.g. 0.3, 0.5"),
@@ -91,10 +91,10 @@ powerAnalysisUI <- function(id) {
             radioButtons(ns("pw_ap_p_adjust"),
                          tagList("Multiplicity correction", help_tip(paste(
                            "Power is for each treated-vs-control comparison. A study with k",
-                           "groups makes k \u2212 1 of them. Dunnett, the Tumour Growth default,",
+                           "groups makes k \u2212 1 of them. Dunnett, the Tumor Growth default,",
                            "allows for their sharing a control and is slightly less",
                            "conservative than Bonferroni, which divides alpha among them."))),
-                         choices = c("Dunnett (vs control; the Tumour Growth default)" = "dunnett",
+                         choices = c("Dunnett (vs control; the Tumor Growth default)" = "dunnett",
                                      "Bonferroni over the comparisons" = "bonferroni",
                                      "None (unadjusted)" = "none"),
                          selected = "dunnett"),
@@ -283,7 +283,7 @@ powerAnalysisUI <- function(id) {
                   div(class = "panel-body",
 
                     h5(strong("Method")),
-                    p("Power is computed for one treated-vs-control comparison: a two-sample t-test (non-central t-distribution) with Cohen's d = \u0394 / SD_pooled. That is how these studies are analysed, as k \u2212 1 comparisons against the control arm."),
+                    p("Power is computed for one treated-vs-control comparison: a two-sample t-test (non-central t-distribution) with Cohen's d = \u0394 / SD_pooled. That is how these studies are analyzed, as k \u2212 1 comparisons against the control arm."),
                     tags$blockquote(
                       p(tags$b("Two groups:"), " one comparison at the chosen alpha."),
                       p(tags$b("Three or more groups:"), " each comparison is tested at alpha / (number of comparisons) under the default Bonferroni correction, so each treated arm that differs from control by d is detected with the reported power. ",
@@ -352,7 +352,7 @@ powerAnalysisUI <- function(id) {
                       tags$dt("Residual SD"),
                       tags$dd("Within-animal measurement noise (log scale)."),
                       tags$dt("Euthanasia volume limit"),
-                      tags$dd("Removes an animal's observations once its simulated volume crosses the limit, mimicking an IACUC removal. Leaving it blank assumes complete data and overstates power \u2014 about 6 points at 30 % attrition, 12 at 40 %. Realised attrition is reported with the results."),
+                      tags$dd("Removes an animal's observations once its simulated volume crosses the limit, mimicking an IACUC removal. Leaving it blank assumes complete data and overstates power \u2014 about 6 points at 30 % attrition, 12 at 40 %. Realized attrition is reported with the results."),
                       tags$dt("Simulations"),
                       tags$dd("Number of Monte Carlo draws. Use \u2265 1000 for publication-quality estimates; \u2264 500 for quick exploration. Power estimates are shown with \u00b11.96 \u00d7 SE uncertainty bands in the Power Curves tab.")
                     )
@@ -511,7 +511,7 @@ lmm_power_note <- function(st) {
   failed <- sum(st$N_Failed, na.rm = TRUE)
   tags$p(
     tags$strong("Power:"), " the chance that a given treated arm is significant against ",
-    "the control, using the tumour-growth analysis's test of growth rates (Satterthwaite t)",
+    "the control, using the tumor-growth analysis's test of growth rates (Satterthwaite t)",
     if (isTRUE(k > 2)) sprintf(" at \u03b1/(k\u22121) = %s for %d treated arms",
                                format(signif(st$Alpha_Per_Comparison[1], 3)), k - 1L),
     ". In the Scenario Table, ", tags$em("Power_Any"), " is the chance at least one arm ",
@@ -979,13 +979,13 @@ power_server <- function(id, rv) {
       lost <- max(att$Pct_Obs_Lost, na.rm = TRUE)
       if (!is.finite(lost) || lost <= 0) {
         tags$p(tags$span(class = "text-muted",
-          tags$strong("Dropout:"), " none modelled \u2014 every animal contributes ",
+          tags$strong("Dropout:"), " none modeled \u2014 every animal contributes ",
           "every timepoint. This is an upper bound on achievable power; a study ",
           "losing 30 % of its observations runs roughly 6 points lower. Set an ",
           "euthanasia volume limit to plan against your actual attrition."))
       } else {
         tags$p(
-          tags$strong("Dropout modelled:"), " ",
+          tags$strong("Dropout modeled:"), " ",
           sprintf("limit %s \u2014 %.1f %% of observations lost, %.1f %% of animals truncated.",
                   format(att$Dropout_Limit[1]), lost,
                   max(att$Pct_Mice_Truncated, na.rm = TRUE))

@@ -15,9 +15,10 @@ aft_survival(
   reference_group = NULL,
   distribution = c("auto", "weibull", "lognormal", "loglogistic"),
   p_adjust_method = c("holm", "bonferroni", "fdr", "none"),
-  randomisation_unit = c("mouse", "cage"),
+  randomization_unit = c("mouse", "cage"),
   conf_level = 0.95,
-  return_model = FALSE
+  return_model = FALSE,
+  randomisation_unit = NULL
 )
 }
 \arguments{
@@ -41,12 +42,15 @@ as the other analyses do.}
 \item{p_adjust_method}{Correction of the p-values over the arms compared
 with the reference: \code{"holm"}, \code{"bonferroni"}, \code{"fdr"} or \code{"none"}.}
 
-\item{randomisation_unit}{\code{"mouse"} (default) or \code{"cage"}; with \code{"cage"}
+\item{randomization_unit}{\code{"mouse"} (default) or \code{"cage"}; with \code{"cage"}
 the function warns that its p-values treat animals as independent.}
 
 \item{conf_level}{Level of the intervals.}
 
 \item{return_model}{Keep the \code{survreg} fit in \verb{$model}.}
+
+\item{randomisation_unit}{Deprecated: the earlier spelling of
+\code{randomization_unit}, still accepted with a warning.}
 }
 \value{
 A list of class \code{me_aft}:
@@ -88,7 +92,7 @@ censored): it is left out of the fit and reported with a note.
 \code{fitted_curves} holds each arm's fitted survival curve, to compare with
 the Kaplan-Meier curves.
 \item \strong{Animals are treated as independent.} When whole cages were
-randomised (\code{randomisation_unit = "cage"}) the p-values overstate the
+randomized (\code{randomization_unit = "cage"}) the p-values overstate the
 evidence; the function warns.
 }
 }

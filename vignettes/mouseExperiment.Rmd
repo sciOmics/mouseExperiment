@@ -32,7 +32,7 @@ table(m$Treatment)
 Six arms of 8 mice each sit in two cages per arm: a vehicle control, a Drug_A
 dose series (low, mid and high), Drug_B, and the combination of Drug_A Mid with
 Drug_B. Mice are measured every two days until day 26, or until they are removed
-at the tumour volume endpoint (`Survival_Censor = 1` on their last row).
+at the tumor volume endpoint (`Survival_Censor = 1` on their last row).
 
 # From a study file to volumes and study days
 
@@ -83,7 +83,7 @@ label_cages(cages)$Cage
 
 Once mice start leaving at the endpoint, late days compare survivors only. An
 arm is evaluable on a day while at least half of its enrolled animals, and at
-least three, are still on study. Endpoint-based summaries such as tumour growth
+least three, are still on study. Endpoint-based summaries such as tumor growth
 inhibition (TGI) and synergy use only those days.
 
 ```{r evaluable}
@@ -92,7 +92,7 @@ ev$rule
 ev$last_day
 ```
 
-# Tumour growth
+# Tumor growth
 
 ```{r growth-plot}
 plot_tumor_growth(m, necrotic_column = "Necrotic")
@@ -125,7 +125,7 @@ plot_caterpillar(tg$model, show_intercept = FALSE)
 
 `tumor_doubling_time()` reports doubling times per animal, and
 `trajectory_permutation_test()` gives a permutation test of whole trajectories
-at the declared unit of randomisation (`perm_spec(unit = "mouse")` or
+at the declared unit of randomization (`perm_spec(unit = "mouse")` or
 `"cage"`).
 
 # Drug synergy
@@ -172,8 +172,8 @@ Survival needs one row per animal, with its time and event.
 `survival_events()` makes it. It keys animals by arm, ID and cage, so ear tags
 reused in each arm stay apart, and an event is at the animal's first flagged
 day. With `volume_limit` instead of `event_column`, an event is the first day
-a tumour reached that volume. Here the unit of randomisation is the mouse.
-With `randomisation_unit = "cage"` the comparison becomes a cage-level
+a tumor reached that volume. Here the unit of randomization is the mouse.
+With `randomization_unit = "cage"` the comparison becomes a cage-level
 permutation log-rank test instead.
 
 ```{r survival}
@@ -189,12 +189,12 @@ surv$results
 
 Two arms (Drug_A High and the combination) have no events, so an ordinary Cox
 model has no finite estimate for them, as `firth_reason` says. The hazard
-ratios reported come from Firth's penalised likelihood
+ratios reported come from Firth's penalized likelihood
 (`method_used = "coxphf"`), which stays finite with zero events.
 
 # Body weight and the therapeutic window
 
-Body weight is modelled with the tumour's own mass subtracted
+Body weight is modeled with the tumor's own mass subtracted
 (`adjust_tumor_weight = TRUE`). That needs the volume units, so they are
 declared rather than guessed.
 
@@ -218,7 +218,7 @@ tw$window_table
 # Planning the next study
 
 ```{r power}
-# Animals per group for a standardised effect of 1.2, three groups
+# Animals per group for a standardized effect of 1.2, three groups
 apriori_power_analysis(effect_size = 1.2, n_groups = 3)
 ```
 
@@ -231,10 +231,10 @@ simulations in practice.
 `run_dashboard()` opens the same analyses in a browser, without code. Each tab's
 **Download Results** offers a ZIP of the tables, plots, diagnostics and data,
 an HTML report, and an R script that reruns the analysis with these functions.
-The script starts from the analysed data, or, with "Include my original file"
+The script starts from the analyzed data, or, with "Include my original file"
 ticked, from the file you uploaded: it replays the preparation above with the
 settings you chose, and stops unless the result is the data the dashboard
-analysed.
+analyzed.
 
 # Bayesian models
 

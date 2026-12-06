@@ -254,7 +254,7 @@ apply_exclusions <- function(df, animals = NULL, treatments = NULL, cages = NULL
 #' @param treatment_column,dose_column The treatment column, and the dose
 #'   column or NULL. With a dose, the arm is "Treatment Dose", as
 #'   [label_arms()] writes it.
-#' @return `df` with the cage column relabelled, as character. A missing cage
+#' @return `df` with the cage column relabeled, as character. A missing cage
 #'   stays missing.
 #' @export
 #' @examples
@@ -402,7 +402,7 @@ me_event_values <- function(x) {
 #' with `Time` and `Event` (1 = event, 0 = censored):
 #' * with `event_column`, an animal's event is at its first flagged day; an
 #'   animal flagged on every row is an event at its last day;
-#' * with `volume_limit`, an animal's event is the first day its tumour
+#' * with `volume_limit`, an animal's event is the first day its tumor
 #'   reached the limit, and an animal that never did is censored at its last
 #'   measurement.
 #'

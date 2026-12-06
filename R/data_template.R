@@ -14,14 +14,14 @@
 #' | `ID` | yes | The animal's identifier, the same on every row of that animal and different from every other animal's |
 #' | `Treatment` | yes | Its arm, spelled the same way on every row |
 #' | `Day` | yes, or `Date` | Study day of the measurement (0 = the first day of treatment) |
-#' | `Volume` | yes, or `Length` and `Width` | Tumour volume, mm3 |
+#' | `Volume` | yes, or `Length` and `Width` | Tumor volume, mm3 |
 #' | `Date` | | The measurement's date, YYYY-MM-DD |
 #' | `Length`, `Width` | | Caliper measurements, mm; the longer one is the length |
 #' | `Cage` | | The animal's cage |
 #' | `Dose` | | The dose, a number (0 for the vehicle) |
 #' | `Weight` | | Body weight, g, weighed on the day of the measurement |
 #' | `Sex` | | `F` or `M` |
-#' | `Necrotic` | | 1 when the tumour was necrotic at the measurement, else 0 |
+#' | `Necrotic` | | 1 when the tumor was necrotic at the measurement, else 0 |
 #' | `Survival_Censor` | | 1 on the last row of an animal removed at an endpoint, else 0 |
 #' | `Removal_Reason` | | Why the animal left the study, on its last row; empty on the others |
 #'
@@ -79,7 +79,7 @@ data_template <- function(file = NULL) {
                Necrotic = as.integer(v >= 1800),
                Survival_Censor = as.integer(removed & seq_along(keep) == length(keep)),
                Removal_Reason = ifelse(seq_along(keep) == length(keep),
-                                       if (removed) "Tumour volume limit" else "End of study",
+                                       if (removed) "Tumor volume limit" else "End of study",
                                        NA_character_),
                stringsAsFactors = FALSE)
   }))

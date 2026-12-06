@@ -57,9 +57,9 @@ random effects, \code{(Day|ID) + (1|cage)} for random slopes).
 The column is also used for composite mouse-key construction.}
 
 \item{dose_column}{Optional dose column. A treatment given at more than one
-dose is analysed as one arm per dose, labelled "\if{html}{\out{<treatment>}} \if{html}{\out{<dose>}}".}
+dose is analyzed as one arm per dose, labeled "\if{html}{\out{<treatment>}} \if{html}{\out{<dose>}}".}
 
-\item{transform}{Volume transformation applied before modelling:
+\item{transform}{Volume transformation applied before modeling:
 \code{"log"} (default, recommended for exponential growth),
 \code{"sqrt"}, or \code{"none"}.}
 
@@ -125,7 +125,7 @@ Only used when \code{prior_strength = "manual"}.}
 \item{include_cage_effect}{Logical. When \code{TRUE} (default) and
 \code{cage_column} is supplied, a cage random intercept is included in the
 random-effects structure. Set \code{FALSE} to use cage only for key
-construction without modelling it.}
+construction without modeling it.}
 
 \item{return_model}{Logical. Return the \code{brmsfit} object? Default
 \code{TRUE}. Set \code{FALSE} to reduce memory when only summaries are
@@ -177,7 +177,7 @@ day: subtract \code{day_offset} from a study
 day before predicting from it.}
 \item{\code{day_offset}}{The first study day, subtracted from the days
 before fitting, so the treatment main effects (and their prior) refer to
-the first study day, when the arms were randomised alike.}
+the first study day, when the arms were randomized alike.}
 \item{\code{model_type_used}}{Character \code{"bayes_tg"}.}
 \item{\code{transform_used}}{Transformation applied.}
 \item{\code{cage_rate_caveat}}{When each cage holds one arm: the statement
@@ -204,7 +204,7 @@ per fixed-effect parameter. Rhat > 1.01 is flagged as not converged.}
 or \code{NULL} when \code{plots = FALSE}.}
 \item{\code{posterior_dist_plot}}{Posterior density areas for treatment
 parameters (bayesplot), or \code{NULL} when \code{plots = FALSE}.}
-\item{\code{prior_posterior_plot}}{Density overlay of prior (grey) and
+\item{\code{prior_posterior_plot}}{Density overlay of prior (gray) and
 posterior (blue) for each treatment-effect coefficient. A vertical
 dashed line marks zero (no effect). Useful for assessing how much the
 data updated the prior. \code{NULL} when \code{plots = FALSE}.}
@@ -278,7 +278,7 @@ effects) reuses the compiled model and starts sampling at once; see \code{\link{
 ("there is 95 \% posterior probability the parameter lies in this
 interval"), unlike frequentist confidence intervals.
 \item Treatment effects and pairwise comparisons use estimated marginal
-means from \pkg{emmeans}, which draws from the posterior to marginalise.
+means from \pkg{emmeans}, which draws from the posterior to marginalize.
 Results may differ slightly across calls due to MCMC variability.
 }
 }
@@ -298,7 +298,7 @@ pipelines or for callers that prefer to render plots from the data
 using the package's \code{plot_*()} helpers (\code{\link{plot_auc}},
 \code{\link{plot_growth_rate}}, etc.) or their own renderers. The Shiny
 dashboard uses this pattern: it passes \code{plots = FALSE} and rebuilds
-every plot reactively from the data frames so user UI changes (colour,
+every plot reactively from the data frames so user UI changes (color,
 group order, …) take effect without re-running the analysis.
 }
 

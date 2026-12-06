@@ -423,7 +423,7 @@ evaluability_note <- function(ev, day = NULL, arms_label = "all arms") {
            if (last) paste0(", the last day on which ", arms_label, " are evaluable.")
            else paste0(", an evaluable day (the last is day ", format(ev$last_day), ")."))
   } else if (length(ev$days)) {
-    paste0("Analysed on every evaluable day: days ", format(min(ev$days)), "\u2013",
+    paste0("Analyzed on every evaluable day: days ", format(min(ev$days)), "\u2013",
            format(max(ev$days)), ".")
   } else "No day is evaluable."
   excl <- ev$excluded

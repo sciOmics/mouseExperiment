@@ -270,7 +270,7 @@ tox_window_plot <- function(twm, input, ordered_grps = NULL, text_size = 14) {
                                 "Bars: 95%% intervals. Dashed line: tolerability ",
                                 "threshold (%s%%)."), twm$endpoint_day, format(thr)),
       x = "Mean worst weight loss (% of each animal's baseline)",
-      y = "Tumour growth inhibition (%)", colour = "Treatment") +
+      y = "Tumor growth inhibition (%)", colour = "Treatment") +
     ggplot2::theme_classic(base_size = text_size)
   if (!is.null(colors)) p <- p + ggplot2::scale_colour_manual(values = colors)
   # R24.6: the Scaling section's "Y-axis from / to".

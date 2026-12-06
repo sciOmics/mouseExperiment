@@ -53,7 +53,7 @@ A list:
 }
 }
 \description{
-Looks through longitudinal tumour data for entries that are probably
+Looks through longitudinal tumor data for entries that are probably
 mistakes, entries worth a second look, and features of the design that
 change how the results read. Nothing is changed or removed: the result
 lists what was found, with each row's line in the file when \code{row_column}

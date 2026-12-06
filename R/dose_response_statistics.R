@@ -16,7 +16,7 @@
 #' @param id_column Column with individual mouse identifiers. Default: "ID".
 #' @param cage_column Optional cage column, part of the animal key (treatment +
 #'   ID + cage), so an ID reused across cages or arms is not one animal. NULL or absent means no cage information.
-#' @param endpoint_day Day to analyse. Default \code{NULL}: the last day on which
+#' @param endpoint_day Day to analyze. Default \code{NULL}: the last day on which
 #'   every dose group is evaluable (see \code{\link{evaluable_days}}). A day that
 #'   is not evaluable is an error. Before v0.26.0 the default was each animal's
 #'   own last observation.
@@ -43,14 +43,14 @@
 #'   \item{anova_model}{ANOVA model comparing dose groups}
 #'   \item{plots}{List of data visualizations}
 #'   \item{summary_table}{Data frame summarizing results for each dose level}
-#'   \item{endpoint_day}{The day analysed.}
+#'   \item{endpoint_day}{The day analyzed.}
 #'   \item{evaluability}{The evaluable-day record: rule, days, and the days and
 #'     dose groups it excluded.}
 #'   \item{tgi_table}{TGI per dose group at \code{endpoint_day}, from the
 #'     endpoint model shared with \code{analyze_drug_synergy()} and
 #'     \code{therapeutic_window_metric()}, with 95 % intervals from draws of
 #'     its fixed effects. \code{NULL} when the model cannot be fitted.}
-#'   \item{series}{The arms analysed: \code{control} and \code{treatments}.}
+#'   \item{series}{The arms analyzed: \code{control} and \code{treatments}.}
 #'   \item{statistics}{Among others, the EC50 of the fitted log-logistic curve:
 #'     \code{ec50} is the dose giving half of the fitted response range
 #'     (\code{drc::ED(model, 50)}), with \code{ec50_ci}, a 95 % interval

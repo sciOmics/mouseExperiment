@@ -607,9 +607,9 @@ tgs_compute_auc <- function(auc_df, id_column, treatment_column, cage_column,
 #'       effect.
 #'   }
 #'   The explicit options \code{"always_include"} (fixed), \code{"never_include"},
-#'   and \code{"as_random_effect"} are honoured where estimable and rejected
+#'   and \code{"as_random_effect"} are honored where estimable and rejected
 #'   where not. \code{"include_if_not_collinear"} is retained for backward
-#'   compatibility: it reproduces the pre-0.6.0 behaviour of dropping cage
+#'   compatibility: it reproduces the pre-0.6.0 behavior of dropping cage
 #'   whenever it is nested, which discards estimable cage variance.
 #'   The detected structure, the placement chosen, and the reason are returned
 #'   in \code{summary$model_specification}; the cage ICC is in
@@ -673,16 +673,16 @@ tgs_compute_auc <- function(auc_df, id_column, treatment_column, cage_column,
 #'   look like the declared units.
 #' @param zero_floor On the log scale, the value that replaces a zero (or
 #'   negative) volume, in the volume column's units. Default \code{NULL}: 2 mm3
-#'   (half a just-palpable 2 x 2 mm tumour, about 4 mm3), i.e. 0.002 cm3. It is
+#'   (half a just-palpable 2 x 2 mm tumor, about 4 mm3), i.e. 0.002 cm3. It is
 #'   reported as \code{zero_floor} in the result. Until v0.30.0 zeros became
 #'   half the smallest positive volume in the data, so one small reading in one
 #'   arm changed another arm's estimate.
 #' @param permutation_test Optional \code{\link{perm_spec}} object. When supplied
-#'   (and \code{model_type = "lme4"}), a randomisation test of the treatment x
+#'   (and \code{model_type = "lme4"}), a randomization test of the treatment x
 #'   time interaction is run and returned as \code{permutation_test}. Unlike the
 #'   model's own p-values it assumes neither the Kenward-Roger / Satterthwaite
 #'   denominator-df approximation nor normal random effects — but it is only valid
-#'   if \code{unit} matches how the study actually randomised, so the unit is an
+#'   if \code{unit} matches how the study actually randomized, so the unit is an
 #'   explicit choice rather than a default. See \code{\link{perm_spec}}.
 #'   With more than two arms each arm is also tested against
 #'   \code{reference_group}, Holm-adjusted, in \code{permutation_test$by_arm}
@@ -862,7 +862,7 @@ tumor_growth_statistics <- function(df,
   if (no_cage_mode) {
     cage_column <- ".cage_placeholder"
     df[[cage_column]] <- "1"
-    if (isTRUE(verbose)) message("No cage column provided: cage effects will not be analysed.")
+    if (isTRUE(verbose)) message("No cage column provided: cage effects will not be analyzed.")
   }
   
   # R20.30: dose_column changed nothing, and a treatment given at three doses
@@ -898,7 +898,7 @@ tumor_growth_statistics <- function(df,
   neg <- is.finite(df[[volume_column]]) & df[[volume_column]] < 0
   if (any(neg)) {
     warning("tumor_growth_statistics(): ", sum(neg), " volume(s) are negative (for example ",
-            format(df[[volume_column]][neg][1]), "); they are analysed as 0. Check them in the file.",
+            format(df[[volume_column]][neg][1]), "); they are analyzed as 0. Check them in the file.",
             call. = FALSE)
     df[[volume_column]][neg] <- 0
   }
@@ -978,7 +978,7 @@ tumor_growth_statistics <- function(df,
   if (any(dup)) {
     warning("tumor_growth_statistics(): ", sum(dup), " row(s) repeat an animal ",
             "and day already in the data (same treatment, ID and cage). They are ",
-            "analysed as separate measurements; average or remove them if they ",
+            "analyzed as separate measurements; average or remove them if they ",
             "are duplicates.", call. = FALSE)
   }
 
@@ -1364,14 +1364,14 @@ tumor_growth_statistics <- function(df,
     # showed "not available". Mirrors the analyze_body_weight pattern.
     rd <- if (include_diagnostics)
       build_residual_diagnostic_plots(model,
-                                      title_prefix = "Tumour growth LMM")
+                                      title_prefix = "Tumor growth LMM")
     else
       list(diag_qq_plot = NULL,
            diag_resid_fitted_plot = NULL,
            diag_scale_location_plot = NULL)
     diag_re_qq_plot <- if (include_diagnostics)
       build_random_effects_qq_plot(model, id_column,
-                                   title_prefix = "Tumour growth LMM")
+                                   title_prefix = "Tumor growth LMM")
     else NULL
     # CODE_REVIEW.md DIAGNOSTICS gap (13) — LMM influence diagnostics
     # (Cook's distance + DFBETAS). Refits the model leaving each observation

@@ -1,7 +1,7 @@
 #' Run the mouseExperiment dashboard
 #'
-#' Launch the interactive dashboard for mouse tumour-growth experiments: data
-#' upload, tumour growth, survival, toxicity, dose response, drug synergy and
+#' Launch the interactive dashboard for mouse tumor-growth experiments: data
+#' upload, tumor growth, survival, toxicity, dose response, drug synergy and
 #' power analysis, with downloadable results. The dashboard's own packages are
 #' Suggests; an interactive session offers to install any that are missing.
 #'

@@ -1,6 +1,6 @@
 #' A Priori Power Analysis via LMM Simulation (Option 3)
 #'
-#' Estimates prospective power by simulating longitudinal tumour-growth
+#' Estimates prospective power by simulating longitudinal tumor-growth
 #' datasets from user-supplied growth parameters, fitting the same linear
 #' mixed-effects model used by \code{tumor_growth_statistics()}, and
 #' recording the proportion of simulations where the Treatment × Day
@@ -74,7 +74,7 @@
 #'
 #' @section Dropout:
 #' By default every animal contributes every timepoint. Real studies do not work
-#' that way: animals are euthanised on an IACUC volume limit or for poor health,
+#' that way: animals are euthanized on an IACUC volume limit or for poor health,
 #' which removes late observations preferentially from the fastest-growing
 #' controls. Set \code{dropout_limit} to plan against your actual limit.
 #'
@@ -100,7 +100,7 @@
 #'   Power is computed for each value independently. Default \code{c(5, 8, 10, 12, 15)}.
 #' @param n_groups Integer ≥ 2. Number of treatment groups (default 2). With
 #'   more than 2, all non-control groups share the same \code{treatment_effect}.
-#' @param baseline_volume Numeric > 0. Geometric mean tumour volume at Day 0
+#' @param baseline_volume Numeric > 0. Geometric mean tumor volume at Day 0
 #'   in mm³ (default 100).
 #' @param baseline_sd Numeric \eqn{\ge} 0. Standard deviation (in mm^3) of the
 #'   raw-scale baseline volume across animals. Converted to a log-scale SD
@@ -119,7 +119,7 @@
 #' @param treatment_effect Numeric. Reduction in log-scale daily growth rate
 #'   for treated groups relative to control (default 0.04, which makes treated
 #'   tumors about 40% smaller than the control's at day 14; i.e. treated rate =
-#'   control_rate − treatment_effect). Positive values mean tumour suppression.
+#'   control_rate − treatment_effect). Positive values mean tumor suppression.
 #'   The defaults before 0.71.0 (0.15 and 0.10, a 75% smaller tumor at day
 #'   14, measured daily with little noise) gave 80% power at 5 animals per
 #'   arm, which few studies see.
@@ -137,7 +137,7 @@
 #'   \code{baseline_volume}) at which an animal is removed from study; all of its
 #'   observations from the first crossing onward are discarded, mimicking
 #'   euthanasia on an IACUC limit. \code{Inf} (the default) keeps the historical
-#'   complete-data behaviour. See the \emph{Dropout} section for what it costs to
+#'   complete-data behavior. See the \emph{Dropout} section for what it costs to
 #'   leave this at \code{Inf}.
 #' @param alpha Numeric vector of significance levels (default \code{c(0.05)}).
 #' @param n_simulations Integer. Number of simulated studies per N (default
@@ -165,7 +165,7 @@
 #'     observations and of animals lost to \code{dropout_limit}. All zero when
 #'     \code{dropout_limit = Inf}. Report this alongside the power estimate —
 #'     it is what tells a reviewer the number was planned against a realistic
-#'     study rather than an idealised one.}
+#'     study rather than an idealized one.}
 #' }
 #'
 #' @examples

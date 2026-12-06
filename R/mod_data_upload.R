@@ -383,7 +383,7 @@ data_upload_server <- function(id, rv) {
   output$volume_units_status <- renderUI({
     if (!is.null(input$volume_units)) return(NULL)
     tags$small(class = "text-danger", icon("exclamation-circle"),
-               " Not declared yet. The Toxicity tab's tumour-mass correction ",
+               " Not declared yet. The Toxicity tab's tumor-mass correction ",
                "needs it.")
   })
   
@@ -834,8 +834,8 @@ data_upload_server <- function(id, rv) {
       # Why each animal left, and what each reason means (R20-D.H).
       col_removal_reason = input$col_removal_reason %||% "",
       removal_reason_map = removal_reason_map(),
-      randomisation_unit = if (nzchar(input$col_cage %||% ""))
-                             input$randomisation_unit %||% "mouse" else "mouse",
+      randomization_unit = if (nzchar(input$col_cage %||% ""))
+                             input$randomization_unit %||% "mouse" else "mouse",
       # R22.3: "arm" when cages are numbered within each arm.
       cage_labels       = if (nzchar(input$col_cage %||% ""))
                             input$cage_labels %||% "study" else "study",

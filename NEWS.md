@@ -22,7 +22,8 @@ versions before it is in `CHANGELOG.md` on GitHub
 * **Survival.** `survival_statistics()` fits Kaplan-Meier curves and a Cox
   model, with Firth's penalized likelihood when an arm has no events, and
   permutation log-rank tests for small studies. `aft_survival()` fits
-  accelerated failure time models.
+  accelerated failure time models. Both take `randomization_unit`; the earlier
+  spelling, `randomisation_unit`, still works, with a warning.
 * **Dose response and combinations.** `dose_response_statistics()` fits
   log-logistic curves and reports the EC50 only where the doses determine it.
   `analyze_drug_synergy()` and `analyze_drug_synergy_over_time()` test Bliss

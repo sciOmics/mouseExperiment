@@ -58,7 +58,7 @@ frailty (\code{(1 | cage)}) is added to account for between-cage
 heterogeneity.}
 
 \item{dose_column}{Optional dose column. A treatment given at more than one
-dose is analysed as one arm per dose.}
+dose is analyzed as one arm per dose.}
 
 \item{family}{Parametric distribution for event times:
 \describe{
@@ -66,7 +66,7 @@ dose is analysed as one arm per dose.}
 decreasing, and constant hazards. Interpretable as both AFT (time
 ratio) and PH (hazard ratio).}
 \item{\code{"lognormal"}}{Log-normal AFT. Hazard rises then falls —
-biologically plausible for treated tumours.}
+biologically plausible for treated tumors.}
 }
 The exponential and gamma families were removed in v0.23.0: exponential is Weibull with shape fixed at 1, and
 gamma was the family most distorted by the shape prior.}
@@ -146,7 +146,7 @@ A named list:
 \code{return_model = FALSE}.}
 \item{\code{model_type_used}}{Character \code{"bayes_survival"}.}
 \item{\code{family_used}}{The parametric family fitted.}
-\item{\code{frailty_used}}{Logical — whether cage frailty was modelled.}
+\item{\code{frailty_used}}{Logical — whether cage frailty was modeled.}
 \item{\code{summary}}{Named list of analysis metadata.}
 \item{\code{treatment_effects}}{Data frame with columns \code{Group},
 \code{Time_Ratio}, \code{Lower_CrI}, \code{Upper_CrI}, \code{HR}
@@ -169,7 +169,7 @@ where neither measures the fit (\code{fit_checks_note} says so).}
 \code{NULL} when \code{plots = FALSE}.}
 \item{\code{posterior_dist_plot}}{Treatment-parameter posterior density
 areas (bayesplot), or \code{NULL} when \code{plots = FALSE}.}
-\item{\code{prior_posterior_plot}}{Density overlay of prior (grey) and
+\item{\code{prior_posterior_plot}}{Density overlay of prior (gray) and
 posterior (blue) for each treatment-effect coefficient. A vertical
 dashed line marks zero (no effect). \code{NULL} when
 \code{plots = FALSE}.}
@@ -200,7 +200,7 @@ common preclinical endpoint distributions.
 \section{Effect interpretation}{
 
 All families are fitted in the AFT (accelerated failure time)
-parameterisation via \pkg{brms}. Treatment coefficients are on the
+parameterization via \pkg{brms}. Treatment coefficients are on the
 log(mean survival time)
 scale; exponentiating gives \strong{time ratios} (TR): TR > 1 means the
 treated group survives longer. For the Weibull family the \strong{hazard

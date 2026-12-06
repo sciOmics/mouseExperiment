@@ -29,7 +29,7 @@ all_features_rv <- function() {
                     col_volume = "Volume", volume_method = "precalculated",
                     col_treatment = "Treatment", col_cage = "Cage",
                     col_weight = "Weight", control_group = "Vehicle",
-                    volume_units = "mm3", randomisation_unit = "mouse"))
+                    volume_units = "mm3", randomization_unit = "mouse"))
 }
 run_tg <- function(session, ...) {
   inputs <- utils::modifyList(list(tg_model_type = "lme4", tg_transform = "log",

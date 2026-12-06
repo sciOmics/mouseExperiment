@@ -74,9 +74,9 @@ build_residual_diagnostic_plots <- function(model, title_prefix = "Model") {
                              colour = "red") +
         compact_theme +
         ggplot2::labs(title = paste0(title_prefix, ": Q-Q of residuals"),
-                      subtitle = "Standardised; normal residuals follow the dashed line",
+                      subtitle = "Standardized; normal residuals follow the dashed line",
                       x = "Theoretical Quantiles",
-                      y = "Standardised Residual Quantiles")
+                      y = "Standardized Residual Quantiles")
     }
 
     rf_df <- data.frame(Fitted = fit_vec, Residuals = resid_vec)
@@ -168,9 +168,9 @@ build_random_effects_qq_plot <- function(model,
         plot.subtitle = ggplot2::element_text(size = 9),
         plot.margin = ggplot2::margin(4, 6, 4, 6)) +
       ggplot2::labs(title = paste0(title_prefix, ": Q-Q of random effects"),
-                    subtitle = paste0("Grouping: ", grp, "; standardised"),
+                    subtitle = paste0("Grouping: ", grp, "; standardized"),
                     x = "Theoretical Quantiles",
-                    y = "Standardised BLUP Quantiles")
+                    y = "Standardized BLUP Quantiles")
     if (length(unique(long$component)) > 1L) {
       p <- p + ggplot2::facet_wrap(~ component, scales = "free")
     }

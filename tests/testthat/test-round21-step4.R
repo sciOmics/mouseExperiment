@@ -33,7 +33,7 @@ combo_rv <- function() {
                     col_length = "Length", col_width = "Width",
                     volume_formula = "modified_ellipsoid",
                     control_group = "Control", volume_units = "mm3",
-                    randomisation_unit = "mouse"))
+                    randomization_unit = "mouse"))
 }
 
 master_rv <- function(...) {
@@ -44,7 +44,7 @@ master_rv <- function(...) {
       col_id = "ID", col_day = "Day", time_method = "day", col_volume = "Volume",
       volume_method = "precalculated", col_treatment = "Treatment", col_cage = "Cage",
       col_weight = "Weight", col_dose = "Dose", col_survival_event = "Survival_Censor",
-      control_group = "Vehicle", volume_units = "mm3", randomisation_unit = "mouse"),
+      control_group = "Vehicle", volume_units = "mm3", randomization_unit = "mouse"),
       list(...)))
 }
 
@@ -92,7 +92,7 @@ test_that("R20.D37: the Synergy TGI plot draws the backend's TGIs, not a re-deri
     a <- long[long$Treatment == "aPD1", ]
     expect_equal(a$mean_tgi, ss$TGI_Drug_A)
     expect_equal(a$lo, ss$TGI_Drug_A_Lower)
-    expect_match(html_of(output$syn_evaluability_note), "Analysed on every evaluable day")
+    expect_match(html_of(output$syn_evaluability_note), "Analyzed on every evaluable day")
   }))
 })
 

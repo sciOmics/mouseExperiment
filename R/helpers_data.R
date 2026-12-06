@@ -352,7 +352,7 @@ guess_dose_series <- function(data, tx_col, dose_col, arms) {
 #' @keywords internal
 #' @noRd
 removal_reason_categories <- c(
-  "Tumour volume limit"           = "limit",
+  "Tumor volume limit"           = "limit",
   "Death or moribund"             = "death",
   "Weight loss or body condition" = "weight",
   "Planned end or data cut"       = "planned",
@@ -575,7 +575,7 @@ detect_date_format <- function(data, date_column, reference_date,
            "numbers. Format the column as dates in Excel and save the file again, ",
            "or map a Day column instead.", call. = FALSE)
     }
-    stop("None of the values in ", what, " is a recognised date",
+    stop("None of the values in ", what, " is a recognized date",
          if (length(ex)) paste0(" (for example '", ex, "')"), ". Use ",
          "YYYY-MM-DD, DD/MM/YYYY or MM/DD/YYYY, or map a Day column instead.",
          call. = FALSE)
@@ -597,7 +597,7 @@ detect_date_format <- function(data, date_column, reference_date,
   ref_raw <- trimws(reference_date)
   rm <- .match_date_layouts(ref_raw)
   bad_ref <- function() stop(
-    "Reference date '", ref_raw, "' is not a recognised date. Enter it as ",
+    "Reference date '", ref_raw, "' is not a recognized date. Enter it as ",
     "YYYY-MM-DD, for example 2025-03-24.", call. = FALSE)
   ref_layout <- if (is.na(rm$layout)) "none" else rm$layout
   ref <- switch(ref_layout,
@@ -1264,7 +1264,7 @@ drilldown_plot <- function(data, rates, rows, id_col, tx_col, time_col, vol_col,
     ggplot2::labs(
       title = if (single) paste("Drill-down:", levels(animals$Animal)) else
         sprintf("Drill-down: %d animals", nlevels(animals$Animal)),
-      subtitle = paste0("Growth rate in log volume per day. Grey dashed = the arm's mean.",
+      subtitle = paste0("Growth rate in log volume per day. Gray dashed = the arm's mean.",
                         if (dropped) sprintf(" The first %d selected are shown (%d more not drawn).",
                                              max_animals, dropped)),
       x = time_col, y = vol_col, colour = NULL) +
@@ -1273,7 +1273,7 @@ drilldown_plot <- function(data, rates, rows, id_col, tx_col, time_col, vol_col,
   if (length(arms) > 1L) p <- p + ggplot2::facet_wrap(~ Arm)
   if (single) p <- p + ggplot2::theme(legend.position = "none") +
     ggplot2::labs(subtitle = sprintf(
-      "Growth rate %.4f log volume per day (%.2fx daily fold change). Grey dashed = the arm's mean.",
+      "Growth rate %.4f log volume per day (%.2fx daily fold change). Gray dashed = the arm's mean.",
       rates$growth_rate[rows[1]], exp(rates$growth_rate[rows[1]])))
   p
 }

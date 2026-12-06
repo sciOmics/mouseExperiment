@@ -22,7 +22,7 @@ test_that("R20.46: the control is recognised by name, and inside longer names", 
 })
 
 test_that("R20.46: no recognisable control, or an unknown reference, stops", {
-  expect_error(me_resolve_reference(c("A", "B")), "no control arm recognised")
+  expect_error(me_resolve_reference(c("A", "B")), "no control arm recognized")
   expect_error(me_resolve_reference(c("Vehicle", "A"), "vehicle"),
                "is not one of the treatment arms")
 })
@@ -148,7 +148,7 @@ test_that("R20.25: a request that cannot be honoured is refused out loud", {
   out <- with_warnings(tumor_growth_statistics(d, reference_group = "Vehicle",
                          handle_cage_effects = "as_random_effect", plots = FALSE,
                          include_diagnostics = FALSE))
-  expect_true(any(grepl("'as_random_effect' cannot be honoured", out$warnings)))
+  expect_true(any(grepl("'as_random_effect' cannot be honored", out$warnings)))
   expect_false(has_cage_term(out$value))
 })
 

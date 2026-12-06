@@ -38,7 +38,7 @@ all_features_rv <- function() {
                     col_volume = "Volume", volume_method = "precalculated",
                     col_treatment = "Treatment", col_cage = "Cage",
                     col_weight = "Weight", control_group = "Vehicle",
-                    volume_units = "mm3", randomisation_unit = "mouse"))
+                    volume_units = "mm3", randomization_unit = "mouse"))
 }
 
 test_that("R20.D6: a worker task brings its warnings back with the value", {
@@ -103,7 +103,7 @@ test_that("R20.D6: the randomisation test runs on the worker after the fit is sh
     pt <- rv$tg_results$permutation_test
     expect_true(is.numeric(pt$p_value))
     expect_null(rv$tg_perm_status)
-    expect_match(paste(output$tg_perm_test_ui$html, collapse = " "), "Randomisation p =")
+    expect_match(paste(output$tg_perm_test_ui$html, collapse = " "), "Randomization p =")
   }))
 })
 

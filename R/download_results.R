@@ -64,9 +64,9 @@ download_results_ui <- function(ns, prefix, upload = TRUE) {
       "Include my original file, so the R script starts from it",
       help_tip(paste(
         "The ZIP then holds the file you uploaded, as it was, and the R script rebuilds",
-        "the analysed data from it with the package's preparation functions: your",
+        "the analyzed data from it with the package's preparation functions: your",
         "exclusions, the study days, the volumes and the arm labels. It checks the result",
-        "against the data the dashboard analysed before running the analysis. The file",
+        "against the data the dashboard analyzed before running the analysis. The file",
         "includes any animals you excluded and columns no analysis uses."))),
       value = FALSE),
     fluidRow(

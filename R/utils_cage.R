@@ -206,7 +206,7 @@ resolve_cage_handling <- function(cage_info, handle_cage_effects,
       # is in a single cage. There the cage variance is not identifiable apart
       # from treatment, and fitting (1|cage) fails outright, so the request
       # cannot be honoured; say so rather than drop it quietly.
-      warning("handle_cage_effects = 'as_random_effect' cannot be honoured: ",
+      warning("handle_cage_effects = 'as_random_effect' cannot be honored: ",
               "every arm is housed in a single cage, so a cage variance cannot ",
               "be estimated apart from treatment. Cage is omitted.", call. = FALSE)
       list(fixed = FALSE, random = FALSE,

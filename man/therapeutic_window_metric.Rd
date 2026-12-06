@@ -48,8 +48,8 @@ composite mouse key so reused IDs across cages are not collapsed.}
 Required when \code{adjust_tumor_weight = TRUE} and a volume column is used,
 because volume is converted to mass and subtracted from body weight: the
 wrong unit scales that correction by 1000. Units were inferred from the data
-before v0.25.0, which read small-tumour mm3 studies as cm3; the data are now only checked against the declared unit, with a
-warning on disagreement and an error when the implied tumour mass exceeds
+before v0.25.0, which read small-tumor mm3 studies as cm3; the data are now only checked against the declared unit, with a
+warning on disagreement and an error when the implied tumor mass exceeds
 half the body weight.}
 
 \item{reference_group}{Name of the control/reference group.}
@@ -67,7 +67,7 @@ v0.26.0 the default was the last observed day.}
 \code{"model"} (default) takes each arm's geometric mean at
 \code{endpoint_day} from a mixed model of log volume fitted to every
 observation (natural spline in time per arm, per-animal random slopes),
-the same TGI as \code{\link{analyze_drug_synergy}}, so animals euthanised
+the same TGI as \code{\link{analyze_drug_synergy}}, so animals euthanized
 earlier still contribute;
 \code{"last_obs"} uses each animal's own last observation at or before the
 endpoint day; \code{"survivors"} reproduces the pre-0.8.0 raw mean among
@@ -113,7 +113,7 @@ it excluded), the endpoint model, and the animals on study per arm.}
 }
 }
 \description{
-Reports two quantities per arm, each with a 95\% interval: tumour growth
+Reports two quantities per arm, each with a 95\% interval: tumor growth
 inhibition (TGI) at the evaluation day, and the worst body-weight loss,
 measured in each animal from its own baseline and averaged over the arm's
 animals. A tolerability flag compares the weight-loss interval with a

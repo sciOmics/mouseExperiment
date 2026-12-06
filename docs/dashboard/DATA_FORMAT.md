@@ -72,7 +72,7 @@ The Data Upload tab maps columns interactively, so the column names in your file
 
 ### The data template
 
-The Data tab's **Download data template** (or `data_template()` in R, since v0.64.0) gives a CSV with every column the dashboard reads, named so that each is detected, filled in for eight example animals: `ID`, `Treatment`, `Day`, `Volume` (the required columns, first), then `Date`, `Length`, `Width`, `Cage`, `Dose`, `Weight`, `Sex`, `Necrotic`, `Survival_Censor` and `Removal_Reason`. Delete the columns a study does not record. Help, "Collecting and recording data", has the practices that keep a study's records analysable (CODE_REVIEW.md R24.7, issue #51).
+The Data tab's **Download data template** (or `data_template()` in R, since v0.64.0) gives a CSV with every column the dashboard reads, named so that each is detected, filled in for eight example animals: `ID`, `Treatment`, `Day`, `Volume` (the required columns, first), then `Date`, `Length`, `Width`, `Cage`, `Dose`, `Weight`, `Sex`, `Necrotic`, `Survival_Censor` and `Removal_Reason`. Delete the columns a study does not record. Help, "Collecting and recording data", has the practices that keep a study's records analyzable (CODE_REVIEW.md R24.7, issue #51).
 
 ### Example minimal valid input
 
@@ -158,13 +158,13 @@ The Study Design panel below the column mapping holds the settings every tab use
 
 | Setting | What it does |
 |---|---|
-| **Tumour volume units** (mm³ / cm³) | The units of the volume column, or of the volume calculated from length and width (millimetres give mm³). The Toxicity tab's tumour-mass correction needs them and will not run while they are undeclared. The demos, and uploads whose volume is calculated, start at mm³. An upload with a volume column starts undeclared. |
-| **Control group** | The reference arm for every comparison. With a dose column mapped, Tumour Growth, Survival and Synergy label arms "Treatment Dose", and the control maps to its own dose label (e.g. "Vehicle 0"). Each tab states the reference it used. If the control is excluded by the subset filter, the tab says which group stands in for it. |
-| **Treatment was assigned to** (individual animals / whole cages) | Shown when a cage column is mapped. "Whole cages" makes Survival compare arms by a cage-level permutation log-rank and makes the tumour-growth randomisation test permute cages. With 2 cages per arm no p-value can fall below 1/3, and with 3 below 0.1. |
+| **Tumor volume units** (mm³ / cm³) | The units of the volume column, or of the volume calculated from length and width (millimetres give mm³). The Toxicity tab's tumor-mass correction needs them and will not run while they are undeclared. The demos, and uploads whose volume is calculated, start at mm³. An upload with a volume column starts undeclared. |
+| **Control group** | The reference arm for every comparison. With a dose column mapped, Tumor Growth, Survival and Synergy label arms "Treatment Dose", and the control maps to its own dose label (e.g. "Vehicle 0"). Each tab states the reference it used. If the control is excluded by the subset filter, the tab says which group stands in for it. |
+| **Treatment was assigned to** (individual animals / whole cages) | Shown when a cage column is mapped. "Whole cages" makes Survival compare arms by a cage-level permutation log-rank and makes the tumor-growth randomization test permute cages. With 2 cages per arm no p-value can fall below 1/3, and with 3 below 0.1. |
 
-**Evaluable days.** An arm is evaluable on a day when at least 50 % of its enrolled animals, and at least 3, are still on study (measured on that day or later; maintainer decision R20-K). Synergy, the therapeutic window, dose-response and the tumour-growth AUC use only days on which every arm they compare is evaluable. By default they use the last such day, and their day selectors list only evaluable days. Each result names the day it used and lists the days and arms the rule excluded. The rule is fixed, not a setting; the panel states it.
+**Evaluable days.** An arm is evaluable on a day when at least 50 % of its enrolled animals, and at least 3, are still on study (measured on that day or later; maintainer decision R20-K). Synergy, the therapeutic window, dose-response and the tumor-growth AUC use only days on which every arm they compare is evaluable. By default they use the last such day, and their day selectors list only evaluable days. Each result names the day it used and lists the days and arms the rule excluded. The rule is fixed, not a setting; the panel states it.
 
-**One animal, one key.** Everywhere the dashboard identifies an animal (survival records, the subset filter, the tumour-growth drill-down), it uses treatment + ID + cage. An ear tag reused in another arm or cage is therefore a different animal.
+**One animal, one key.** Everywhere the dashboard identifies an animal (survival records, the subset filter, the tumor-growth drill-down), it uses treatment + ID + cage. An ear tag reused in another arm or cage is therefore a different animal.
 
 ### Cage assignment
 
@@ -180,7 +180,7 @@ Cage should be constant per animal across all timepoints. An animal recorded in 
 |---|---|
 | ID | `id`, `mouse id`, `animal id`, `mouse`, `animal`, `subject`, `subject id`, `mouse tag`, `ear tag`, `tag` |
 | Day | `day`, `days`, `study day`, `time`, `timepoint`, `day number` |
-| Volume | `volume`, `tumor volume`, `tumour volume`, `tv` |
+| Volume | `volume`, `tumor volume`, `tumor volume`, `tv` |
 | Length | `length`, `tumor length` |
 | Width | `width`, `tumor width` |
 | Treatment | `treatment`, `group`, `treatment group`, `arm`, `treatment arm` |

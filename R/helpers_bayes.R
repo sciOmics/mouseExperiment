@@ -51,7 +51,7 @@ bayes_diagnostics_help <- function() {
               "Below 0.3 it explored the tails poorly, and variance parameters and the ends of ",
               "credible intervals may be unreliable. The remedies are those for divergences."),
       tags$dt("Bayes R\u00b2"),
-      tags$dd("The share of the variation in the modelled values that the model explains, with its ",
+      tags$dd("The share of the variation in the modeled values that the model explains, with its ",
               "credible interval. It includes the random effects, so differences between animals ",
               "count as explained. It describes fit; it is not a test of the treatment."),
       tags$dt("PPC coverage"),
@@ -79,7 +79,7 @@ bayes_diagnostics_help <- function() {
 # read it, beside the table. `scale` names the scale of the coefficients.
 posterior_summary_help <- function(scale = NULL) {
   tab_info(
-    strong("Posterior summary: "), "each model parameter's posterior distribution, summarised",
+    strong("Posterior summary: "), "each model parameter's posterior distribution, summarized",
     if (!is.null(scale)) paste0(" (coefficients on the ", scale, " scale)"), ".",
     tags$ul(
       tags$li(strong("Parameter / Term"), " \u2014 the model coefficient, and what it measures in the study's own terms."),

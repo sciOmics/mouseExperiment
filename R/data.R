@@ -18,9 +18,9 @@
 #'     cage, so an animal is identified by treatment, cage and ID together.}
 #'   \item{Treatment}{"Control", "aPD1", "HDACi" or "HDACi + PD1"; 8 animals each.}
 #'   \item{Length, Width}{Caliper measurements (mm). 0 means no palpable
-#'     tumour yet. Volume comes from [calculate_volume()].}
+#'     tumor yet. Volume comes from [calculate_volume()].}
 #'   \item{Survival_Censor}{1 on the last row of an animal removed at the
-#'     tumour endpoint, otherwise 0.}
+#'     tumor endpoint, otherwise 0.}
 #' }
 #' @source Synthetic; `data-raw/combo_treatment_synthetic_data.csv`.
 #' @seealso [master_synthetic_data], which has every column the package uses.
@@ -45,9 +45,9 @@
 #'   \item{Treatment}{"Control" or "HDACi".}
 #'   \item{Dose}{0 for Control; 10, 50 or 100 for HDACi.}
 #'   \item{Length, Width}{Caliper measurements (mm); 0 means no palpable
-#'     tumour yet.}
+#'     tumor yet.}
 #'   \item{Survival_Censor}{1 on the last row of an animal removed at the
-#'     tumour endpoint, otherwise 0.}
+#'     tumor endpoint, otherwise 0.}
 #' }
 #' @source Synthetic; `data-raw/dose_levels_synthetic_data.csv`.
 #' @examples
@@ -144,7 +144,7 @@
 
 #' Body-weight synthetic data
 #'
-#' Tumour volumes with body weights, for the toxicity functions
+#' Tumor volumes with body weights, for the toxicity functions
 #' ([analyze_body_weight()], [weight_loss_threshold()],
 #' [therapeutic_window_metric()]). The column names contain spaces, as
 #' exported spreadsheets often do. It is the dashboard's "Weight" demo.
@@ -154,13 +154,13 @@
 #' humane endpoint requires; Drug B loses about 8 % and Drug A about 3 %.
 #' `data-raw/weight_demo_toxicity.R` sets the drug arms' weights.
 #'
-#' Since 0.60.0 the tumour volumes start at about 100 mm3 and DMSO's reach
+#' Since 0.60.0 the tumor volumes start at about 100 mm3 and DMSO's reach
 #' about 1,200 by 15 March; they started at 0.6 mm3,
 #' which no study does, and the analyses warned that they sat at the zero
 #' floor. `data-raw/weight_demo_volumes.R` rescaled them.
 #'
-#' Since 0.65.0 each tumour grows at its own rate, the animals of an arm
-#' differing by about 12 %; every tumour in an arm had
+#' Since 0.65.0 each tumor grows at its own rate, the animals of an arm
+#' differing by about 12 %; every tumor in an arm had
 #' grown at the same rate, to within 1 %. `data-raw/weight_demo_growth.R` sets
 #' the rates.
 #'
@@ -172,7 +172,7 @@
 #'     repeated in every arm, so an animal is identified by treatment and ear
 #'     tag together.}
 #'   \item{Treatment}{"DMSO", "Drug A", "Drug B" or "Drug A + B".}
-#'   \item{Tumor Volume}{Tumour volume (mm³), already calculated.}
+#'   \item{Tumor Volume}{Tumor volume (mm³), already calculated.}
 #'   \item{Mouse Weight}{Body weight (g).}
 #' }
 #' @source Synthetic; `data-raw/weight_synthetic_data.csv`.

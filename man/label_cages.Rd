@@ -21,7 +21,7 @@ column or NULL. With a dose, the arm is "Treatment Dose", as
 \code{\link[=label_arms]{label_arms()}} writes it.}
 }
 \value{
-\code{df} with the cage column relabelled, as character. A missing cage
+\code{df} with the cage column relabeled, as character. A missing cage
 stays missing.
 }
 \description{

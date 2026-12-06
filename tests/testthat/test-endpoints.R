@@ -127,7 +127,7 @@ test_that("F2/R23.2/R24.5: a growth-delay run shows and downloads both tables; i
     settings = list(col_id = "ID", col_day = "Day", time_method = "day", col_volume = "Volume",
                     volume_method = "precalculated", col_treatment = "Treatment", col_cage = "Cage",
                     col_dose = "", control_group = "Vehicle", volume_units = "mm3",
-                    randomisation_unit = "mouse"))
+                    randomization_unit = "mouse"))
   suppressWarnings(shiny::testServer(g("tumor_growth_server"), args = list(rv = rv), {
     # R24.5: an analysis type of its own, run with Run Analysis.
     session$setInputs(tg_model_type = "delay", tg_delay_volume = 1000, tg_delay_n_boot = 100,

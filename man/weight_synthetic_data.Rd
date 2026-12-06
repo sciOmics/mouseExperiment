@@ -13,7 +13,7 @@ Convert with \code{\link[=calculate_dates]{calculate_dates()}}, start date "Marc
 repeated in every arm, so an animal is identified by treatment and ear
 tag together.}
 \item{Treatment}{"DMSO", "Drug A", "Drug B" or "Drug A + B".}
-\item{Tumor Volume}{Tumour volume (mm³), already calculated.}
+\item{Tumor Volume}{Tumor volume (mm³), already calculated.}
 \item{Mouse Weight}{Body weight (g).}
 }
 }
@@ -24,7 +24,7 @@ Synthetic; \code{data-raw/weight_synthetic_data.csv}.
 weight_synthetic_data
 }
 \description{
-Tumour volumes with body weights, for the toxicity functions
+Tumor volumes with body weights, for the toxicity functions
 (\code{\link[=analyze_body_weight]{analyze_body_weight()}}, \code{\link[=weight_loss_threshold]{weight_loss_threshold()}},
 \code{\link[=therapeutic_window_metric]{therapeutic_window_metric()}}). The column names contain spaces, as
 exported spreadsheets often do. It is the dashboard's "Weight" demo.
@@ -35,13 +35,13 @@ weight loss, two of them by 11 March, after which they have no rows, as a
 humane endpoint requires; Drug B loses about 8 \% and Drug A about 3 \%.
 \code{data-raw/weight_demo_toxicity.R} sets the drug arms' weights.
 
-Since 0.60.0 the tumour volumes start at about 100 mm3 and DMSO's reach
+Since 0.60.0 the tumor volumes start at about 100 mm3 and DMSO's reach
 about 1,200 by 15 March; they started at 0.6 mm3,
 which no study does, and the analyses warned that they sat at the zero
 floor. \code{data-raw/weight_demo_volumes.R} rescaled them.
 
-Since 0.65.0 each tumour grows at its own rate, the animals of an arm
-differing by about 12 \%; every tumour in an arm had
+Since 0.65.0 each tumor grows at its own rate, the animals of an arm
+differing by about 12 \%; every tumor in an arm had
 grown at the same rate, to within 1 \%. \code{data-raw/weight_demo_growth.R} sets
 the rates.
 }

@@ -7,19 +7,19 @@
 perm_spec(unit = c("mouse", "cage"), n_perm = 999L, seed = NULL, by_arm = TRUE)
 }
 \arguments{
-\item{unit}{The unit of randomisation — \strong{what was actually randomised to
+\item{unit}{The unit of randomization — \strong{what was actually randomized to
 treatment}, not what is convenient to permute.
 \describe{
 \item{\code{"mouse"}}{(default) Individual animals were assigned to treatment.
-Whole mouse trajectories are relabelled. This is the common case.}
+Whole mouse trajectories are relabeled. This is the common case.}
 \item{\code{"cage"}}{Cages were assigned to treatment, so every animal in a cage
 shares its label and moves with it. Requires cage to be nested within
 treatment; a crossed design cannot be permuted at cage level and is
 rejected.}
 }
 Getting this wrong invalidates the test. If mice were individually
-randomised and then re-housed by group, the unit is \code{"mouse"} and cage is a
-post-randomisation variable.}
+randomized and then re-housed by group, the unit is \code{"mouse"} and cage is a
+post-randomization variable.}
 
 \item{n_perm}{Number of label permutations. Each one refits the mixed model, so
 cost scales linearly; 999 is a reasonable default and 199 is enough for a

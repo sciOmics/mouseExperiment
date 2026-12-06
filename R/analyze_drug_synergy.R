@@ -74,7 +74,7 @@
 #' itself it predicts twice the fractional effect, so an agent at FE = 0.5 should
 #' reach 100 percent inhibition, and when it does not the method calls the drug
 #' antagonistic with itself. Across the (FE_A, FE_B) grid with the combination
-#' set to exactly Bliss-additive, 42 percent of cells were labelled antagonistic
+#' set to exactly Bliss-additive, 42 percent of cells were labeled antagonistic
 #' and none synergistic. For a real Loewe analysis collect per-agent
 #' dose-response curves and use \code{drc::isobole()}.
 #'
@@ -98,7 +98,7 @@
 #' has no interval. \code{verdict_rule} states the rule used. Before v0.27.0
 #' the bands were asymmetric: any positive excess was "Synergy" but negative
 #' excesses down to -0.1 were "Additivity", so a Bliss-additive combination
-#' was labelled synergistic in about half of simulated studies.
+#' was labeled synergistic in about half of simulated studies.
 #'
 #' @examples
 #' m <- master_synthetic_data
@@ -120,10 +120,10 @@
 #'   obtained: "model" (default: each arm's geometric mean from a mixed model
 #'   of log volume fitted to every observation, with a natural spline in time
 #'   per arm and per-animal random slopes), "last_obs", or "survivors"
-#'   (pre-0.8.0 behaviour; conditions on survival and understates TGI).
+#'   (pre-0.8.0 behavior; conditions on survival and understates TGI).
 #' @param additivity_margin Numeric. Used only when there is no interval
 #'   (\code{n_boot = 0}): a Bliss excess within this distance of zero is
-#'   labelled additive. Default 0.1, a convention rather than a derived
+#'   labeled additive. Default 0.1, a convention rather than a derived
 #'   quantity. It replaces \code{strong_synergy_delta} (v0.27.0), which set the
 #'   "Strong Synergy" label; that label was removed with the asymmetric bands.
 #' @param n_boot Integer >= 0. Number of draws behind the 95 % intervals in
@@ -516,9 +516,9 @@ synergy_model_diagnostics <- function(em, arms, t) {
       ggplot2::geom_abline(intercept = 0, slope = 1, colour = "red", linetype = "dashed") +
       ggplot2::facet_wrap(~ group) +
       ggplot2::theme_classic() +
-      ggplot2::labs(title = "Endpoint model residuals by arm (standardised)",
+      ggplot2::labs(title = "Endpoint model residuals by arm (standardized)",
                     subtitle = "Points near the line: the log-normal model fits",
-                    x = "Theoretical quantiles", y = "Standardised residuals")
+                    x = "Theoretical quantiles", y = "Standardized residuals")
   }, error = function(e) NULL)
   fit <- tryCatch({
     grid <- seq(em$day_range[1], t, length.out = 60L)

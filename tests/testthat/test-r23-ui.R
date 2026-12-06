@@ -26,7 +26,7 @@ tg_rv <- function() {
     settings = list(col_id = "ID", col_day = "Day", time_method = "day", col_volume = "Volume",
                     volume_method = "precalculated", col_treatment = "Treatment", col_cage = "Cage",
                     col_dose = "", control_group = "Vehicle", volume_units = "mm3",
-                    randomisation_unit = "mouse"))
+                    randomization_unit = "mouse"))
 }
 
 # ---- R23.13: one tab order -------------------------------------------------------------------
@@ -160,7 +160,7 @@ test_that("R23.16/R23.17: no simulation figures in the tooltip; the shading has 
                     time_method = "from_date", col_date_for_day = "Date", reference_date = "2025-03-24",
                     date_order = "auto", volume_method = "calculate", col_length = "Length",
                     col_width = "Width", volume_formula = "modified_ellipsoid", control_group = "Control",
-                    volume_units = "mm3", randomisation_unit = "mouse"))
+                    volume_units = "mm3", randomization_unit = "mouse"))
   suppressWarnings(shiny::testServer(g("synergy_server"), args = list(rv = rv), {
     session$setInputs(syn_drug_a = "aPD1", syn_drug_b = "HDACi", syn_combo = "HDACi + PD1",
                       syn_time_point = "all", syn_endpoint_method = "model", syn_n_boot = 0,
@@ -192,7 +192,7 @@ test_that("R23.18/R23.19: no covariate by default, no Tumor Volume while mass is
     settings = list(col_id = "ID", col_day = "Day", time_method = "day", col_volume = "Volume",
                     volume_method = "precalculated", col_treatment = "Treatment", col_cage = "Cage",
                     col_weight = "Weight", control_group = "Vehicle", volume_units = "mm3",
-                    randomisation_unit = "mouse"))
+                    randomization_unit = "mouse"))
   shiny::isolate(g("ensure_preprocessed")(rv))
   shiny::testServer(g("toxicity_server"), args = list(rv = rv), {
     session$setInputs(tox_model_type = "bw", tox_adjust_tumor = TRUE)

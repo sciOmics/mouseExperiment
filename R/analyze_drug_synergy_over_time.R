@@ -39,7 +39,7 @@
 #'     day, so Bliss does not apply; named \code{Evaluable} before v0.26.0).}
 #'   \item{evaluability}{The evaluable-day record: only days on which all four
 #'     arms have at least 50 % of their enrolled animals, and at least 3, on
-#'     study are analysed; the others are listed in \code{excluded} with the
+#'     study are analyzed; the others are listed in \code{excluded} with the
 #'     arms that failed.}
 #'   \item{peak_bliss_synergy}{The row of \code{synergy_summary} with the largest
 #'     Bliss difference among the days whose 95 % interval for it lies above
@@ -73,7 +73,7 @@
 #'
 #' \strong{No Combination Index.} The Loewe / CI path was removed in v0.21.0:
 #' what it computed was response additivity rather than Loewe additivity, and it
-#' labelled Bliss-additive combinations antagonistic across most of the range
+#' labeled Bliss-additive combinations antagonistic across most of the range
 #' where active single agents sit. See \code{\link{analyze_drug_synergy}}.
 #'
 #' @examples

@@ -62,11 +62,11 @@ no cage information.}
 obtained: "model" (default: each arm's geometric mean from a mixed model
 of log volume fitted to every observation, with a natural spline in time
 per arm and per-animal random slopes), "last_obs", or "survivors"
-(pre-0.8.0 behaviour; conditions on survival and understates TGI).}
+(pre-0.8.0 behavior; conditions on survival and understates TGI).}
 
 \item{additivity_margin}{Numeric. Used only when there is no interval
 (\code{n_boot = 0}): a Bliss excess within this distance of zero is
-labelled additive. Default 0.1, a convention rather than a derived
+labeled additive. Default 0.1, a convention rather than a derived
 quantity. It replaces \code{strong_synergy_delta} (v0.27.0), which set the
 "Strong Synergy" label; that label was removed with the asymmetric bands.}
 
@@ -142,7 +142,7 @@ different null that fails the sham-combination test: combining a drug with
 itself it predicts twice the fractional effect, so an agent at FE = 0.5 should
 reach 100 percent inhibition, and when it does not the method calls the drug
 antagonistic with itself. Across the (FE_A, FE_B) grid with the combination
-set to exactly Bliss-additive, 42 percent of cells were labelled antagonistic
+set to exactly Bliss-additive, 42 percent of cells were labeled antagonistic
 and none synergistic. For a real Loewe analysis collect per-agent
 dose-response curves and use \code{drc::isobole()}.
 
@@ -167,7 +167,7 @@ symmetric bands, plus or minus \code{additivity_margin}, and says that it
 has no interval. \code{verdict_rule} states the rule used. Before v0.27.0
 the bands were asymmetric: any positive excess was "Synergy" but negative
 excesses down to -0.1 were "Additivity", so a Bliss-additive combination
-was labelled synergistic in about half of simulated studies.
+was labeled synergistic in about half of simulated studies.
 }
 
 \examples{

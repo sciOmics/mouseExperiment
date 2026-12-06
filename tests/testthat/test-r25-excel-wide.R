@@ -211,7 +211,7 @@ test_that("F25.1, F25.2: the R script reads the sheet and reshapes it as the das
     settings = list(col_id = "ID", col_day = "Day", time_method = "day", col_volume = "Volume",
                     volume_method = "precalculated", col_treatment = "Treatment",
                     col_cage = "Cage", control_group = "Vehicle", volume_units = "mm3",
-                    randomisation_unit = "mouse"))
+                    randomization_unit = "mouse"))
   suppressWarnings(shiny::testServer(g("tumor_growth_server"), args = list(rv = rv), {
     session$setInputs(tg_model_type = "lme4", tg_transform = "log", tg_random_effects = "intercept",
                       tg_cage_effect = "auto", tg_comparison_type = "reference",

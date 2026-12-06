@@ -124,7 +124,7 @@ Run through this list every time. The package surfaces each piece via a result f
 
 `prior_strength` accepts five values. The four presets scale their priors to the data, so the same preset means the same thing in mm³ or cm³, in days or weeks. The priors actually used, with their values, are in `fit$summary$methods` (`prior_b`, `prior_intercept`, `prior_sd`, `prior_sigma`; for survival also `prior_aux`).
 
-**Tumour growth** (`bayesian_tumor_growth()`), with y the modelled volume:
+**Tumor growth** (`bayesian_tumor_growth()`), with y the modeled volume:
 
 | Parameter | Prior | skeptical | informative | weakly_informative | diffuse |
 |---|---|---|---|---|---|
@@ -220,7 +220,7 @@ tg_mcmc(
 
 ## Prior–posterior overlays
 
-`result$prior_posterior_plot` overlays the prior density (grey) and posterior density (blue) for each treatment-effect coefficient, with a vertical dashed line at zero. It answers the question "how much did the data update my prior?"
+`result$prior_posterior_plot` overlays the prior density (gray) and posterior density (blue) for each treatment-effect coefficient, with a vertical dashed line at zero. It answers the question "how much did the data update my prior?"
 
 **Reading the overlay:**
 

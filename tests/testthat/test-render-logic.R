@@ -63,7 +63,7 @@ test_that("I.2: the Summary tab states the no-dropout assumption", {
   shiny::testServer(fn, args = list(rv = rv_for(ap_results = res)), {
     txt <- render_text(output$pw_ap_summary_ui)
     expect_true(nzchar(txt))
-    expect_match(txt, "none modelled")
+    expect_match(txt, "none modeled")
     expect_match(txt, "upper bound")
   })
 })
@@ -81,7 +81,7 @@ test_that("I.2: the Summary tab reports realised attrition when dropout is on", 
   )
   shiny::testServer(fn, args = list(rv = rv_for(ap_results = res)), {
     txt <- render_text(output$pw_ap_summary_ui)
-    expect_match(txt, "Dropout modelled")
+    expect_match(txt, "Dropout modeled")
     expect_match(txt, "30\\.2")
     expect_false(grepl("none modelled", txt, fixed = TRUE),
                  label = "must not claim complete data when dropout ran")

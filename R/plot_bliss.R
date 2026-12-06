@@ -5,7 +5,7 @@
 #'
 #' @param synergy_summary The result of [analyze_drug_synergy_over_time()], or its
 #'        `synergy_summary` data frame. Given the whole result, the lines are
-#'        labelled with the arms analysed.
+#'        labeled with the arms analyzed.
 #' @param colors Optional named vector of colors for the lines. If NULL, default colors are used.
 #' @param title Optional custom title for the plot. If NULL, a default title is used.
 #' @param add_legend Logical indicating whether to display the legend. Default is TRUE.
@@ -27,7 +27,7 @@
 #'   combo_name = "Drug_A Mid + Drug_B", reference_group = "Vehicle",
 #'   min_day = 2,  # day 0 has no growth to inhibit
 #'   n_boot = 200, seed = 1, verbose = FALSE)
-#' plot_bliss(trend)   # lines labelled with the arms analysed
+#' plot_bliss(trend)   # lines labeled with the arms analyzed
 #' @export
 plot_bliss <- function(synergy_summary, 
                       colors = NULL,
@@ -84,7 +84,7 @@ plot_bliss <- function(synergy_summary,
   # Set default colors if not provided
   if (is.null(colors)) {
     colors <- stats::setNames(
-      c("blue", "red", "purple", "grey"),
+      c("blue", "red", "purple", "gray"),
       group_levels
     )
   }

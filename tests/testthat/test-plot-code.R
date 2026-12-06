@@ -34,7 +34,7 @@ test_that("F9: Tumor Growth's script redraws the growth curves as on the dashboa
     settings = list(col_id = "ID", col_day = "Day", time_method = "day", col_volume = "Volume",
                     volume_method = "precalculated", col_treatment = "Treatment", col_cage = "Cage",
                     col_dose = "", control_group = "Vehicle", volume_units = "mm3",
-                    randomisation_unit = "mouse"))
+                    randomization_unit = "mouse"))
   suppressWarnings(shiny::testServer(g("tumor_growth_server"), args = list(rv = rv), {
     session$setInputs(tg_model_type = "lme4", tg_transform = "log", tg_random_effects = "slope",
                       tg_cage_effect = "auto", tg_comparison_type = "reference", tg_p_adjust = "holm",
@@ -83,7 +83,7 @@ test_that("F9: Drug Synergy's script redraws the Bliss plot with the dashboard's
                     time_method = "from_date", col_date_for_day = "Date", reference_date = "2025-03-24",
                     date_order = "auto", volume_method = "calculate", col_length = "Length",
                     col_width = "Width", volume_formula = "modified_ellipsoid", control_group = "Control",
-                    volume_units = "mm3", randomisation_unit = "mouse"))
+                    volume_units = "mm3", randomization_unit = "mouse"))
   suppressWarnings(shiny::testServer(g("synergy_server"), args = list(rv = rv), {
     session$setInputs(syn_drug_a = "aPD1", syn_drug_b = "HDACi", syn_combo = "HDACi + PD1",
                       syn_time_point = "28", syn_endpoint_method = "model", syn_n_boot = 0,

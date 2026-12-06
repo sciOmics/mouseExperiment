@@ -98,7 +98,7 @@ Rendered:
 | Field | What it shows | Where rendered |
 |---|---|---|
 | `pp_check_plot` | `brms::pp_check(type = "dens_overlay")` — posterior predictive density vs observed | Diagnostics tab (Bayesian view), since v0.50.0 |
-| `prior_posterior_plot` | Prior (grey) vs posterior (blue) density for each treatment-effect coefficient | Not shown since v0.55.0: the Plots tab draws `plot_posterior()` from `prior_posterior_data`, with an HDI |
+| `prior_posterior_plot` | Prior (gray) vs posterior (blue) density for each treatment-effect coefficient | Not shown since v0.55.0: the Plots tab draws `plot_posterior()` from `prior_posterior_data`, with an HDI |
 | `mcmc_trace_plot` | `bayesplot::mcmc_trace()` for fixed-effect coefficients | "MCMC Diagnostics" tab |
 
 **Assessment:** the three most-useful plots are present. Implementation is straight `bayesplot` / `brms` calls, which is the correct approach.
@@ -318,7 +318,7 @@ if (include_diagnostics && requireNamespace("ggplot2", quietly = TRUE)) {
       ggplot2::aes(x = theoretical, y = sample)) +
       ggplot2::geom_point(alpha = 0.5) +
       ggplot2::geom_abline(slope = 1, intercept = 0,
-                           linetype = "dashed", colour = "red") +
+                           linetype = "dashed", color = "red") +
       ggplot2::theme_classic() +
       ggplot2::labs(title = "Q-Q plot of residuals",
                     x = "Theoretical quantiles", y = "Sample quantiles")
@@ -327,8 +327,8 @@ if (include_diagnostics && requireNamespace("ggplot2", quietly = TRUE)) {
       data.frame(fitted = fit_vec, residuals = resid_vec),
       ggplot2::aes(x = fitted, y = residuals)) +
       ggplot2::geom_point(alpha = 0.5) +
-      ggplot2::geom_hline(yintercept = 0, linetype = "dashed", colour = "red") +
-      ggplot2::geom_smooth(method = "loess", se = FALSE, colour = "blue") +
+      ggplot2::geom_hline(yintercept = 0, linetype = "dashed", color = "red") +
+      ggplot2::geom_smooth(method = "loess", se = FALSE, color = "blue") +
       ggplot2::theme_classic() +
       ggplot2::labs(title = "Residuals vs Fitted",
                     x = "Fitted values", y = "Residuals")
@@ -426,7 +426,7 @@ Returns just the model and ANOVA table. Should at least return residual QQ + res
 
 The Bayesian `mcmc_diagnostics` has a `Converged` flag (Rhat ≤ 1.01) but no flag for low ESS. Add `ESS_Adequate = Bulk_ESS >= 400 & Tail_ESS >= 400`.
 
-### (10) PPC coverage visualisation
+### (10) PPC coverage visualization
 
 Current dl row: "50%: 48% | 80%: 78% | 95%: 94% (n_obs = 120)". Easy to read but a small bar chart (bars at 50/80/95 with target line) makes under-coverage pop.
 

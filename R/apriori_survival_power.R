@@ -1,7 +1,7 @@
 #' A priori power for a survival endpoint (log-rank)
 #'
 #' Animals per arm, or power, for comparing each treated arm's time to an event
-#' (usually the tumour volume limit) with the control by the log-rank test, by
+#' (usually the tumor volume limit) with the control by the log-rank test, by
 #' Schoenfeld's approximation (Schoenfeld 1983).
 #'
 #' * **Events needed** for one comparison with equal arms:
