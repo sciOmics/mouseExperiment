@@ -23,7 +23,7 @@ all_features_rv <- function(...) {
       col_id = "ID", col_day = "Day", time_method = "day", col_volume = "Volume",
       volume_method = "precalculated", col_treatment = "Treatment", col_cage = "Cage",
       col_weight = "Weight", control_group = "Vehicle", volume_units = "mm3",
-      randomisation_unit = "mouse"), list(...)))
+      randomization_unit = "mouse"), list(...)))
 }
 run_tg <- function(session, n = 1) {
   session$setInputs(tg_model_type = "lme4", tg_transform = "log",

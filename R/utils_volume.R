@@ -65,7 +65,7 @@ resolve_volume_units <- function(volume, volume_units = NULL) {
   # CODE_REVIEW.md R20.83 -- units are declared, not inferred. The inference
   # sent the dashboard's default Toxicity run to a net weight of -1,070 g.
   if (is.null(volume_units)) {
-    stop("volume_units is required when tumour mass is subtracted from body ",
+    stop("volume_units is required when tumor mass is subtracted from body ",
          "weight: pass volume_units = \"mm3\" or \"cm3\" (or set ",
          "adjust_tumor_weight = FALSE).", call. = FALSE)
   }
@@ -76,7 +76,7 @@ resolve_volume_units <- function(volume, volume_units = NULL) {
             "' but the data look like '", detected,
             "' (90th percentile of volume ", signif(stats::quantile(
               volume[is.finite(volume) & volume > 0], 0.9, names = FALSE), 3),
-            "). Tumour-mass adjustment will be wrong by a factor of 1000 if ",
+            "). Tumor-mass adjustment will be wrong by a factor of 1000 if ",
             "the declared unit is incorrect.", call. = FALSE)
   }
   volume_units
@@ -102,7 +102,7 @@ check_tumor_mass_plausible <- function(tumor_mass, body_weight, volume_units) {
   # 1000x unit error ran to "Analysis completed successfully!". A tumour
   # heavier than half the mouse is not a result; stop.
   if (max(frac, na.rm = TRUE) > 0.5) {
-    stop("Estimated tumour mass exceeds 50% of body weight for at least one ",
+    stop("Estimated tumor mass exceeds 50% of body weight for at least one ",
          "animal (max ", round(100 * max(frac, na.rm = TRUE)), "%) with ",
          "volume_units = '", volume_units, "'. The volume units are probably ",
          "wrong: cm3 data treated as mm3 (or the reverse) is off by 1000x.",

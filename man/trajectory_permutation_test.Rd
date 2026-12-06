@@ -2,7 +2,7 @@
 % Please edit documentation in R/permutation_trajectory.R
 \name{trajectory_permutation_test}
 \alias{trajectory_permutation_test}
-\title{Randomisation test for a treatment x time interaction}
+\title{Randomization test for a treatment x time interaction}
 \usage{
 trajectory_permutation_test(
   df,
@@ -25,7 +25,7 @@ trajectory_permutation_test(
 
 \item{cage_column}{Cage column. Required when \code{spec$unit == "cage"}.}
 
-\item{transform}{Applied to the response before modelling: \code{"log"} (default),
+\item{transform}{Applied to the response before modeling: \code{"log"} (default),
 \code{"sqrt"}, or \code{"none"}. Should match what the primary analysis used.}
 
 \item{spec}{A \code{\link[=perm_spec]{perm_spec()}} object.}
@@ -60,12 +60,12 @@ in automatically for small designs, where it is both exact and usually
 cheaper than sampling.}
 \item{min_attainable_p}{The smallest p-value the design can produce
 regardless of effect size. This is \strong{not} \code{1 / n_distinct_assignments}:
-the statistic is invariant to relabelling the groups, so with \code{g}
+the statistic is invariant to relabeling the groups, so with \code{g}
 equal-sized groups \verb{g!} assignments tie with the observed one and the floor
 is \verb{g! / n_distinct_assignments}. With 6 cages in 3 arms of 2 that is
 \code{6/90 = 0.067}, so p < 0.05 is unattainable — worth knowing before
 interpreting a null result as evidence of no effect.}
-\item{n_distinct_assignments}{Multinomial count of distinct labellings.}
+\item{n_distinct_assignments}{Multinomial count of distinct labelings.}
 \item{n_distinct_statistics}{Distinct statistic values, i.e.
 \code{n_distinct_assignments} divided by the label symmetry.}
 \item{cage_caveat}{With \code{unit = "mouse"} and each cage in one arm: the
@@ -88,7 +88,7 @@ and \code{"holm"}.}
 }
 \description{
 Tests the global null that treatment has no effect on the growth trajectory, by
-re-randomising treatment labels the way the experiment did and recomputing the
+re-randomizing treatment labels the way the experiment did and recomputing the
 interaction statistic each time.
 }
 \section{Why use this}{
@@ -98,17 +98,17 @@ Satterthwaite denominator-df approximation and on normally-distributed random
 effects. Both are approximations, and the df approximation is known to be
 anti-conservative at the group sizes typical of these studies (8-10 animals per
 arm). This test relies on neither: under the null created by the actual
-randomisation, every relabelling is equally likely, so the reference
+randomization, every relabeling is equally likely, so the reference
 distribution is exact up to Monte-Carlo error in \code{n_perm}.
 }
 
 \section{What is permuted, and why it matters}{
 
 A permutation test is only valid if the permuted labels are exchangeable under
-the null, which means the permutation has to mirror the randomisation. With
+the null, which means the permutation has to mirror the randomization. With
 \code{unit = "mouse"} the treatment labels are shuffled across animals, holding each
 animal's whole trajectory together. With \code{unit = "cage"} whole cages are
-relabelled, so co-housed animals stay together.
+relabeled, so co-housed animals stay together.
 
 The choice is consequential. If cages were the unit of assignment, the number of
 exchangeable units is the number of \emph{cages}, not animals — a 6-arm study with 2

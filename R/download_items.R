@@ -80,7 +80,7 @@ surv_dl_items <- function(res, km_plot, forest_plot, posterior_plot = NULL) {
               "Each treatment effect's posterior, with its highest-density interval, as displayed"),
     if (dl_has(res$survival_data))
       dl_item("data", "data", "Survival data", "survival_data", "table",
-              dl_get(res$survival_data), "The data as analysed: one row per animal")
+              dl_get(res$survival_data), "The data as analyzed: one row per animal")
   ))
 }
 
@@ -138,7 +138,7 @@ tox_dl_items <- function(res, traj_plot, km_plot, window_plot) {
               dl_drawn(km_plot), "Kaplan-Meier curves of time to the threshold"),
     if (mm_ok && dl_has(mm$diag_qq_plot))
       dl_item("diag_qq", "diagnostics", "Residual Q-Q", "residual_qq", "plot",
-              dl_get(mm$diag_qq_plot), "Q-Q plot of the standardised residuals"),
+              dl_get(mm$diag_qq_plot), "Q-Q plot of the standardized residuals"),
     if (mm_ok && dl_has(mm$diag_resid_fitted_plot))
       dl_item("diag_resid", "diagnostics", "Residuals vs fitted", "residuals_vs_fitted",
               "plot", dl_get(mm$diag_resid_fitted_plot), "Residuals against fitted values"),
@@ -157,7 +157,7 @@ tox_dl_items <- function(res, traj_plot, km_plot, window_plot) {
     if (dl_has(res$trajectory_data))
       dl_item("data", "data", "Body-weight data", "body_weight_data", "table",
               dl_get(res$trajectory_data),
-              "The data as analysed: one row per weighing, after any tumour-mass correction")
+              "The data as analyzed: one row per weighing, after any tumor-mass correction")
   ))
 }
 
@@ -184,7 +184,7 @@ syn_dl_items <- function(res, over_time, main_plot, trend_plot, tgi_plot, diag, 
               else "Bliss expectation, observed TGI and the difference"),
     if (is.data.frame(res$summary) && nrow(res$summary))
       dl_item("tgi", "tables", "TGI by arm", "tgi_by_arm", "table", dl_get(res$summary),
-              "Each arm's tumour growth inhibition"),
+              "Each arm's tumor growth inhibition"),
     if (dl_has(res$synergy_ci))
       dl_item("ci", "tables", "Intervals", "synergy_intervals", "table",
               dl_get(res$synergy_ci), "95% intervals of the synergy metrics"),
@@ -224,7 +224,7 @@ dr_dl_items <- function(res, scatter_plot, tgi_plot) {
     if (!is.null(res$call_record)) script_dl_item(function(up) dr_script_bundle(res, up)),
     if (dl_has(res$summary_table))
       dl_item("summary", "tables", "Summary by dose", "dose_summary", "table",
-              function() as.data.frame(res$summary_table), "Tumour volume by dose group"),
+              function() as.data.frame(res$summary_table), "Tumor volume by dose group"),
     if (!is.null(st))
       dl_item("stats", "tables", "Dose-response statistics", "dose_response_statistics",
               "table", function() dr_stats_table(res),
@@ -250,9 +250,9 @@ dr_dl_items <- function(res, scatter_plot, tgi_plot) {
       dl_item("diag_resid", "diagnostics", "Residuals vs dose", "residuals_vs_dose", "plot",
               dl_get(st$dr_residuals_plot), "The curve's residuals against dose"),
     if (dl_has(res$analysis_data))
-      dl_item("data", "data", "Analysed data", "analysed_data", "table",
+      dl_item("data", "data", "Analyzed data", "analysed_data", "table",
               function() as.data.frame(res$analysis_data),
-              "The data as analysed: one row per animal at the evaluation day")
+              "The data as analyzed: one row per animal at the evaluation day")
   ))
 }
 

@@ -1,6 +1,6 @@
 Package: mouseExperiment
 Title: Analysis of Mouse Tumor Growth Experiments
-Version: 0.76.0
+Version: 0.77.0
 Authors@R: 
     person("David", "Woods", , "david@sciomics.bio", role = c("aut", "cre", "cph"))
 Description: Analyses of preclinical tumor growth experiments in mice. Tumor
@@ -23,6 +23,7 @@ License: MIT + file LICENSE
 URL: https://github.com/sciOmics/mouseExperiment, https://mouseexperiment.com
 BugReports: https://github.com/sciOmics/mouseExperiment/issues
 Encoding: UTF-8
+Language: en-US
 Roxygen: list(markdown = TRUE)
 RoxygenNote: 7.3.3
 Suggests:

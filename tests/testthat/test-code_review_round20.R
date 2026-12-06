@@ -377,7 +377,7 @@ test_that("R20.6: randomisation by animal uses ordinary standard errors, no clus
   r <- quiet(survival_statistics(s, time_column = "Time", event_column = "Event",
     treatment_column = "Treatment", cage_column = "Cage", id_column = "ID",
     reference_group = "Control", verbose = FALSE))
-  expect_identical(r$randomisation_unit, "mouse")
+  expect_identical(r$randomization_unit, "mouse")
   expect_false(r$cage_cluster_used)
   expect_false(any(grepl("cluster", deparse(stats::formula(r$model)))))
   expect_true(is.finite(r$results$CI_Lower[r$results$Group == "Drug"]))
@@ -390,7 +390,7 @@ test_that("R20.6: randomisation by cage permutes whole cages and reports the flo
   expect_warning(
     r <- survival_statistics(s, time_column = "Time", event_column = "Event",
       treatment_column = "Treatment", cage_column = "Cage", id_column = "ID",
-      randomisation_unit = "cage", reference_group = "Control", verbose = FALSE),
+      randomization_unit = "cage", reference_group = "Control", verbose = FALSE),
     "cannot reach p <")
   cp <- r$cage_permutation
   expect_equal(cp$Assignments, 6)                    # choose(4, 2)
@@ -404,7 +404,7 @@ test_that("R20.6: randomisation by cage permutes whole cages and reports the flo
   s3 <- r20_cage_surv(n_cages = 3, hr = 0.2)
   r3 <- quiet(survival_statistics(s3, time_column = "Time", event_column = "Event",
     treatment_column = "Treatment", cage_column = "Cage", id_column = "ID",
-    randomisation_unit = "cage", reference_group = "Control", verbose = FALSE))
+    randomization_unit = "cage", reference_group = "Control", verbose = FALSE))
   expect_equal(r3$cage_permutation$Min_Attainable_P, 0.1)
 })
 
@@ -413,7 +413,7 @@ test_that("R20.6: cage randomisation is refused when cages hold several treatmen
   s$Cage <- rep(c("C1", "C2"), length.out = nrow(s))   # every cage mixes arms
   expect_error(quiet(survival_statistics(s, time_column = "Time", event_column = "Event",
     treatment_column = "Treatment", cage_column = "Cage", id_column = "ID",
-    randomisation_unit = "cage", reference_group = "Control", verbose = FALSE)),
+    randomization_unit = "cage", reference_group = "Control", verbose = FALSE)),
     "hold more than one treatment")
 })
 

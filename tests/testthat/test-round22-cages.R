@@ -117,7 +117,7 @@ within_settings <- function(...) utils::modifyList(list(
   col_id = "ID", col_day = "Day", time_method = "day", col_volume = "Volume",
   volume_method = "precalculated", col_treatment = "Treatment", col_cage = "Cage",
   col_dose = "", control_group = "Vehicle", volume_units = "mm3",
-  randomisation_unit = "mouse", cage_labels = "arm"), list(...))
+  randomization_unit = "mouse", cage_labels = "arm"), list(...))
 
 test_that("R22.3: the preparation labels the cages after the exclusions, and records the step", {
   w <- within_arm()

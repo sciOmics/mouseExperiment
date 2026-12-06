@@ -156,7 +156,7 @@ test_that("R25.23: cage-randomised survival warns when the corrected floor excee
                   Cage = paste0("C", rep(1:12, each = 2)), ID = 1:24,
                   Time = c(10:17, 20:27, 30:37), Event = 1)
   r <- warnings_of(survival_statistics(d, time_column = "Time", event_column = "Event",
-                                       cage_column = "Cage", randomisation_unit = "cage",
+                                       cage_column = "Cage", randomization_unit = "cage",
                                        reference_group = "Vehicle", verbose = FALSE))
   cp <- r$value$cage_permutation
   expect_true(all(cp$Min_Attainable_P <= 0.05))

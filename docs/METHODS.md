@@ -30,7 +30,7 @@ Synergy, the therapeutic window, dose-response and the AUC all read each arm's v
   - **What it does not cover:** cages that differ in growth rate still inflate these comparisons (see the cage caveat under Tumor Growth).
   - **Where it is reported:** `endpoint_model$cage_term` and `endpoint_model$df_method` on each result.
 - **Data:** fitted to every measurement of every animal, so animals removed at the volume limit still inform their arm. This is valid when removal depends on a measured volume (missing at random).
-- **Zero volumes:** those measured before a tumour was palpable are left out; a zero after a positive volume is set to the smallest positive volume.
+- **Zero volumes:** those measured before a tumor was palpable are left out; a zero after a positive volume is set to the smallest positive volume.
 - **Reported mean:** each arm's geometric mean at the endpoint day, exp of its log-scale mean.
 - **Intervals:** any function of the arm means (TGI, the Bliss excess, an AUC) gets its interval from draws of the model's fixed effects.
 - **%T/C** (v0.43.0): the treated arm's mean as a percentage of the control's, at the same day and from the same model, so 100 − TGI with the interval mirrored. The therapeutic window and dose-response tables report it beside TGI (`TC`, `TC_Lower`, `TC_Upper`). The historical NCI activity criterion is T/C ≤ 42 %.
@@ -46,7 +46,7 @@ The tumor growth pipeline supports three models:
 | Model | Function | Use when |
 |---|---|---|
 | `"lme4"` | `tumor_growth_statistics(..., model_type = "lme4")` | Default. Linear mixed-effects on log-volume with per-animal random slopes `(Day \| animal)` since v0.26.0, falling back to uncorrelated slopes and then a random intercept (with a warning) when a fit fails. Type III F-tests with Satterthwaite degrees of freedom. |
-| `"auc"` | `tumor_growth_statistics(..., model_type = "auc")` | When total tumour burden over a window is the question. The area under each arm's fitted curve over the window in which every arm is evaluable, compared by AUC ratios with intervals from model draws (v0.26.0). |
+| `"auc"` | `tumor_growth_statistics(..., model_type = "auc")` | When total tumor burden over a window is the question. The area under each arm's fitted curve over the window in which every arm is evaluable, compared by AUC ratios with intervals from model draws (v0.26.0). |
 | Bayesian LMM | `bayesian_tumor_growth(...)` | When you want posterior probability statements, credible intervals with direct probability interpretation, or prior information to bring in. The first fit of a model structure in an R session compiles Stan code; the README's example on the demo study took about 50 s in all, and later fits of the same structure reuse the compiled model. |
 
 ### Required columns
@@ -60,7 +60,7 @@ The tumor growth pipeline supports three models:
 
 Optional: `cage_column` (random intercept), `dose_column` (when crossed with treatment), `necrotic_column` (binary indicator → handled per `necrotic_handling`).
 
-**Cage labels** (v0.41.0, `CODE_REVIEW.md` R22.3). A cage label is read as one cage. With cages numbered within each arm (C1 and C2 in every arm), each label would be one cage holding every arm: cage becomes a fixed effect estimated across arms instead of a random intercept for each physical cage, and the p-values are too small. Run `label_cages()` first ("C1" becomes "Vehicle C1"); on the dashboard, choose "Numbered within each arm" under Study Design. From the labels alone the two layouts look the same, so it is the study's choice. Tumour growth, survival, the body-weight model and the Bayesian models warn when every arm's cage labels come from one set.
+**Cage labels** (v0.41.0, `CODE_REVIEW.md` R22.3). A cage label is read as one cage. With cages numbered within each arm (C1 and C2 in every arm), each label would be one cage holding every arm: cage becomes a fixed effect estimated across arms instead of a random intercept for each physical cage, and the p-values are too small. Run `label_cages()` first ("C1" becomes "Vehicle C1"); on the dashboard, choose "Numbered within each arm" under Study Design. From the labels alone the two layouts look the same, so it is the study's choice. Tumor growth, survival, the body-weight model and the Bayesian models warn when every arm's cage labels come from one set.
 
 ### Transforms (`transform` argument)
 
@@ -122,12 +122,12 @@ Since v0.26.0 (`CODE_REVIEW.md` R20.4) the AUC is **model-based**. It is the are
 
 A model-free endpoint, from the measured volumes. On the dashboard it is a Statistical Model choice on Tumor Growth, "Growth delay (time to volume)", run with Run Analysis (v0.63.0, CODE_REVIEW.md R24.5); before, the "Growth Delay" tab computed it from the data of whichever model run was shown. `plot_growth_delay()` draws the Kaplan-Meier curves of the time to the volume. The mRECIST response categories (`response_categories()`, `plot_response_waterfall()`) were removed in v0.52.0 (CODE_REVIEW.md R23.1).
 
-**`growth_delay()`: T − C.** The median time for an arm's tumours to reach a volume, minus the reference arm's, in days, and as a percentage of the reference's median.
+**`growth_delay()`: T − C.** The median time for an arm's tumors to reach a volume, minus the reference arm's, in days, and as a percentage of the reference's median.
 - **Each animal's time** is interpolated on the log scale between the last measurement below the volume and the first at or above it.
 - **An animal that never reached the volume** is censored at its last measurement.
 - **The medians** are Kaplan-Meier medians, so censored animals count. An arm in which fewer than half reached the volume is "not reached" (`Inf`).
 - **The interval** is a percentile bootstrap over animals within each arm.
-- **The test** is a log-rank test of each arm's times against the reference arm's, corrected over the arms (Holm by default). It treats animals as independent, so it overstates the evidence when whole cages were randomised.
+- **The test** is a log-rank test of each arm's times against the reference arm's, corrected over the arms (Holm by default). It treats animals as independent, so it overstates the evidence when whole cages were randomized.
 - **The specific growth delay** (SGD) is T − C divided by the reference arm's volume doubling time (the median of its animals' doubling times from `tumor_doubling_time()`): the delay in doublings, comparable across models that grow at different rates. Its interval is the delay's, divided by the same doubling time.
 
 It does not borrow strength across arms the way the endpoint model does, and does not correct for animals removed early for reasons unrelated to growth. Read it as a description beside the model-based comparisons, not instead of them.
@@ -143,7 +143,7 @@ A parametric model of the time to the endpoint, `survival::survreg()`, reported 
 - **The time ratio** is `exp(coefficient)`, with an interval and p-value on the log scale from a t reference with events − arms degrees of freedom and the standard error inflated by √(events / (events − arms)), corrected over the arms (`p_adjust_method`, Holm by default). The Wald z test rejected a true null 10-15 % of the time at 5-8 animals per arm; this gives about 5 % (R25.18).
 - **An arm with no events** has no finite time ratio and is reported with a note; it is left out of the fit.
 - **The fit** can be checked against Kaplan-Meier: `fitted_curves` holds each arm's model curve (the dashboard draws both).
-- **Animals are treated as independent;** with whole cages randomised the function warns that its p-values overstate the evidence.
+- **Animals are treated as independent;** with whole cages randomized the function warns that its p-values overstate the evidence.
 
 ### `survival_statistics()` — frequentist
 
@@ -157,14 +157,14 @@ Returns:
 | `model` | The fitted model: a `coxph`, a `coxphf`, or the `survdiff` of the log-rank fallback |
 | `ph_test` | `cox.zph()` proportional-hazards check, on the standard Cox path only. A small global p-value means PH is violated |
 | `c_index` | Harrell's C-index, on the standard Cox path only. 0.5 = random; 1.0 = perfect |
-| `reference_group`, `survival_data` | The reference arm, and the data analysed (Time, Event, Treatment) |
-| `cage_structure`, `randomisation_unit`, `cage_permutation`, `cage_caveat` | How cages relate to arms, the declared unit of randomization, the cage-level permutation record (under `"cage"`), and the caveat when each cage holds one arm |
+| `reference_group`, `survival_data` | The reference arm, and the data analyzed (Time, Event, Treatment) |
+| `cage_structure`, `randomization_unit`, `cage_permutation`, `cage_caveat` | How cages relate to arms, the declared unit of randomization, the cage-level permutation record (under `"cage"`), and the caveat when each cage holds one arm |
 
 Note: when PH is violated, the Cox HR is no longer a constant ratio of hazards; it is an average over the follow-up. `aft_survival()` with a log-normal or log-logistic distribution does not assume PH. A Weibull model, including the default of `bayesian_survival()`, is itself a proportional-hazards model.
 
-**Unit of randomisation (`randomisation_unit`, v0.25.0).** Say what treatment was assigned to:
+**Unit of randomization (`randomization_unit`, v0.25.0).** Say what treatment was assigned to:
 
-- `"mouse"` (default): Cox, or Firth when an arm has no events, with ordinary model-based standard errors; cage is not modelled. When each cage holds one arm, the result carries a `cage_caveat`. The p-values treat cage-mates as independent; in simulation with a moderate cage effect that gave 16–19 % false positives at α = 0.05, and 2–4 % with none.
+- `"mouse"` (default): Cox, or Firth when an arm has no events, with ordinary model-based standard errors; cage is not modeled. When each cage holds one arm, the result carries a `cage_caveat`. The p-values treat cage-mates as independent; in simulation with a moderate cage effect that gave 16–19 % false positives at α = 0.05, and 2–4 % with none.
 - `"cage"`: each arm is compared with the reference by a cage-level permutation log-rank that moves whole cages between the two arms, exactly when there are at most 5,000 assignments. `cage_permutation` records the assignments and the smallest attainable p-value: 1/3 with 2 cages per arm, 0.1 with 3 and 0.029 with 4. Hazard ratios are point estimates only, without an interval. Cages holding more than one treatment are refused, because treatment cannot then have been assigned to whole cages.
 
 Before v0.25.0 the function added `cluster(cage)` whenever cages were replicated. A sandwich variance from 4–10 clusters gave 28 % false positives under the null (`CODE_REVIEW.md` R20.6).
@@ -204,14 +204,14 @@ Linear mixed-effects model `Weight ~ Treatment * Day` with a random intercept an
 
 - Each arm's rate of weight change (`emmeans_table`, g/day) and the differences in rate against the reference (`pairwise_comparisons`): does weight diverge over time?
 - Each arm's weight at the mean study day (`level_means`) and the differences (`level_comparisons`)
-- Optionally `adjust_tumor_weight = TRUE`: subtracts estimated tumor weight (volume × `tumor_density`) before modelling. **`volume_units` (`"mm3"` or `"cm3"`) must then be declared** (v0.25.0, also for `weight_loss_threshold()` and `therapeutic_window_metric()`). The data are checked against the declared unit using the 90th percentile of volume, and a tumour mass above half the body weight stops the run. Units used to be inferred from the median volume, which read small-tumour mm³ studies as cm³ (`CODE_REVIEW.md` R20.83).
+- Optionally `adjust_tumor_weight = TRUE`: subtracts estimated tumor weight (volume × `tumor_density`) before modeling. **`volume_units` (`"mm3"` or `"cm3"`) must then be declared** (v0.25.0, also for `weight_loss_threshold()` and `therapeutic_window_metric()`). The data are checked against the declared unit using the 90th percentile of volume, and a tumor mass above half the body weight stops the run. Units used to be inferred from the median volume, which read small-tumor mm³ studies as cm³ (`CODE_REVIEW.md` R20.83).
 - **Weighings between calliper days** (v0.27.0, all three functions): animals are usually weighed more often than they are callipered. For the mass correction, each animal's volume is interpolated linearly between its calliper days, and held at the nearest measured value before the first and after the last. No weight row is dropped for lack of a same-day volume. Before, such rows were dropped, and weight-loss nadirs between calliper days were missed: in one scenario the mean worst loss read 12.4 % against a true 22.6 % (`CODE_REVIEW.md` R20.22).
 
 Returns `model`, `fixed_effects`, `random_effects`, `estimand`, `emmeans_table`, `pairwise_comparisons`, `level_means`, `level_comparisons`, `model_info`, `weight_data`, `summary_text` and diagnostic plots.
 
 ### `weight_loss_threshold()` — time to a weight-loss threshold
 
-Time to ≥ X % weight loss from each animal's own baseline, with Kaplan-Meier curves, a log-rank test and a Cox model per arm. When an arm has no events, standard Cox does not converge, and Firth's penalised Cox (`coxphf`) is used (`cox_method = "coxphf"`). Before v0.27.0 that fallback never ran, and a non-converged fit was reported as "cox" (HR 6 × 10⁹ against a log-rank p of 10⁻⁵; `CODE_REVIEW.md` R20.21).
+Time to ≥ X % weight loss from each animal's own baseline, with Kaplan-Meier curves, a log-rank test and a Cox model per arm. When an arm has no events, standard Cox does not converge, and Firth's penalized Cox (`coxphf`) is used (`cox_method = "coxphf"`). Before v0.27.0 that fallback never ran, and a non-converged fit was reported as "cox" (HR 6 × 10⁹ against a log-rank p of 10⁻⁵; `CODE_REVIEW.md` R20.21).
 
 **Why an animal's record ended** decides how it is counted. It can be read from an optional removal-reason column (`removal_reason_column`):
 
@@ -219,10 +219,10 @@ Time to ≥ X % weight loss from each animal's own baseline, with Kaplan-Meier c
 |---|---|
 | In `weight_loss_reasons` (e.g. "Body condition") | A weight-loss event at the animal's last day |
 | In `planned_end_reasons` (end of study, scheduled sacrifice, data cut) | Censoring |
-| Any other non-empty reason (tumour burden, death) | A competing removal |
+| Any other non-empty reason (tumor burden, death) | A competing removal |
 | No reason column | Censoring at the last day |
 
-With competing removals, `cuminc` gives the Aalen-Johansen cumulative incidence of weight loss, which `1 − KM` overstates. Without a reason column nothing marks a removal, so an early end is censoring, and `assumption` says so. Before v0.27.0 every record ending before the last study day was a competing removal, so staggered enrolment or a data cut halved the Aalen-Johansen incidence (`CODE_REVIEW.md` R20.23).
+With competing removals, `cuminc` gives the Aalen-Johansen cumulative incidence of weight loss, which `1 − KM` overstates. Without a reason column nothing marks a removal, so an early end is censoring, and `assumption` says so. Before v0.27.0 every record ending before the last study day was a competing removal, so staggered enrollment or a data cut halved the Aalen-Johansen incidence (`CODE_REVIEW.md` R20.23).
 
 ### Therapeutic window (two axes)
 
@@ -298,7 +298,7 @@ fractional effect, so an agent at 50 % inhibition should reach 100 %. It will
 not, so the method calls a drug antagonistic with itself.
 
 Measured across the (FE_A, FE_B) grid with the combination set to **exactly
-Bliss-additive**, 42 % of cells were labelled antagonistic and none synergistic —
+Bliss-additive**, 42 % of cells were labeled antagonistic and none synergistic —
 a one-directional bias covering most of the range where active single agents sit.
 
 If a Loewe analysis is required, collect per-agent dose-response curves and use
@@ -307,7 +307,7 @@ change.
 
 ### `_over_time` variants
 
-Same metric on every evaluable day, from one fit of the endpoint model, returning a `synergy_summary` table with one row per evaluable day and interval columns. Days on which an arm has thinned out are not analysed; `evaluability$excluded` lists them with the arms that failed the rule.
+Same metric on every evaluable day, from one fit of the endpoint model, returning a `synergy_summary` table with one row per evaluable day and interval columns. Days on which an arm has thinned out are not analyzed; `evaluability$excluded` lists them with the arms that failed the rule.
 
 ### Assumptions
 
@@ -362,7 +362,7 @@ Function family: `apriori_power_analysis()`, `apriori_survival_power()`, `aprior
 
 ### Analytic (`apriori_power_analysis()`)
 
-Two-sample t-test power via `stats::power.t.test`, for one treated-vs-control comparison. With k ≥ 3 groups the study is analysed as k − 1 such comparisons, so k enters only through the per-comparison alpha: Dunnett's by default (below), or `alpha / n_comparisons` under Bonferroni (`p_adjust_method = "bonferroni"`, `n_comparisons = k − 1`; the default before v0.72.0). `dropout_rate` converts the analysable N into the number to enrol (`Enroll_N`). Fast (< 1 second). Use when:
+Two-sample t-test power via `stats::power.t.test`, for one treated-vs-control comparison. With k ≥ 3 groups the study is analyzed as k − 1 such comparisons, so k enters only through the per-comparison alpha: Dunnett's by default (below), or `alpha / n_comparisons` under Bonferroni (`p_adjust_method = "bonferroni"`, `n_comparisons = k − 1`; the default before v0.72.0). `dropout_rate` converts the analyzable N into the number to enroll (`Enroll_N`). Fast (< 1 second). Use when:
 - You have an effect-size estimate (Cohen's d, treated arm vs control) from a prior study
 - You're sketching the study design — first-pass numbers
 
@@ -383,7 +383,7 @@ Animals per arm, or power, for comparing each treated arm's time to an event (us
 
 ### LMM simulation (`apriori_power_simulation()`)
 
-Simulates data under an LME4 model with specified variance structure, fits, and counts the proportion of simulated runs where the treatment effect is significant. The analysis powered is the default tumour-growth model, with random slopes (since v0.26.0; `CODE_REVIEW.md` R20.34). Slower (1-10 min depending on `n_simulations`). Use when:
+Simulates data under an LME4 model with specified variance structure, fits, and counts the proportion of simulated runs where the treatment effect is significant. The analysis powered is the default tumor-growth model, with random slopes (since v0.26.0; `CODE_REVIEW.md` R20.34). Slower (1-10 min depending on `n_simulations`). Use when:
 - Downstream analysis is the LMM path (you almost always want this for repeated-measures designs)
 - You have an estimate of within-mouse variance from prior data
 - You need to size for the right test (not the t-test approximation)

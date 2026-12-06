@@ -56,7 +56,7 @@ for each alpha and target power (\code{Required_Events}, \code{Required_N},
 }
 \description{
 Animals per arm, or power, for comparing each treated arm's time to an event
-(usually the tumour volume limit) with the control by the log-rank test, by
+(usually the tumor volume limit) with the control by the log-rank test, by
 Schoenfeld's approximation (Schoenfeld 1983).
 }
 \details{

@@ -130,7 +130,7 @@ endpoint_volumes <- function(df,
                          lost$N_At_Endpoint, lost$N_Enrolled), collapse = "; ")
     warning("endpoint_method = 'survivors' conditions on being observed at ",
             "day ", ep_day, ", but animals were lost before then (", msg,
-            "). Animals leave because their tumours grew, so this selects the ",
+            "). Animals leave because their tumors grew, so this selects the ",
             "slowest growers -- most severely in the control arm -- and biases ",
             "TGI downward. Use endpoint_method = 'model' (default) or ",
             "'last_obs'.", call. = FALSE)

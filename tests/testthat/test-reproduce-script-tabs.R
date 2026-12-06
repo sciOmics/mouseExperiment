@@ -19,13 +19,13 @@ master_rv <- function() sample_rv("all_features_synthetic_data.csv",
   col_id = "ID", col_day = "Day", time_method = "day", col_volume = "Volume",
   volume_method = "precalculated", col_treatment = "Treatment", col_cage = "Cage",
   col_weight = "Weight", col_dose = "Dose", col_survival_event = "Survival_Censor",
-  control_group = "Vehicle", volume_units = "mm3", randomisation_unit = "mouse")
+  control_group = "Vehicle", volume_units = "mm3", randomization_unit = "mouse")
 combo_rv <- function() sample_rv("combo_treatment_synthetic_data.csv",
   col_id = "ID", col_treatment = "Treatment", col_cage = "Cage", col_dose = "",
   time_method = "from_date", col_date_for_day = "Date", reference_date = "2025-03-24",
   date_order = "auto", volume_method = "calculate", col_length = "Length", col_width = "Width",
   volume_formula = "modified_ellipsoid", control_group = "Control", volume_units = "mm3",
-  randomisation_unit = "mouse")
+  randomization_unit = "mouse")
 
 # Tick only the R script on tab `prefix`, download, unzip and run it.
 run_tab_script <- function(output, session, prefix) {

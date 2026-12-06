@@ -27,7 +27,7 @@ style_plot(
 
 \item{theme}{\code{"classic"}, \code{"minimal"} or \code{"bw"}; NULL keeps the plot's own.}
 
-\item{colors}{Named colours for the groups, applied to colour and fill.}
+\item{colors}{Named colors for the groups, applied to color and fill.}
 
 \item{shapes}{Named point shapes (integers) for the groups.}
 
@@ -55,7 +55,7 @@ already had.}
 The styled ggplot.
 }
 \description{
-The dashboard's plot options as one function: a theme, colours and shapes
+The dashboard's plot options as one function: a theme, colors and shapes
 for the groups, titles and axis labels, the text size, the legend's place,
 a log scale and the axis ranges. The R script in the dashboard's Download
 Results calls it with the options you chose, so its plots look like the
@@ -64,8 +64,8 @@ the plot as it is.
 }
 \examples{
 p <- plot_tumor_growth(master_synthetic_data, cage_column = "Cage")
-style_plot(p, theme = "classic", title = "Tumour growth", text_size = 14,
+style_plot(p, theme = "classic", title = "Tumor growth", text_size = 14,
            legend_position = "bottom", y_scale = "log10")
-# Zoom to 0-1,000 mm3 from day 7; the larger tumours are kept, out of view.
+# Zoom to 0-1,000 mm3 from day 7; the larger tumors are kept, out of view.
 style_plot(p, x_limits = c(7, NA), y_limits = c(0, 1000))
 }

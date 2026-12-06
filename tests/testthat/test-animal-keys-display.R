@@ -55,7 +55,7 @@ test_that("the Growth Rates table shows no animal key and no row-number column",
     settings = list(col_id = "ID", col_day = "Day", time_method = "day", col_volume = "Volume",
                     volume_method = "precalculated", col_treatment = "Treatment", col_cage = "Cage",
                     col_dose = "", control_group = "Vehicle", volume_units = "mm3",
-                    randomisation_unit = "mouse"))
+                    randomization_unit = "mouse"))
   suppressWarnings(shiny::testServer(g("tumor_growth_server"), args = list(rv = rv), {
     session$setInputs(tg_model_type = "lme4", tg_transform = "log", tg_random_effects = "slope",
                       tg_cage_effect = "auto", tg_comparison_type = "reference", tg_p_adjust = "holm")

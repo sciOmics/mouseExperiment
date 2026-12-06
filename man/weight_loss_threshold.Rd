@@ -47,8 +47,8 @@ composite mouse key so reused IDs across cages are not collapsed.}
 Required when \code{adjust_tumor_weight = TRUE} and a volume column is used,
 because volume is converted to mass and subtracted from body weight: the
 wrong unit scales that correction by 1000. Units were inferred from the data
-before v0.25.0, which read small-tumour mm3 studies as cm3; the data are now only checked against the declared unit, with a
-warning on disagreement and an error when the implied tumour mass exceeds
+before v0.25.0, which read small-tumor mm3 studies as cm3; the data are now only checked against the declared unit, with a
+warning on disagreement and an error when the implied tumor mass exceeds
 half the body weight.}
 
 \item{threshold}{Fractional weight loss threshold (default 0.20 = 20\%).}
@@ -69,7 +69,7 @@ stayed above the threshold.}
 
 \item{planned_end_reasons}{Values meaning a planned end: the end of the
 study, a scheduled sacrifice or a data cut. These are ordinary
-(administrative) censoring. Every other non-empty reason, such as tumour
+(administrative) censoring. Every other non-empty reason, such as tumor
 burden or death, is a competing removal.}
 }
 \value{
@@ -92,10 +92,10 @@ percentage body weight loss threshold.
 Without a removal-reason column an animal whose record ends before it
 reaches the threshold is censored at its last day. That assumes its later
 weight-loss risk was like that of the animals still on study. Before
-v0.27.0 every such record was a competing "removal", so staggered enrolment
+v0.27.0 every such record was a competing "removal", so staggered enrollment
 or a data cut halved the Aalen-Johansen incidence. With a
 removal-reason column, removals for weight loss are events, planned ends
-are censoring, and other removals (tumour burden, death) are competing
+are censoring, and other removals (tumor burden, death) are competing
 risks: \code{cuminc} then gives the cumulative incidence of weight loss
 allowing for them, which \code{1 - km_fit} overstates.
 }

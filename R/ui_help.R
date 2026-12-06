@@ -52,7 +52,7 @@ helpUI <- function() {
     h3(id = "help-workflow", icon("arrows-turn-right"), " Basic Workflow"),
     tags$ol(
       tags$li(strong("Data tab"), " \u2014 upload a CSV file or an Excel workbook and map your columns (ID, time, volume, treatment). Optional columns: cage, dose, body weight, survival/censor indicator. The Data check below the summary then lists likely errors in the file (duplicates, negative volumes, large jumps, missed days) with their line numbers."),
-      tags$li(strong("Study Design"), " (on the Data tab) \u2014 declare the tumour volume units (mm\u00b3 or cm\u00b3), the control group, and, when a cage column is mapped, whether cage labels are unique across the study or numbered within each arm (C1 and C2 in every arm are then different cages) and whether individual animals or whole cages were randomised. With a removal-reason column mapped, say what each reason means (death, weight loss, the volume limit, a planned end); Survival and Toxicity use it. Every analysis tab uses these settings; none has its own reference selector."),
+      tags$li(strong("Study Design"), " (on the Data tab) \u2014 declare the tumor volume units (mm\u00b3 or cm\u00b3), the control group, and, when a cage column is mapped, whether cage labels are unique across the study or numbered within each arm (C1 and C2 in every arm are then different cages) and whether individual animals or whole cages were randomized. With a removal-reason column mapped, say what each reason means (death, weight loss, the volume limit, a planned end); Survival and Toxicity use it. Every analysis tab uses these settings; none has its own reference selector."),
       tags$li(strong("Analysis tabs"), " \u2014 each tab activates once the required columns are mapped:"),
       tags$ul(
         tags$li(strong("Tumor Growth"), " \u2014 always available after upload"),
@@ -64,8 +64,8 @@ helpUI <- function() {
       ),
       tags$li("Select the statistical ", strong("method"), " in the sidebar, configure parameters, and click ", strong("Run Analysis"), ". The ", icon("circle-question"), " beside an option explains it: hover over it, or click or tap it."),
       tags$li("Explore results across sub-tabs (summary, plots, pairwise comparisons, model output). Each Diagnostics tab has a ", strong("How to read this plot"), " note under every plot."),
-      tags$li("Download one table or plot from the button beside it, or choose any mix of tables, plots, diagnostics and data from a tab's ", strong("Download Results"), " tab: one ZIP, with plots in PNG, PDF or SVG and a README listing every file, the settings of the run and the package versions. Every tab also offers an ", strong("R script"), " that repeats the run with the mouseExperiment package, from the analysed data that comes with it; tick ", strong("Include my original file"), " and it starts from the file you uploaded, replaying your exclusions, the study days, the volumes and the arm labels. Tumor Growth also offers an HTML report."),
-      tags$li("Long analyses (Bayesian fits, randomisation tests, the power simulation, the body-weight model) run on a background worker, so the app stays usable. You can close the browser and come back: a banner at the top lets you resume or cancel."),
+      tags$li("Download one table or plot from the button beside it, or choose any mix of tables, plots, diagnostics and data from a tab's ", strong("Download Results"), " tab: one ZIP, with plots in PNG, PDF or SVG and a README listing every file, the settings of the run and the package versions. Every tab also offers an ", strong("R script"), " that repeats the run with the mouseExperiment package, from the analyzed data that comes with it; tick ", strong("Include my original file"), " and it starts from the file you uploaded, replaying your exclusions, the study days, the volumes and the arm labels. Tumor Growth also offers an HTML report."),
+      tags$li("Long analyses (Bayesian fits, randomization tests, the power simulation, the body-weight model) run on a background worker, so the app stays usable. You can close the browser and come back: a banner at the top lets you resume or cancel."),
       tags$li("To reuse the column mapping and settings with another file of the same layout, save them with ", strong("Save Preset"), " at the bottom of the Data tab and load them next time.")
     ),
 
@@ -84,16 +84,16 @@ helpUI <- function() {
       tags$li(tags$strong("All Features"), " \u2014 the most complete, and the one that reaches every module: ",
               "six arms (vehicle, a three-dose series, a second drug and a combination), length/width/height, ",
               "body weight, dose, two cages per arm, necrosis flags, survival censoring and a removal-reason ",
-              "column (tumour volume limit, weight loss, found dead, end of study).")
+              "column (tumor volume limit, weight loss, found dead, end of study).")
     ),
 
     h4("Column auto-detection"),
-    p("The dashboard detects columns by name. Recognised patterns (case-insensitive):"),
+    p("The dashboard detects columns by name. Recognized patterns (case-insensitive):"),
     tags$table(
       class = "table table-condensed table-bordered",
       style = "max-width:680px;",
       tags$thead(
-        tags$tr(tags$th("Role"), tags$th("Recognised names"), tags$th("Required?"))
+        tags$tr(tags$th("Role"), tags$th("Recognized names"), tags$th("Required?"))
       ),
       tags$tbody(
         tags$tr(tags$td("Animal ID"),         tags$td("ID, Mouse_ID, Animal_ID, Subject, Tag, Ear Tag, Mouse Tag"), tags$td("Yes")),
@@ -120,8 +120,8 @@ helpUI <- function() {
       "sphere and box. The 3-axis and box formulas use a Height column if one is mapped; the others ",
       "approximate height by width. Volumes may be supplied in mm\u00b3 or cm\u00b3."),
     p(tags$em("\u2021 Supply either a numeric Day column or a Date column; elapsed days are derived from the date and a reference start date.")),
-    p("Survival/Censor must be numeric: ", strong("1 = endpoint reached"), " (e.g. tumour exceeded IACUC volume limit), ",
-      strong("0 = censored"), " (alive or study-end censored). If absent, use the volume-threshold derivation in the Survival tab sidebar. An animal's time to event is its last measurement day, or with the volume threshold, the first day its tumour reaches the limit; no separate time column is needed."),
+    p("Survival/Censor must be numeric: ", strong("1 = endpoint reached"), " (e.g. tumor exceeded IACUC volume limit), ",
+      strong("0 = censored"), " (alive or study-end censored). If absent, use the volume-threshold derivation in the Survival tab sidebar. An animal's time to event is its last measurement day, or with the volume threshold, the first day its tumor reaches the limit; no separate time column is needed."),
 
     hr(),
 
@@ -146,8 +146,8 @@ helpUI <- function() {
       tags$li(strong("Numbers only in number columns"), ": write 152.3, not \u201c152.3 mm3\u201d or ",
               "\u201c~150\u201d. Put the unit in the column name or the study notes, and use one unit ",
               "for the whole study."),
-      tags$li(strong("No meaning in colour or bold"), ": a highlighted cell is lost when the file is saved ",
-              "as CSV. Record what the colour meant in a column (Necrotic, Removal_Reason).")
+      tags$li(strong("No meaning in color or bold"), ": a highlighted cell is lost when the file is saved ",
+              "as CSV. Record what the color meant in a column (Necrotic, Removal_Reason).")
     ),
     h4("Animals, arms and cages"),
     tags$ul(
@@ -168,9 +168,9 @@ helpUI <- function() {
               "than only a volume you calculated: the dashboard calculates the volume, and anyone can ",
               "check it."),
       tags$li(strong("0 and blank are different"), ": record 0 when you looked and found no palpable ",
-              "tumour, and leave the cell empty when the animal was not measured."),
+              "tumor, and leave the cell empty when the animal was not measured."),
       tags$li(strong("Weigh the animals on the measurement days"), ", in grams, so each weight sits on the ",
-              "same row as that day's tumour."),
+              "same row as that day's tumor."),
       tags$li(strong("Measure without knowing the arm"), " where you can (cage cards that show only a code), ",
               "and have the same person measure throughout when possible.")
     ),
@@ -179,7 +179,7 @@ helpUI <- function() {
       tags$li("On its last row, record ", strong("why"), " (Removal_Reason: \u201cTumour volume limit\u201d, ",
               "\u201cBody condition\u201d, \u201cFound dead\u201d, \u201cEnd of study\u201d) and, for survival, ",
               strong("whether it reached the endpoint"), " (Survival_Censor: 1 if it did, 0 if not)."),
-      tags$li("Keep its rows. An animal removed early still tells the analysis how its tumour grew, and ",
+      tags$li("Keep its rows. An animal removed early still tells the analysis how its tumor grew, and ",
               "removing it biases the arm toward the animals that stayed.")
     ),
     h4("Keeping the records"),
@@ -190,7 +190,7 @@ helpUI <- function() {
               "original spreadsheet too."),
       tags$li(strong("Write down what each column means"), ", with its unit, in a short data dictionary ",
               "kept with the file, and back the files up in more than one place."),
-      tags$li("Before analysing, read the ", strong("Data check"), " on the Data tab: it lists duplicate ",
+      tags$li("Before analyzing, read the ", strong("Data check"), " on the Data tab: it lists duplicate ",
               "measurements, negative volumes, large jumps and missed measurements, with each row's line ",
               "in the file.")
     ),
@@ -206,7 +206,7 @@ helpUI <- function() {
       "evaluable. The AUC's window ends at the last such day. Dose Response and the therapeutic ",
       "window use the last evaluable day unless you choose another, and Drug Synergy offers every ",
       "evaluable day or one of them. Later than that, an arm is represented by too few animals, ",
-      "and by the ones whose tumours grew slowest, for a fair comparison."),
+      "and by the ones whose tumors grew slowest, for a fair comparison."),
 
     h4("Glossary"),
     tags$dl(
@@ -214,14 +214,14 @@ helpUI <- function() {
       tags$dd("The control arm chosen under Study Design. Comparisons are made against it, or between ",
               "all pairs of arms where a tab offers that."),
       tags$dt("Geometric mean"),
-      tags$dd("The average taken on the log scale and converted back: the typical tumour volume. A few ",
-              "very large tumours move it far less than they move the ordinary (arithmetic) mean. ",
-              "Model-based estimates of tumour volume are geometric means."),
-      tags$dt("TGI (tumour growth inhibition)"),
+      tags$dd("The average taken on the log scale and converted back: the typical tumor volume. A few ",
+              "very large tumors move it far less than they move the ordinary (arithmetic) mean. ",
+              "Model-based estimates of tumor volume are geometric means."),
+      tags$dt("TGI (tumor growth inhibition)"),
       tags$dd("(1 \u2212 treated volume / control volume) \u00d7 100 at the evaluation day, from each arm's ",
               "mean volume: the geometric mean under the model-based estimand, the arithmetic mean under ",
-              "the observed ones. 100 % means no tumour left, 0 % the same as control, and a negative ",
-              "value a larger tumour than control."),
+              "the observed ones. 100 % means no tumor left, 0 % the same as control, and a negative ",
+              "value a larger tumor than control."),
       tags$dt("Estimand"),
       tags$dd("What a number is meant to estimate, decided before looking at the data. For example, ",
               "each arm's mean volume on day 21 had every animal stayed on study (model-based), or the ",
@@ -263,14 +263,14 @@ helpUI <- function() {
       tags$dt("LME4 (linear mixed-effects)"),
       tags$dd("Log-transforms tumor volume and fits a linear mixed model with a Treatment \u00d7 Day interaction. Each animal has its own intercept and growth rate (random slopes), falling back to simpler structures only if the fit fails; the ANOVA reports F-tests with Satterthwaite degrees of freedom. Cage handling is chosen to match the housing design rather than applied uniformly \u2014 see the tab's Info panel. Arms are compared by their growth rates (the Treatment \u00d7 Day slopes, via emmeans), with the volume at the mean study day as a second table; the comparison family and its correction are two separate settings, defaulting to vs-reference with an exact Dunnett correction."),
       tags$dt("AUC (area under the curve)"),
-      tags$dd("The area under each arm's fitted growth curve over the window in which every arm is evaluable (at least 50 % of its enrolled animals, and at least 3, on study). Animals that die or are removed early count through all their measurements, so early deaths of large tumours do not pull the AUC down. Arms are compared by the ratio of their AUCs, with intervals and Wald p-values from the model and the selected correction. Each animal's own trapezoidal AUC is shown for description only: an animal removed early accumulates less area from being measured for less time."),
+      tags$dd("The area under each arm's fitted growth curve over the window in which every arm is evaluable (at least 50 % of its enrolled animals, and at least 3, on study). Animals that die or are removed early count through all their measurements, so early deaths of large tumors do not pull the AUC down. Arms are compared by the ratio of their AUCs, with intervals and Wald p-values from the model and the selected correction. Each animal's own trapezoidal AUC is shown for description only: an animal removed early accumulates less area from being measured for less time."),
       tags$dt("Bayesian LMM (brms)"),
       tags$dd("The LME4 model fitted via MCMC (Stan). Returns posterior distributions for treatment effects with credible intervals, plus convergence diagnostics (Rhat, ESS, trace and rank plots) and PSIS-LOO influence measures. Requires the brms package."),
-      tags$dt("Randomisation test (optional, any frequentist mode)"),
-      tags$dd("Permutes treatment labels and compares the arms' growth rates again (each animal's slope, counted equally), giving a p-value for the Treatment \u00d7 Day interaction that assumes neither a denominator-df approximation nor normal random effects: exact when every relabelling is enumerated (small designs), otherwise from 999 sampled relabellings by default. It asks whether any arm grows differently, not which; with more than two arms, a table under it repeats the test for each arm against the reference, relabelling only those two arms' animals, with Holm-adjusted p-values (untick \u201cAlso test each arm against the reference\u201d for the overall test alone, which is faster). The unit permuted, individual animals or whole cages, is the unit of randomisation declared under Study Design on the Data tab \u2014 the test is only valid if that matches how the experiment was actually run. With few units there are few distinct relabellings, so the smallest attainable p-value can exceed 0.05 whatever the effect; the table says so for each arm, also after Holm's correction. At the cage level, testing each arm against the reference needs 5 or more cages per arm."),
+      tags$dt("Randomization test (optional, any frequentist mode)"),
+      tags$dd("Permutes treatment labels and compares the arms' growth rates again (each animal's slope, counted equally), giving a p-value for the Treatment \u00d7 Day interaction that assumes neither a denominator-df approximation nor normal random effects: exact when every relabeling is enumerated (small designs), otherwise from 999 sampled relabellings by default. It asks whether any arm grows differently, not which; with more than two arms, a table under it repeats the test for each arm against the reference, relabeling only those two arms' animals, with Holm-adjusted p-values (untick \u201cAlso test each arm against the reference\u201d for the overall test alone, which is faster). The unit permuted, individual animals or whole cages, is the unit of randomization declared under Study Design on the Data tab \u2014 the test is only valid if that matches how the experiment was actually run. With few units there are few distinct relabellings, so the smallest attainable p-value can exceed 0.05 whatever the effect; the table says so for each arm, also after Holm's correction. At the cage level, testing each arm against the reference needs 5 or more cages per arm."),
       tags$dt("Growth delay (time to volume)"),
       tags$dd("A Statistical Model choice, run with Run Analysis, that fits no model: T \u2212 C, ",
-              "the median time for an arm's tumours to reach a volume you set in the sidebar, minus ",
+              "the median time for an arm's tumors to reach a volume you set in the sidebar, minus ",
               "the reference arm's, with a bootstrap interval, a log-rank test against the reference, ",
               "and the specific growth delay (T \u2212 C in the reference arm's doubling times). The ",
               "Growth Delay tab has the table and each animal's time; Plots has the Kaplan-Meier ",
@@ -283,7 +283,7 @@ helpUI <- function() {
       tags$dt("Kaplan-Meier"),
       tags$dd("Non-parametric survival estimates with 95% confidence bands. Log-rank test for group differences."),
       tags$dt("Cox proportional hazards"),
-      tags$dd("Semi-parametric Cox PH model. Hazard ratios with 95% CI for each treatment vs. reference. When whole cages were randomised (Study Design), each arm is instead compared with the reference by a cage-level permutation log-rank, and the hazard ratios have no interval. Firth's bias-reduced estimation is applied automatically when any arm has zero events, or when one arm's events all come before another's, where the standard partial likelihood would return infinite coefficients (a hazard ratio near 0 with p near 1). The proportional-hazards assumption is tested and reported \u2014 if it fails, the hazard ratio is an average over a period in which the true ratio changed, and should not be quoted as a single number."),
+      tags$dd("Semi-parametric Cox PH model. Hazard ratios with 95% CI for each treatment vs. reference. When whole cages were randomized (Study Design), each arm is instead compared with the reference by a cage-level permutation log-rank, and the hazard ratios have no interval. Firth's bias-reduced estimation is applied automatically when any arm has zero events, or when one arm's events all come before another's, where the standard partial likelihood would return infinite coefficients (a hazard ratio near 0 with p near 1). The proportional-hazards assumption is tested and reported \u2014 if it fails, the hazard ratio is an average over a period in which the true ratio changed, and should not be quoted as a single number."),
       tags$dt("Accelerated failure time (AFT)"),
       tags$dd("A parametric model of the time to the endpoint (Weibull, log-normal or log-logistic, the best by AIC unless you choose). Each arm is compared with the reference as a time ratio: 1.8 means its animals take 1.8 times as long to reach the endpoint. It does not assume proportional hazards, so use it when the Cox model's check rejects them. Diagnostics compares the distributions and draws the fit against Kaplan-Meier."),
       tags$dt("Bayesian AFT (brms)"),
@@ -293,13 +293,13 @@ helpUI <- function() {
     h4("Toxicity (Body Weight)"),
     tags$dl(
       tags$dt("LME4 body weight model"),
-      tags$dd("Linear mixed model of body weight over time, with each animal's own intercept and slope. Each arm's rate of weight change (per day) is compared with the reference arm's; weight at the mean study day is reported as well. Tumour mass can be subtracted from body weight first (on by default)."),
+      tags$dd("Linear mixed model of body weight over time, with each animal's own intercept and slope. Each arm's rate of weight change (per day) is compared with the reference arm's; weight at the mean study day is reported as well. Tumor mass can be subtracted from body weight first (on by default)."),
       tags$dt("Therapeutic window"),
       tags$dd("Sets each arm's tumor growth inhibition beside its mean worst weight loss (each animal's largest drop below its own first weighing), each with a 95% interval, and flags the weight loss as Tolerated, Not tolerated or Unclear against a threshold you set (default 20%). The two axes are read separately; a single efficacy-toxicity ratio was reported by earlier versions and was withdrawn."),
       tags$dt("Weight-loss time-to-event"),
-      tags$dd("Kaplan-Meier for time to crossing a weight-loss threshold. With a removal-reason column mapped on Data Upload, removals for weight loss count as events, planned ends as censoring, and other removals (such as tumour burden) as competing events, with an Aalen-Johansen cumulative incidence estimate. Without one, an animal whose record ends early is censored, and the tab says so. A per-arm breakdown of how animals left is reported."),
+      tags$dd("Kaplan-Meier for time to crossing a weight-loss threshold. With a removal-reason column mapped on Data Upload, removals for weight loss count as events, planned ends as censoring, and other removals (such as tumor burden) as competing events, with an Aalen-Johansen cumulative incidence estimate. Without one, an animal whose record ends early is censored, and the tab says so. A per-arm breakdown of how animals left is reported."),
       tags$dt("Endpoint estimand"),
-      tags$dd("Shared by the therapeutic window and the Drug Synergy tab. ", strong("Model-based"), " (recommended) estimates each arm's geometric mean at the endpoint day from a mixed model of every observation, so animals removed earlier still count. ", strong("Each animal's last observation"), " uses every animal's final measurement, whatever day it was taken. ", strong("Survivors"), " uses only animals still present at the endpoint day; because the fastest-growing tumours leave first, it flatters the control arm and understates TGI, and is kept only to reproduce older figures.")
+      tags$dd("Shared by the therapeutic window and the Drug Synergy tab. ", strong("Model-based"), " (recommended) estimates each arm's geometric mean at the endpoint day from a mixed model of every observation, so animals removed earlier still count. ", strong("Each animal's last observation"), " uses every animal's final measurement, whatever day it was taken. ", strong("Survivors"), " uses only animals still present at the endpoint day; because the fastest-growing tumors leave first, it flatters the control arm and understates TGI, and is kept only to reproduce older figures.")
     ),
 
     h4("Drug Synergy"),
@@ -316,7 +316,7 @@ helpUI <- function() {
               "should reach 100 %, and when it does not the method calls the drug ",
               "antagonistic with itself. Measured across the effect grid with the ",
               "combination set to exactly Bliss-additive, 42 % of cells were ",
-              "labelled antagonistic and none synergistic."),
+              "labeled antagonistic and none synergistic."),
       tags$dt("Interval on the verdict"),
       tags$dd("The synergy verdict comes from the 95 % interval for the Bliss excess: Synergy when it lies above zero, Antagonism when it lies below, and Additive (no departure from Bliss detected) when it contains zero. Without intervals the label says so.")
     ),
@@ -336,7 +336,7 @@ helpUI <- function() {
       tags$dt("Analytic (a priori)"),
       tags$dd("Classical power for each treated-vs-control comparison (two-sample t-test), with the alpha split across the comparisons a multi-arm study makes (Dunnett or Bonferroni) and an optional attrition allowance, across a range of effect sizes and sample sizes."),
       tags$dt("Survival endpoint (a priori)"),
-      tags$dd("Under the analytic mode, choose \"Hazard ratio\" to plan the time to an event, such as the tumour volume limit, compared by the log-rank test. Schoenfeld's approximation gives the events one comparison needs from the hazard ratio, and the animals per arm from the share of controls expected to have the event by the end. It is asymptotic, so with few events treat the N as a minimum."),
+      tags$dd("Under the analytic mode, choose \"Hazard ratio\" to plan the time to an event, such as the tumor volume limit, compared by the log-rank test. Schoenfeld's approximation gives the events one comparison needs from the hazard ratio, and the animals per arm from the share of controls expected to have the event by the end. It is asymptotic, so with few events treat the N as a minimum."),
       tags$dt("LMM simulation"),
       tags$dd("Simulates repeated-measures data under a linear mixed model and estimates power empirically across a grid of sample sizes. An optional euthanasia volume limit models attrition; leaving it blank assumes every animal is measured at every timepoint, which overstates power by roughly 6 points at 30 % attrition. Note that baseline SD and random-intercept SD do not affect the answer \u2014 the test is on growth rates, which are orthogonal to per-animal baselines. Random-slope SD is the parameter that matters.")
     ),
@@ -359,14 +359,14 @@ helpUI <- function() {
       tags$dd("Upload a CSV file (.csv) or an Excel workbook (.xlsx or .xls), up to 30 MB. If a row is reported with the wrong number of fields, a value probably contains the separator, such as a comma inside a treatment name: quote that value or remove the comma."),
       tags$dt("Columns not auto-detected"),
       tags$dd("Use the column mapping dropdowns in the Data tab to assign columns manually."),
-      tags$dt("Analysis tab is greyed out"),
+      tags$dt("Analysis tab is grayed out"),
       tags$dd("Upload and configure data first. Survival requires a censor column (or enable volume-threshold derivation). Toxicity requires a body weight column. Dose Response requires a dose column. Drug Synergy requires at least four treatment groups."),
       tags$dt("Analysis fails or produces no output"),
       tags$dd("Verify that the selected columns contain valid, non-missing data. Tumor volumes must be positive. Time points must be numeric. At least two groups must be present for any comparison."),
       tags$dt("Bayesian model is slow to start"),
       tags$dd("The first fit of a model compiles it, which takes about two minutes on the hosted dashboard and less on a fast computer; later fits with the same structure reuse it and usually take under a minute. The hosted dashboard keeps compiled models across restarts and updates of its server, so each structure is compiled once; on your own computer, see ?clear_compiled_model_cache to keep them between R sessions. Fits run one at a time on a background worker, so other users and tabs stay responsive, and yours may wait for one ahead of it."),
       tags$dt("Plot download produces a blank file"),
-      tags$dd("Run the analysis first, then click the download button. Download Results draws every plot of the run with the current settings (colours, titles, sizes), including plot types you have not opened.")
+      tags$dd("Run the analysis first, then click the download button. Download Results draws every plot of the run with the current settings (colors, titles, sizes), including plot types you have not opened.")
     )
   )
 }
@@ -402,7 +402,7 @@ citationUI <- function() {
                 tags$td(strong("Source")),
                 tags$td(tags$a("github.com/sciOmics/mouseExperiment",
                                href = "https://github.com/sciOmics/mouseExperiment",
-                               target = "_blank", rel = "noopener"), " (MIT licence)")
+                               target = "_blank", rel = "noopener"), " (MIT license)")
               ),
               tags$tr(
                 tags$td(strong("Run it yourself")),

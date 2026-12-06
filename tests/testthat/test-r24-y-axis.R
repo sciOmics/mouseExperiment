@@ -108,7 +108,7 @@ af_rv <- function() shiny::reactiveValues(
   settings = list(col_id = "ID", col_day = "Day", time_method = "day",
                   col_volume = "Volume", volume_method = "precalculated",
                   col_treatment = "Treatment", col_cage = "Cage", col_weight = "Weight",
-                  control_group = "Vehicle", volume_units = "mm3", randomisation_unit = "mouse"))
+                  control_group = "Vehicle", volume_units = "mm3", randomization_unit = "mouse"))
 
 test_that("R24.6: Tumor Growth's plots zoom, and the script's growth curves do too", {
   rv <- af_rv()

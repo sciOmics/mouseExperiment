@@ -108,7 +108,7 @@ delay_rv <- function() shiny::reactiveValues(
   settings = list(col_id = "ID", col_day = "Day", time_method = "day", col_volume = "Volume",
                   volume_method = "precalculated", col_treatment = "Treatment", col_cage = "Cage",
                   col_dose = "", control_group = "Vehicle", volume_units = "mm3",
-                  randomisation_unit = "mouse"))
+                  randomization_unit = "mouse"))
 
 test_that("R24.5: Run Analysis runs the growth delay: Summary, curves, downloads, script, history", {
   rv <- delay_rv()

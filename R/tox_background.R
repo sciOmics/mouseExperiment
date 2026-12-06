@@ -78,7 +78,7 @@
                      stringsAsFactors = FALSE)
     td <- td[!is.na(td$Weight) & !is.na(td$Day), ]
     attr(td, "weight_label") <- if (isTRUE(mm$model_info$adjust_tumor))
-      "Net body weight (g, tumour mass removed)" else "Body weight (g)"
+      "Net body weight (g, tumor mass removed)" else "Body weight (g)"
     td
   } else tryCatch({
     # The model failed: show gross weight, labelled as such.

@@ -55,7 +55,7 @@ synergyUI <- function(id) {
                 div(class = "panel panel-default",
                   div(class = "panel-heading", h4(class = "panel-title", "Overview")),
                   div(class = "panel-body",
-                    p("The Drug Synergy tab assesses whether a drug combination produces greater tumor suppression than predicted from the individual drugs acting independently. The reference model is ", strong("Bliss independence"), ": the drugs act independently on the fraction of tumour each one leaves, so the expected combined effect is FE_A + FE_B \u2212 FE_A \u00d7 FE_B (details below)."),
+                    p("The Drug Synergy tab assesses whether a drug combination produces greater tumor suppression than predicted from the individual drugs acting independently. The reference model is ", strong("Bliss independence"), ": the drugs act independently on the fraction of tumor each one leaves, so the expected combined effect is FE_A + FE_B \u2212 FE_A \u00d7 FE_B (details below)."),
                     p("Four treatment groups must be assigned in the sidebar: Control, Drug A only, Drug B only, and the Combination (A + B). Analysis can be run at a single timepoint or tracked over the full study duration.")
                   )
                 ),
@@ -65,7 +65,7 @@ synergyUI <- function(id) {
                   div(class = "panel-heading",
                     h4(class = "panel-title", tags$span(class = "label label-info", "Bliss Independence"))),
                   div(class = "panel-body",
-                    p("Under Bliss independence the drugs act independently on the fraction of tumour that survives each one. With FE = TGI / 100 for each single agent, the expected combined fractional effect is:"),
+                    p("Under Bliss independence the drugs act independently on the fraction of tumor that survives each one. With FE = TGI / 100 for each single agent, the expected combined fractional effect is:"),
                     tags$blockquote(tags$code("Expected FE = FE_A + FE_B \u2212 FE_A \u00d7 FE_B"),
                                     tags$br(), tags$code("Expected TGI = 100 \u00d7 Expected FE")),
                     tags$dl(class = "dl-horizontal",
@@ -92,7 +92,7 @@ synergyUI <- function(id) {
                       " when it lies below, and ", strong("Additive (no departure from Bliss detected)"),
                       " when it contains zero. With Interval draws set to 0 there is no interval; the ",
                       "verdict then compares the point estimate with symmetric bands of \u00b10.1 and says it ",
-                      "has no interval. Earlier versions labelled any positive excess \u201cSynergy\u201d but negative ",
+                      "has no interval. Earlier versions labeled any positive excess \u201cSynergy\u201d but negative ",
                       "ones down to \u22120.1 \u201cAdditivity\u201d, so a Bliss-additive combination was called ",
                       "synergistic in about half of simulated studies."),
                     tags$dl(class = "dl-horizontal",
@@ -125,7 +125,7 @@ synergyUI <- function(id) {
                     p(evaluable_rule_text()),
                     p("Synergy is reported only on days when all four arms are evaluable. By default ",
                       "the analysis uses the last such day; the day selector lists only evaluable days. ",
-                      "Later days are not analysed, because an arm's mean there would rest on a minority ",
+                      "Later days are not analyzed, because an arm's mean there would rest on a minority ",
                       "of its animals or be extrapolated past them \u2014 the control arm, removed first ",
                       "at the volume limit, is usually the one that runs out. Each result names the day ",
                       "used and lists the days and arms the rule excluded.")
@@ -159,7 +159,7 @@ synergyUI <- function(id) {
             tab_info(
               strong("Quantitative synergy scores. "),
               "When \u2018Analyze over time\u2019 is disabled, the table has two columns (",
-              strong("Metric"), " / ", strong("Value"), ") summarising scores at the selected timepoint: ",
+              strong("Metric"), " / ", strong("Value"), ") summarizing scores at the selected timepoint: ",
               tags$ul(
                 tags$li(strong("Bliss Difference"), " \u2014 observed combination effect minus the Bliss-independent expected effect (TGI\u2009combo \u2212 TGI\u2009Bliss). Positive = synergy; negative = antagonism."),
                 tags$li(strong("Interpretation"), " \u2014 the verdict, from the 95% interval for the Bliss excess: Synergy (above zero), Antagonism (below zero) or Additive (contains zero). Without an interval, symmetric bands of \u00b10.1 around zero, and the label says there is no interval.")
@@ -415,7 +415,7 @@ synergy_server <- function(id, rv) {
                    "Model-based reads each arm's geometric mean at the evaluation day from",
                    "a log-scale mixed model of every observation, so animals removed",
                    "earlier still count. Survivors uses only animals present that day,",
-                   "which biases TGI down because animals leave when their tumours grow."))),
+                   "which biases TGI down because animals leave when their tumors grow."))),
                  choices = c(
                    "Model-based (recommended)" = "model",
                    "Each animal's last observation" = "last_obs",
@@ -620,7 +620,7 @@ synergy_server <- function(id, rv) {
                                alpha = 0.5, linewidth = 3) +
             ggplot2::scale_color_manual(
               values = c("Drug A" = "blue", "Drug B" = "red",
-                         "Combination" = "purple", "Bliss Value" = "grey")) +
+                         "Combination" = "purple", "Bliss Value" = "gray")) +
             ggplot2::labs(x = "Days", y = "Percent Tumor Growth Inhibition", color = NULL) +
             # R20.D29: ylim() dropped negative TGIs; zoom instead. R24.6:
             # and a TGI above 100 % (regression) stays in view.
@@ -900,7 +900,7 @@ synergy_server <- function(id, rv) {
       tags$hr(),
       h4("Animals contributing at the evaluation day"),
       p(class = "text-muted",
-        "Animals leave these studies because their tumours grew, so survivors are ",
+        "Animals leave these studies because their tumors grew, so survivors are ",
         "systematically the slower growers \u2014 most severely in the control arm, ",
         "which loses animals first. The endpoint method shown in the sidebar ",
         "controls whether the analysis conditions on survival or models through it."),
@@ -1232,7 +1232,7 @@ synergy_server <- function(id, rv) {
   output$syn_diag_left_heading <- renderUI({
     if (isTRUE(tryCatch(syn_model_diag(), error = function(e) FALSE))) {
       tagList(h4("Endpoint model residuals by arm"),
-        plot_help("Standardised residuals of the model behind the TGIs. Points near ",
+        plot_help("Standardized residuals of the model behind the TGIs. Points near ",
                      "the dashed line: the log-normal model fits. A curve or heavy tails ",
                      "in one arm: that arm's volumes are not well described by it."))
     } else {

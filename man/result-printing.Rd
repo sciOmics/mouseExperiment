@@ -5,7 +5,7 @@
 \alias{print.me_result}
 \alias{summary.me_result}
 \alias{print.summary.me_result}
-\title{Print and summarise analysis results}
+\title{Print and summarize analysis results}
 \usage{
 \method{print}{me_result}(x, n = 10L, ...)
 

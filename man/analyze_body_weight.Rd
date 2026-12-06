@@ -49,8 +49,8 @@ analyze_body_weight(
 Required when \code{adjust_tumor_weight = TRUE} and a volume column is used,
 because volume is converted to mass and subtracted from body weight: the
 wrong unit scales that correction by 1000. Units were inferred from the data
-before v0.25.0, which read small-tumour mm3 studies as cm3; the data are now only checked against the declared unit, with a
-warning on disagreement and an error when the implied tumour mass exceeds
+before v0.25.0, which read small-tumor mm3 studies as cm3; the data are now only checked against the declared unit, with a
+warning on disagreement and an error when the implied tumor mass exceeds
 half the body weight.}
 
 \item{covariates}{Character vector of optional covariates: "volume", "sex", "initial_mass".}

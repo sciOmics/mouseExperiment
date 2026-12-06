@@ -31,7 +31,7 @@ me_resolve_reference <- function(arms, reference_group = NULL, fn = "analysis",
   arms <- unique(as.character(arms[!is.na(arms)]))
   # R25.45 (review 5): with no rows the message listed the arms as "".
   if (!length(arms)) {
-    stop(fn, "(): there are no rows to analyse: the data are empty, every row was ",
+    stop(fn, "(): there are no rows to analyze: the data are empty, every row was ",
          "excluded, or the treatment column is empty.", call. = FALSE)
   }
   shown <- paste0("\"", arms, "\"", collapse = ", ")
@@ -53,7 +53,7 @@ me_resolve_reference <- function(arms, reference_group = NULL, fn = "analysis",
     if (length(single) >= 1L) hits <- single
   }
   if (length(hits) == 0L) {
-    stop(fn, "(): no control arm recognised among ", shown,
+    stop(fn, "(): no control arm recognized among ", shown,
          ". Set reference_group to the arm comparisons should be made against.",
          call. = FALSE)
   }
@@ -64,7 +64,7 @@ me_resolve_reference <- function(arms, reference_group = NULL, fn = "analysis",
          call. = FALSE)
   }
   if (!isTRUE(quiet)) {
-    message(fn, "(): using \"", hits, "\" as the reference group (recognised as ",
+    message(fn, "(): using \"", hits, "\" as the reference group (recognized as ",
             "the control). Set reference_group to choose another.")
   }
   hits
@@ -94,6 +94,6 @@ me_arms_with_dose <- function(treatment, df, dose_column, fn = "analysis") {
   split <- tx %in% multi
   tx[split] <- paste(tx[split], ds[split])
   message(fn, "(): ", paste(multi, collapse = ", "),
-          " given at more than one dose; analysed as one arm per dose.")
+          " given at more than one dose; analyzed as one arm per dose.")
   tx
 }

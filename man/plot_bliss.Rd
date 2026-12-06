@@ -21,7 +21,7 @@ plot_bliss(
 \arguments{
 \item{synergy_summary}{The result of \code{\link[=analyze_drug_synergy_over_time]{analyze_drug_synergy_over_time()}}, or its
 \code{synergy_summary} data frame. Given the whole result, the lines are
-labelled with the arms analysed.}
+labeled with the arms analyzed.}
 
 \item{colors}{Optional named vector of colors for the lines. If NULL, default colors are used.}
 
@@ -52,5 +52,5 @@ trend <- analyze_drug_synergy_over_time(master_synthetic_data,
   combo_name = "Drug_A Mid + Drug_B", reference_group = "Vehicle",
   min_day = 2,  # day 0 has no growth to inhibit
   n_boot = 200, seed = 1, verbose = FALSE)
-plot_bliss(trend)   # lines labelled with the arms analysed
+plot_bliss(trend)   # lines labeled with the arms analyzed
 }

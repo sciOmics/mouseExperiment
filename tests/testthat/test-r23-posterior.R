@@ -97,7 +97,7 @@ test_that("R23.12: the Tumor Growth server draws and offers it after a Bayesian 
     settings = list(col_id = "ID", col_day = "Day", time_method = "day", col_volume = "Volume",
                     volume_method = "precalculated", col_treatment = "Treatment", col_cage = "Cage",
                     col_dose = "", control_group = "Vehicle", volume_units = "mm3",
-                    randomisation_unit = "mouse"))
+                    randomization_unit = "mouse"))
   shiny::testServer(g("tumor_growth_server"), args = list(rv = rv), {
     rv$tg_results <- list(error = FALSE, model_type_used = "bayes", prior_posterior_data = fake_draws())
     session$setInputs(tg_plot_selector = "posterior", tg_opt_post_prior = TRUE, tg_opt_post_hdi = 80)

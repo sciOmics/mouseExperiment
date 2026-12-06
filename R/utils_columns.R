@@ -14,3 +14,15 @@
 #' @noRd
 #' @keywords internal
 me_bt <- function(x) paste0("`", x, "`")
+
+#' An argument given under its old name
+#'
+#' Warns that `old` is now `new` and returns the value, for the caller to use
+#' as `new`. The package's arguments moved to American spelling for 1.0.0.
+#' @keywords internal
+#' @noRd
+me_renamed_argument <- function(value, old, new, fn) {
+  warning(fn, "(): `", old, "` is now spelled `", new, "`; the old name still works ",
+          "but will be removed in a later version.", call. = FALSE)
+  value
+}

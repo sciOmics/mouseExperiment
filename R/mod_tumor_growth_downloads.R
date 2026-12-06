@@ -292,11 +292,11 @@ add_tg_download_handlers <- function(input, output, session, rv,
                 get(res$necrosis_summary), "Necrotic observations by arm"),
       # R24.2: the randomisation test, once its result has arrived.
       if (!is.null(perm_tab <- me_perm_table(res$permutation_test)))
-        dl_item("randomisation", "tables", "Randomisation test", "randomisation_test", "table",
+        dl_item("randomization", "tables", "Randomization test", "randomization_test", "table",
                 get(perm_tab),
                 if (nrow(perm_tab) > 1L)
-                  "The randomisation test: all arms together, then each arm against the reference (Holm-adjusted)"
-                else "The randomisation test of the treatment x time interaction"),
+                  "The randomization test: all arms together, then each arm against the reference (Holm-adjusted)"
+                else "The randomization test of the treatment x time interaction"),
       if (delay && has(res$delay_table))
         dl_item("growth_delay", "tables", "Growth delay", "growth_delay", "table",
                 get(res$delay_table),
@@ -310,7 +310,7 @@ add_tg_download_handlers <- function(input, output, session, rv,
                 "table", get(res$posterior_summary), "Posterior summaries of the parameters"),
       # Plots
       dl_item("plot_growth", "plots", "Growth curves", "growth_curves", "plot",
-              drawn(tg_growth_plot), "Tumour volume over time by arm"),
+              drawn(tg_growth_plot), "Tumor volume over time by arm"),
       if (delay && is.function(tg_delay_plot))
         dl_item("plot_delay", "plots", "Time to volume (Kaplan-Meier)", "time_to_volume", "plot",
                 drawn(tg_delay_plot),
@@ -334,7 +334,7 @@ add_tg_download_handlers <- function(input, output, session, rv,
       # Diagnostics
       if (!bayes && has(res$diag_qq_plot))
         dl_item("diag_qq", "diagnostics", "Residual Q-Q", "residual_qq", "plot",
-                get(res$diag_qq_plot), "Q-Q plot of the standardised residuals"),
+                get(res$diag_qq_plot), "Q-Q plot of the standardized residuals"),
       if (!bayes && has(res$diag_resid_fitted_plot))
         dl_item("diag_resid", "diagnostics", "Residuals vs fitted", "residuals_vs_fitted",
                 "plot", get(res$diag_resid_fitted_plot), "Residuals against fitted values"),
@@ -358,7 +358,7 @@ add_tg_download_handlers <- function(input, output, session, rv,
                 function() bayesplot::mcmc_trace(draws), "Each chain's draws, after warmup"),
       if (bayes && has(draws))
         dl_item("diag_rank", "diagnostics", "MCMC rank plots", "mcmc_rank", "plot",
-                function() build_mcmc_rank_plot(draws), "Rank-normalised draws by chain"),
+                function() build_mcmc_rank_plot(draws), "Rank-normalized draws by chain"),
       if (bayes)
         dl_item("diag_ppc", "diagnostics", "Posterior predictive coverage", "ppc_coverage",
                 "plot", function() build_ppc_coverage_plot(res),
@@ -372,9 +372,9 @@ add_tg_download_handlers <- function(input, output, session, rv,
       # Data: the frame this run analysed, recorded with its call (R20-Z).
       # rv$processed_data is rewritten when another tab prepares the data.
       if (has(res$call_record$data %||% rv$processed_data))
-        dl_item("data", "data", "Analysed data", "analysed_data", "table",
+        dl_item("data", "data", "Analyzed data", "analysed_data", "table",
                 get(res$call_record$data %||% rv$processed_data),
-                "The data as analysed: one row per measurement, with the derived Day and Volume"),
+                "The data as analyzed: one row per measurement, with the derived Day and Volume"),
       # R script, with the data it reads (R20-Z)
       if (!is.null(res$call_record))
         script_dl_item(function(up) tg_script_bundle(res, up, extra =

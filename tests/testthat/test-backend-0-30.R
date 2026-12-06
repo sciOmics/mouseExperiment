@@ -28,7 +28,7 @@ all_features_rv <- function(units = "mm3") {
                     col_volume = "Volume", volume_method = "precalculated",
                     col_treatment = "Treatment", col_cage = "Cage",
                     col_weight = "Weight", control_group = "Vehicle",
-                    volume_units = units, randomisation_unit = "mouse"))
+                    volume_units = units, randomization_unit = "mouse"))
 }
 
 # ---- R20.32: the unit reaches the zero floor ------------------------------------

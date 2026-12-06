@@ -81,7 +81,7 @@ test_that("R23.11: no events in an arm, in the reference, doses, cages, repeated
   d3$Treatment[d3$Treatment == "Drug2"] <- "Drug"
   a3 <- suppressWarnings(aft_survival(d3, dose_column = "Dose", reference_group = "Vehicle"))
   expect_identical(a3$time_ratios$Treatment, c("Vehicle", "Drug 10", "Drug 30"))
-  expect_warning(aft_survival(d, reference_group = "Vehicle", randomisation_unit = "cage"),
+  expect_warning(aft_survival(d, reference_group = "Vehicle", randomization_unit = "cage"),
                  "treats animals as independent")
   expect_error(aft_survival(rbind(d, d[1, ]), reference_group = "Vehicle"), "one row per")
   d4 <- d; d4$Time[1] <- 0
@@ -96,7 +96,7 @@ test_that("R23.11: the Survival tab fits AFT, shows and downloads it, and its R 
     settings = list(col_id = "ID", col_day = "Day", time_method = "day", col_volume = "Volume",
                     volume_method = "precalculated", col_treatment = "Treatment", col_cage = "Cage",
                     col_weight = "Weight", col_dose = "Dose", col_survival_event = "Survival_Censor",
-                    control_group = "Vehicle", volume_units = "mm3", randomisation_unit = "mouse"))
+                    control_group = "Vehicle", volume_units = "mm3", randomization_unit = "mouse"))
   shiny::isolate(g("ensure_preprocessed")(rv))
   suppressWarnings(shiny::testServer(g("survival_server"), args = list(rv = rv), {
     session$setInputs(surv_model_type = "aft", surv_aft_dist = "auto", surv_p_adjust = "bonferroni")

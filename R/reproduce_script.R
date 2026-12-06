@@ -121,9 +121,9 @@ script_prep_lines <- function(prep, var) {
               script_value(prep$source$wide$value_name))
     },
     steps,
-    "# It must be the data the dashboard analysed; the analysis then starts from it.",
+    "# It must be the data the dashboard analyzed; the analysis then starts from it.",
     sprintf("if (!isTRUE(all.equal(prepared, %s, check.attributes = FALSE)))", var),
-    sprintf('  stop("The data prepared from your file differ from %s, the data the dashboard analysed.")',
+    sprintf('  stop("The data prepared from your file differ from %s, the data the dashboard analyzed.")',
             "data/analysed_data.rds"),
     sprintf("%s <- prepared", var),
     "")
@@ -210,7 +210,7 @@ script_header <- function(title, when, data_files, from_upload = FALSE, draws_pl
     '#   remotes::install_github("sciOmics/mouseExperiment")   # then check the version below'
   }
   data_lines <- if (length(data_files)) {
-    c(sprintf("# It reads %s, the data exactly as the dashboard analysed %s:",
+    c(sprintf("# It reads %s, the data exactly as the dashboard analyzed %s:",
               paste0(data_files, ".rds", collapse = " and "),
               if (length(data_files) > 1L) "them" else "it"),
       "# after the subset filter, the day and volume calculations and the arm labels.",
@@ -235,11 +235,11 @@ script_header <- function(title, when, data_files, from_upload = FALSE, draws_pl
     "# ran with; renv::restore(lockfile = \"packages.lock\") installs the same ones.",
     "#",
     if (draws_plots) c(
-      "# The plots drawn below use the dashboard's options (colours, shapes, labels,",
+      "# The plots drawn below use the dashboard's options (colors, shapes, labels,",
       "# legend, axes) through style_plot(); the other plots in this ZIP are the ones",
       "# the dashboard drew.")
     else c(
-      "# Plots are not repeated with the dashboard's styling (colours, labels, group",
+      "# Plots are not repeated with the dashboard's styling (colors, labels, group",
       "# order); the plots in this ZIP are the ones the dashboard drew."),
     "",
     "library(mouseExperiment)",
@@ -445,12 +445,12 @@ tg_script_bundle <- function(res, include_upload = FALSE, extra = list()) {
     script_step(rec, "result", prints = shown),
     if (!is.null(prec) && !is.null(res$permutation_test))
       script_step(prec, "perm", suffix = "$permutation_test",
-                  comment = c("The randomisation test of the treatment x time interaction, as the dashboard",
+                  comment = c("The randomization test of the treatment x time interaction, as the dashboard",
                               "ran it: the same call with the test, without the model and diagnostics."),
                   after = c('print(perm[c("method", "p_value", "n_perm", "min_attainable_p")])',
                             # R24.2: each arm against the reference.
                             if (is.data.frame(res$permutation_test$by_arm))
-                              c("# Each arm against the reference: only those two arms' animals relabelled,",
+                              c("# Each arm against the reference: only those two arms' animals relabeled,",
                                 "# the p-values corrected over the arms by Holm's method.",
                                 "print(perm$by_arm)"))))
   steps <- c(steps, extra)
@@ -461,7 +461,7 @@ tg_script_bundle <- function(res, include_upload = FALSE, extra = list()) {
                  "same platform draws the same chains; another compiler or Stan version can",
                  "move the draws slightly."),
     if (!is.null(prec) && is.null(res$permutation_test))
-      c("The randomisation test was requested but had not finished when this was",
+      c("The randomization test was requested but had not finished when this was",
         "downloaded; download again once its result is shown."))
   script_bundle(title, steps, notes, prep = script_prep(res, include_upload))
 }
@@ -525,7 +525,7 @@ surv_script_bundle <- function(res, include_upload = FALSE) {
     if (identical(res$event_src_used, "volume"))
       c(sprintf("The event and time columns (%s, %s) were derived by the dashboard:",
                 rec$args$event_column, rec$args$time_column),
-        sprintf("an event is the first day a tumour reached the volume limit of %s.",
+        sprintf("an event is the first day a tumor reached the volume limit of %s.",
                 format(res$vol_threshold_used)),
         "They are in the data."),
     if (isTRUE(res$death_events_added > 0))
@@ -613,7 +613,7 @@ syn_script_bundle <- function(res, include_upload = FALSE, plot = NULL) {
   prints <- script_prints(res, if (over_time) c(
     synergy_summary = "Synergy metrics for each evaluable day") else c(
     synergy_metrics = "Bliss expectation, observed TGI and the difference",
-    summary = "Each arm's tumour growth inhibition",
+    summary = "Each arm's tumor growth inhibition",
     synergy_ci = "95% intervals of the synergy metrics"))
   script_bundle(if (over_time) "Drug Synergy (every evaluable day)" else "Drug Synergy",
                 list(script_step(rec, "result", prints = prints),
@@ -635,7 +635,7 @@ dr_script_bundle <- function(res, include_upload = FALSE) {
   rec <- res$call_record
   if (is.null(rec)) return(NULL)
   prints <- script_prints(res, c(
-    summary_table = "Tumour volume by dose group",
+    summary_table = "Tumor volume by dose group",
     tgi_table = "Each dose's TGI with its interval"))
   script_bundle("Dose Response", list(script_step(
     rec, "result", prints = prints,

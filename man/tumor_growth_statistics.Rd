@@ -101,9 +101,9 @@ with a warning that any cage effect is inseparable from the treatment
 effect.
 }
 The explicit options \code{"always_include"} (fixed), \code{"never_include"},
-and \code{"as_random_effect"} are honoured where estimable and rejected
+and \code{"as_random_effect"} are honored where estimable and rejected
 where not. \code{"include_if_not_collinear"} is retained for backward
-compatibility: it reproduces the pre-0.6.0 behaviour of dropping cage
+compatibility: it reproduces the pre-0.6.0 behavior of dropping cage
 whenever it is nested, which discards estimable cage variance.
 The detected structure, the placement chosen, and the reason are returned
 in \code{summary$model_specification}; the cage ICC is in
@@ -172,11 +172,11 @@ p-values). \code{NULL} (default) uses a fixed seed, so the result is
 reproducible either way; the caller's RNG state is left as it was.}
 
 \item{permutation_test}{Optional \code{\link{perm_spec}} object. When supplied
-(and \code{model_type = "lme4"}), a randomisation test of the treatment x
+(and \code{model_type = "lme4"}), a randomization test of the treatment x
 time interaction is run and returned as \code{permutation_test}. Unlike the
 model's own p-values it assumes neither the Kenward-Roger / Satterthwaite
 denominator-df approximation nor normal random effects — but it is only valid
-if \code{unit} matches how the study actually randomised, so the unit is an
+if \code{unit} matches how the study actually randomized, so the unit is an
 explicit choice rather than a default. See \code{\link{perm_spec}}.
 With more than two arms each arm is also tested against
 \code{reference_group}, Holm-adjusted, in \code{permutation_test$by_arm}
@@ -188,7 +188,7 @@ look like the declared units.}
 
 \item{zero_floor}{On the log scale, the value that replaces a zero (or
 negative) volume, in the volume column's units. Default \code{NULL}: 2 mm3
-(half a just-palpable 2 x 2 mm tumour, about 4 mm3), i.e. 0.002 cm3. It is
+(half a just-palpable 2 x 2 mm tumor, about 4 mm3), i.e. 0.002 cm3. It is
 reported as \code{zero_floor} in the result. Until v0.30.0 zeros became
 half the smallest positive volume in the data, so one small reading in one
 arm changed another arm's estimate.}

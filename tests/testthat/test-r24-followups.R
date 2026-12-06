@@ -43,7 +43,7 @@ test_that("R24.9: each body-weight plot downloads as the PNG shown", {
                     col_volume = "Volume", volume_method = "precalculated",
                     col_treatment = "Treatment", col_cage = "Cage", col_weight = "Weight",
                     control_group = "Vehicle", volume_units = "mm3",
-                    randomisation_unit = "mouse"))
+                    randomization_unit = "mouse"))
   shiny::isolate(g("ensure_preprocessed")(rv))
   suppressWarnings(shiny::testServer(g("toxicity_server"), args = list(rv = rv), {
     session$setInputs(tox_model_type = "bw", tox_adjust_tumor = TRUE, tox_tumor_density = 1,

@@ -137,7 +137,7 @@ setup_settings_preset <- function(input, output, session, rv,
 
       # Study design (R20-D.H)
       design <- list(volume_units = one_of(st$volume_units, c("mm3", "cm3")),
-                     randomisation_unit = one_of(st$randomisation_unit, c("mouse", "cage")),
+                     randomization_unit = one_of(st$randomization_unit, c("mouse", "cage")),
                      cage_labels = one_of(st$cage_labels, c("study", "arm")),
                      control_group = {
                        cg <- as.character(unlist(st$control_group))
@@ -168,8 +168,8 @@ setup_settings_preset <- function(input, output, session, rv,
       }
       if (!is.null(design$volume_units))
         updateRadioButtons(session, "volume_units", selected = design$volume_units)
-      if (!is.null(design$randomisation_unit))
-        updateRadioButtons(session, "randomisation_unit", selected = design$randomisation_unit)
+      if (!is.null(design$randomization_unit))
+        updateRadioButtons(session, "randomization_unit", selected = design$randomization_unit)
       if (!is.null(design$cage_labels))
         updateRadioButtons(session, "cage_labels", selected = design$cage_labels)
       if (!is.null(design$control_group))

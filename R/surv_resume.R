@@ -22,7 +22,7 @@ launch_surv_bayes_job <- function(sid, bayes_params,
     shiny::showNotification(sprintf(paste0(
       "A Bayesian %s fit from this browser is already %s. Wait for it, or ",
       "cancel it from the banner at the top of the page."),
-      if (identical(busy$kind, "bayes_surv")) "survival" else "tumour-growth",
+      if (identical(busy$kind, "bayes_surv")) "survival" else "tumor-growth",
       if (identical(busy$status, "queued")) "waiting" else "running"),
       type = "warning", duration = 8)
     return(invisible(NULL))

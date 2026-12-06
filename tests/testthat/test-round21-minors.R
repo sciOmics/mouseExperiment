@@ -23,7 +23,7 @@ all_features_rv <- function(...) {
       col_id = "ID", col_day = "Day", time_method = "day", col_volume = "Volume",
       volume_method = "precalculated", col_treatment = "Treatment", col_cage = "Cage",
       col_weight = "Weight", control_group = "Vehicle", volume_units = "mm3",
-      randomisation_unit = "mouse"), list(...)))
+      randomization_unit = "mouse"), list(...)))
 }
 combo_rv <- function() {
   shiny::reactiveValues(
@@ -34,7 +34,7 @@ combo_rv <- function() {
                     reference_date = "2025-03-24", date_order = "auto",
                     volume_method = "calculate", col_length = "Length", col_width = "Width",
                     volume_formula = "modified_ellipsoid", control_group = "Control",
-                    volume_units = "mm3", randomisation_unit = "mouse"))
+                    volume_units = "mm3", randomization_unit = "mouse"))
 }
 
 # ---- R20.D20 ------------------------------------------------------------------------

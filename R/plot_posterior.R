@@ -65,7 +65,7 @@ plot_posterior <- function(x, show_prior = FALSE, hdi = 0.95, parameters = NULL)
     ggplot2::facet_wrap(~ Label, scales = "free") +
     ggplot2::labs(title = "Posterior distributions of the treatment effects",
                   subtitle = paste0("Shaded: the ", format(100 * hdi), "% highest-density interval",
-                                    if (isTRUE(show_prior)) "; grey dashed: the prior" else "",
+                                    if (isTRUE(show_prior)) "; gray dashed: the prior" else "",
                                     "; dashed line: no effect (0)"),
                   x = "Coefficient value (model scale)", y = "Density") +
     ggplot2::theme_classic(base_size = 14)

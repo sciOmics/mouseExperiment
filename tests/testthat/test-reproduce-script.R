@@ -15,7 +15,7 @@ tg_rv <- function(...) {
     list(col_id = "ID", col_day = "Day", time_method = "day",
          col_volume = "Volume", volume_method = "precalculated",
          col_treatment = "Treatment", col_cage = "Cage", col_weight = "Weight",
-         control_group = "Vehicle", volume_units = "mm3", randomisation_unit = "mouse"),
+         control_group = "Vehicle", volume_units = "mm3", randomization_unit = "mouse"),
     list(...))
   shiny::reactiveValues(
     uploaded_data = utils::read.csv(system.file("sample_data", "all_features_synthetic_data.csv",

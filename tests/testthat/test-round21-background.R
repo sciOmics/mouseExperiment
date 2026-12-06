@@ -38,7 +38,7 @@ all_features_rv <- function() {
                     col_volume = "Volume", volume_method = "precalculated",
                     col_treatment = "Treatment", col_cage = "Cage",
                     col_weight = "Weight", control_group = "Vehicle",
-                    volume_units = "mm3", randomisation_unit = "mouse"))
+                    volume_units = "mm3", randomization_unit = "mouse"))
 }
 
 test_that("R20.D6: a worker task brings its warnings back with the value", {

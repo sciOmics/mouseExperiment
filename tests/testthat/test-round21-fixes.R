@@ -28,7 +28,7 @@ master_rv <- function(...) {
                     col_survival_event = "Survival_Censor",
                     # Study Design panel (R20-D.H)
                     control_group = "Vehicle", volume_units = "mm3",
-                    randomisation_unit = "mouse"),
+                    randomization_unit = "mouse"),
     ...)
 }
 

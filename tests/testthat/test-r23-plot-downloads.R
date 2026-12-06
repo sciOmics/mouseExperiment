@@ -27,7 +27,7 @@ test_that("R23.14: Drug Synergy's plots go into the ZIP, styled, without being s
     time_method = "from_date", col_date_for_day = "Date", reference_date = "2025-03-24",
     date_order = "auto", volume_method = "calculate", col_length = "Length", col_width = "Width",
     volume_formula = "modified_ellipsoid", control_group = "Control", volume_units = "mm3",
-    randomisation_unit = "mouse")
+    randomization_unit = "mouse")
   suppressWarnings(shiny::testServer(g("synergy_server"), args = list(rv = rv), {
     session$setInputs(syn_drug_a = "aPD1", syn_drug_b = "HDACi", syn_combo = "HDACi + PD1",
                       syn_time_point = "28", syn_endpoint_method = "model", syn_n_boot = 0,
@@ -53,7 +53,7 @@ test_that("R23.14: Dose Response's two plots go into the ZIP without being shown
     col_id = "ID", col_day = "Day", time_method = "day", col_volume = "Volume",
     volume_method = "precalculated", col_treatment = "Treatment", col_cage = "Cage",
     col_weight = "Weight", col_dose = "Dose", col_survival_event = "Survival_Censor",
-    control_group = "Vehicle", volume_units = "mm3", randomisation_unit = "mouse")
+    control_group = "Vehicle", volume_units = "mm3", randomization_unit = "mouse")
   shiny::isolate(g("ensure_preprocessed")(rv))
   suppressWarnings(shiny::testServer(g("dose_response_server"), args = list(rv = rv), {
     session$setInputs(dr_treatments = c("Drug_A Low", "Drug_A Mid", "Drug_A High"),

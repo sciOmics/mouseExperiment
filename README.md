@@ -11,7 +11,7 @@ An R package for statistical analysis of mouse tumor growth experiments. Covers 
 - **Dose-response** — Hill / Emax curve fitting (drc) for one agent's dose series, EC50 with a log-dose interval, two-sided Jonckheere–Terpstra trend test
 - **Therapeutic window** — TGI against worst weight loss per arm, each with an interval, plus a tolerability flag at a declared threshold
 - **Power analysis** — Analytic for a volume endpoint (a t-test per comparison with the control, Dunnett or Bonferroni) and for a survival endpoint (log-rank, Schoenfeld), and LMM simulation; multiplicity- and attrition-aware (`n_comparisons`, `dropout_rate`)
-- **Randomisation tests** — `trajectory_permutation_test()` tests the treatment × time interaction without the denominator-df or normality approximations. You declare the unit of randomisation via `perm_spec(unit = "mouse" | "cage")`, because a permutation test is only valid if it mirrors how the study randomised; small designs are enumerated exhaustively for an exact p-value, and the design's resolution floor is reported so a null result cannot be over-read
+- **Randomization tests** — `trajectory_permutation_test()` tests the treatment × time interaction without the denominator-df or normality approximations. You declare the unit of randomization via `perm_spec(unit = "mouse" | "cage")`, because a permutation test is only valid if it mirrors how the study randomized; small designs are enumerated exhaustively for an exact p-value, and the design's resolution floor is reported so a null result cannot be over-read
 - **Bayesian diagnostics** — Rhat, ESS, NUTS divergences / max_treedepth / E-BFMI, Bayes R², PPC coverage, PSIS-LOO with Pareto-k, posterior probability of direction (`P_direction`)
 - **Comprehensive plots** — KM curves, growth trajectories, synergy bar charts, dose-response curves, forest plots, MCMC diagnostics
 - **Config helpers** — `tg_priors()` and `tg_mcmc()` bundle prior + MCMC arguments so Bayesian entry-point signatures stay readable
@@ -220,7 +220,7 @@ m <- master_synthetic_data
 
 tw <- therapeutic_window_metric(m,
   reference_group = "Vehicle", cage_column = "Cage",
-  volume_units = "mm3",               # needed to subtract tumour mass
+  volume_units = "mm3",               # needed to subtract tumor mass
   tolerability_threshold = 20,        # percent of baseline weight
   n_boot = 500, seed = 1)
 tw$window_table   # TGI and worst weight loss per arm, with intervals and a flag
@@ -231,7 +231,7 @@ tw$window_table   # TGI and worst weight loss per arm, with intervals and a flag
 ```r
 library(mouseExperiment)
 
-# Analytic: animals per group for a standardised effect of 1.2, three groups
+# Analytic: animals per group for a standardized effect of 1.2, three groups
 apriori_power_analysis(effect_size = 1.2, n_groups = 3)
 
 # Simulation with the same mixed model (use 500+ simulations in practice)
@@ -246,7 +246,7 @@ apriori_power_simulation(n_per_group = c(6L, 10L), n_simulations = 50L, seed = 1
 | `tumor_growth_statistics()` | LME4 / AUC tumor growth analysis |
 | `bayesian_tumor_growth()` | Bayesian LMM via brms |
 | `tumor_doubling_time()` | Doubling time estimation |
-| `growth_delay()` | Tumour growth delay: T − C in the median time to a volume, with an interval, a log-rank test and the specific growth delay |
+| `growth_delay()` | Tumor growth delay: T − C in the median time to a volume, with an interval, a log-rank test and the specific growth delay |
 | `plot_growth_delay()` | Kaplan-Meier curves of the time to that volume |
 | `plot_tumor_growth()` | Growth trajectory plot |
 | `plot_growth_rate()` | Growth-rate forest plot |
@@ -270,7 +270,7 @@ apriori_power_simulation(n_per_group = c(6L, 10L), n_simulations = 50L, seed = 1
 |----------|-------------|
 | `analyze_drug_synergy()` | Bliss Independence, with bootstrap intervals |
 | `analyze_drug_synergy_over_time()` | Time-series synergy analysis |
-| `plot_drug_synergy()`, `plot_synergy_trend()`, `plot_bliss()` | Synergy visualisations |
+| `plot_drug_synergy()`, `plot_synergy_trend()`, `plot_bliss()` | Synergy visualizations |
 
 ### Dose-Response
 | Function | Description |
@@ -303,7 +303,7 @@ The dashboard prepares an upload with these, in this order; its R script can rep
 | `label_cages()` | Cage labels made unique when cages are numbered within each arm: "C1" becomes "Vehicle C1" |
 | `study_days()` | Study Day from a date column; the whole column decides day/month order |
 | `calculate_volume()` | Volume from length × width (multiple geometric formulas) |
-| `label_arms()` | Arms labelled by treatment and dose, e.g. "Drug_A 10" |
+| `label_arms()` | Arms labeled by treatment and dose, e.g. "Drug_A 10" |
 | `survival_events()` | One row per animal with its time and event, from an event column or a volume limit, with deaths from removal reasons |
 | `check_study_data()` | Likely errors (duplicates, negative volumes, rows that cannot be placed), things to check (jumps, missed days, weight drops) and design notes, with each row's line |
 | `data_template()` | A template of every column the dashboard reads, filled in for eight example animals (the Data tab's "Download data template") |
@@ -313,7 +313,7 @@ The dashboard prepares an upload with these, in this order; its R script can rep
 |----------|-------------|
 | `calculate_dates()` | Date-to-day conversion from one given date format |
 | `calculate_auc()` | Trapezoidal AUC |
-| `style_plot()` | A plot styled as the dashboard does: theme, colours, shapes, labels, legend, log scale, x and y ranges |
+| `style_plot()` | A plot styled as the dashboard does: theme, colors, shapes, labels, legend, log scale, x and y ranges |
 
 ## Datasets
 
@@ -322,7 +322,7 @@ The dashboard prepares an upload with these, in this order; its R script can rep
 | `master_synthetic_data` | Six arms with every column the package uses: Day, Length/Width/Height, Volume, Weight, Dose, Cage, Necrotic and Survival_Censor (the dashboard's "All Features" demo) |
 | `combo_treatment_synthetic_data` | Two-drug combination as a laboratory records it: dates, ear-punch IDs, caliper length and width, survival events |
 | `dose_levels_synthetic_data` | One drug at three doses and a vehicle control: dates, caliper length and width, survival events |
-| `weight_synthetic_data` | Tumour volume with body weight; column names contain spaces |
+| `weight_synthetic_data` | Tumor volume with body weight; column names contain spaces |
 
 ## Coverage measurement
 

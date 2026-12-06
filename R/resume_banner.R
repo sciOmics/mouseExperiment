@@ -219,7 +219,7 @@ resume_banner_server <- function(id = "resume_banner",
     bayes_tg    = "Bayesian Tumor Growth",
     bayes_surv  = "Bayesian Survival",
     power_sim   = "Power simulation",          # R20.D6
-    tg_perm     = "Randomisation test",
+    tg_perm     = "Randomization test",
     bw_model    = "Body-weight model",
     kind)
 }
