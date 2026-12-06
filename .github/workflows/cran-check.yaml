@@ -96,8 +96,9 @@ jobs:
           BUDGET: ${{ matrix.config.budget }}
         run: |
           dir=check/mouseExperiment.Rcheck
-          # "Running 'testthat.R' [93s/101s]" or "[2m/3m]": CPU, then elapsed.
-          t=$(grep -oE "Running .{1,3}testthat\.R.{1,3} \[[0-9]+[sm]/[0-9]+[sm]\]" "$dir/00check.log" | grep -oE "/[0-9]+[sm]" | tr -d '/')
+          # "Running 'testthat.R' [93s/101s]" or "[2m/3m]" (CPU, then elapsed);
+          # on Windows only the elapsed time, "[246s]".
+          t=$(grep -oE "Running .{1,3}testthat\.R.{1,3} \[([0-9]+[sm]/)?[0-9]+[sm]\]" "$dir/00check.log" | grep -oE "[0-9]+[sm]\]" | tr -d ']')
           if [ -z "$t" ]; then echo "No test timing in 00check.log"; exit 1; fi
           secs=${t%[sm]}; [ "${t: -1}" = "m" ] && secs=$((secs * 60))
           echo "Tests took ${secs} s (budget ${BUDGET} s)."

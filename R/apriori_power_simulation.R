@@ -170,7 +170,7 @@
 #'
 #' @examples
 #' # A short run; use n_simulations = 500 or more in practice
-#' sim <- apriori_power_simulation(n_per_group = c(6L, 10L), n_simulations = 50L,
+#' sim <- apriori_power_simulation(n_per_group = c(6L, 10L), n_simulations = 20L,
 #'                                 seed = 1)
 #' sim
 #' @export

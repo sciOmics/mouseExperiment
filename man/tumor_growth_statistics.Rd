@@ -290,8 +290,11 @@ The function automatically handles:
 }
 }
 \examples{
-tg <- tumor_growth_statistics(master_synthetic_data, reference_group = "Vehicle",
-                              p_adjust_method = "holm")
+three_arms <- subset(master_synthetic_data,
+                     Treatment \%in\% c("Vehicle", "Drug_A High", "Drug_B"))
+# include_diagnostics = FALSE skips the per-animal influence refits.
+tg <- tumor_growth_statistics(three_arms, reference_group = "Vehicle",
+                              plots = FALSE, include_diagnostics = FALSE)
 tg$anova
 tg$pairwise_comparisons
 tg$random_effects

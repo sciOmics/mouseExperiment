@@ -64,6 +64,11 @@ tests took 10 to 13 minutes before.
 - **`read_study_excel()` has an example that runs,** on
   `inst/extdata/study_workbook.xlsx`: the tests' workbook, moved from
   `tests/testthat/fixtures/`.
+- **Smaller examples** for `tumor_growth_statistics()`, `plot_growth_rate()`,
+  `plot_caterpillar()` and `analyze_body_weight()` (three arms, and no
+  per-animal influence refits) and `apriori_power_simulation()` (20
+  simulations). On GitHub's macOS and Windows machines they took 6 to 9 s;
+  CRAN notes any example over 5 s. Each now takes under 1.1 s on a Mac.
 - **`tibble` is in Suggests:** a test passes a tibble to `calculate_dates()`.
 
 ### CI
