@@ -103,7 +103,7 @@ test_that("R20.D6: the randomisation test runs on the worker after the fit is sh
     pt <- rv$tg_results$permutation_test
     expect_true(is.numeric(pt$p_value))
     expect_null(rv$tg_perm_status)
-    expect_match(paste(output$tg_perm_test_ui$html, collapse = " "), "Randomisation p =")
+    expect_match(paste(output$tg_perm_test_ui$html, collapse = " "), "Randomization p =")
   }))
 })
 

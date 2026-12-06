@@ -96,8 +96,8 @@ test_that("D.13: extrapolation is documented as affecting plots only", {
 test_that("D.13: the randomisation test and correction options are documented", {
   src <- read_ui()
   # Both were added to the sidebar without ever reaching the Info tab.
-  expect_match(src, "Randomisation Test", fixed = TRUE)
-  expect_match(src, "unit that was randomised", fixed = TRUE)
+  expect_match(src, "Randomization Test", fixed = TRUE)
+  expect_match(src, "unit that was randomized", fixed = TRUE)
   for (corr in c("Tukey HSD", "Bonferroni", "Holm", "Benjamini-Hochberg FDR")) {
     expect_match(src, corr, fixed = TRUE, info = corr)
   }

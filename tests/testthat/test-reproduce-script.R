@@ -121,7 +121,7 @@ test_that("R20-Z: the randomisation test is written as the call that ran", {
     expect_true(any(grepl("print(perm$by_arm)", run$script, fixed = TRUE)))
     same_table(run$env$perm$by_arm, res$permutation_test$by_arm, "by_arm")
     expect_match(paste(as.character(output$tg_dl_choices), collapse = " "),
-                 "Randomisation test", fixed = TRUE)
+                 "Randomization test", fixed = TRUE)
 
     # Before the test's result arrives, the script says so instead of running it.
     res$permutation_test <- NULL

@@ -64,7 +64,7 @@ test_that("the AUC help says how animals that die early are handled", {
   expect_match(tg, "animals that die early still count through all their measurements", fixed = TRUE)
   expect_match(tg, "Animals that die or are removed early", fixed = TRUE)
   expect_match(tg, "read the Survival analysis alongside the AUC", fixed = TRUE)
-  expect_match(html(g("helpUI")()), "early deaths of large tumours do not pull the AUC down", fixed = TRUE)
+  expect_match(html(g("helpUI")()), "early deaths of large tumors do not pull the AUC down", fixed = TRUE)
 })
 
 test_that("Power Analysis comes after Drug Synergy in the navbar", {
@@ -109,7 +109,7 @@ test_that("26.10.009: Help has a quick start, the evaluable-day rule and a gloss
   expect_match(h, "Load Demo Data", fixed = TRUE)
   # The rule is the same text the Study Design panel shows.
   expect_match(h, g("evaluable_rule_text")(), fixed = TRUE)
-  for (term in c("Reference group", "Geometric mean", "TGI (tumour growth inhibition)",
+  for (term in c("Reference group", "Geometric mean", "TGI (tumor growth inhibition)",
                  "Estimand", "Random effects (random slopes)", "Adjusted and unadjusted p-values",
                  "Confidence and credible intervals", "Hazard ratio and time ratio",
                  "Bliss difference")) {

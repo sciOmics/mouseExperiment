@@ -282,7 +282,7 @@ test_that("R20.6: whole-cage randomisation gives the cage permutation and says s
     expect_equal(res$randomization_unit, "cage")
     expect_true(is.data.frame(res$cage_permutation) && nrow(res$cage_permutation) == 5L)
     panel <- html_of(output$surv_model_quality_panel)
-    expect_match(panel, "Whole cages were randomised")
+    expect_match(panel, "Whole cages were randomized")
     expect_match(panel, "Smallest attainable p")
     # The floor warning reaches the user.
     expect_match(html_of(output$surv_status_msg), "cannot reach p")
@@ -339,7 +339,7 @@ test_that("R20.D34: the Weight demo's tumour-mass correction uses the declared m
     # The plot shows the model's net weight, not a re-derivation.
     wd <- res$mixed_model$weight_data
     expect_equal(sort(td$Weight), sort(wd$Net_Weight[!is.na(wd$Net_Weight)]))
-    expect_equal(attr(td, "weight_label"), "Net body weight (g, tumour mass removed)")
+    expect_equal(attr(td, "weight_label"), "Net body weight (g, tumor mass removed)")
   }))
 })
 
@@ -349,7 +349,7 @@ test_that("R20.D34: undeclared units block the tumour-mass correction", {
   shiny::testServer(g("toxicity_server"), args = list(rv = rv), {
     run_tox_bw(session)
     expect_null(rv$tox_results)
-    expect_match(html_of(output$tox_status_msg), "Declare the tumour volume units")
+    expect_match(html_of(output$tox_status_msg), "Declare the tumor volume units")
   })
 })
 

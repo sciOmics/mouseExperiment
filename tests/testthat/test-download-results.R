@@ -68,7 +68,7 @@ test_that("Tumour Growth lists what the run produced, and exports only what is t
     ui <- html_of(output$tg_dl_choices)
     for (lbl in c("Tables (CSV)", "Plots", "Diagnostics", "Data (CSV)", "Report",
                   "ANOVA", "Comparisons", "Growth curves", "Residual Q-Q",
-                  "Analysed data", "HTML report")) {
+                  "Analyzed data", "HTML report")) {
       expect_match(ui, lbl, fixed = TRUE, info = lbl)
     }
     # LME4: no AUC tables, no Bayesian diagnostics.

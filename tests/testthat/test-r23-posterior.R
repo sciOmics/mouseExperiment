@@ -52,7 +52,7 @@ test_that("R23.12: plot_posterior() shades the HDI, names its limits, and adds t
   # The prior is drawn over the posterior's range only.
   for (par in unique(post$Parameter))
     expect_equal(range(prior$x[prior$Parameter == par]), range(post$x[post$Parameter == par]))
-  expect_match(pp$labels$subtitle, "grey dashed: the prior", fixed = TRUE)
+  expect_match(pp$labels$subtitle, "gray dashed: the prior", fixed = TRUE)
   expect_identical(levels(plot_posterior(d, hdi = 0.9, parameters = "Drug")$layers[[2]]$data$Label),
                    grep("^Drug\n", levels(shaded$Label), value = TRUE))
 })

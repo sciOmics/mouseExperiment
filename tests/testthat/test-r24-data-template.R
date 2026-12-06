@@ -44,7 +44,7 @@ test_that("R24.7: data_template() has every column the dashboard reads, required
   # One animal left at the volume limit: its last row says so, and only that row.
   last <- tpl[!duplicated(tpl$ID, fromLast = TRUE), ]
   expect_identical(sum(tpl$Survival_Censor), 1L)
-  expect_identical(last$Removal_Reason[last$Survival_Censor == 1L], "Tumour volume limit")
+  expect_identical(last$Removal_Reason[last$Survival_Censor == 1L], "Tumor volume limit")
   expect_true(all(nzchar(last$Removal_Reason)))
   expect_true(all(is.na(tpl$Removal_Reason[duplicated(tpl$ID, fromLast = TRUE)])))
   # It analyses as it is.

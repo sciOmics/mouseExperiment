@@ -5,6 +5,29 @@ All notable changes to the mouseExperiment package will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.77.0] - 2026-12-06
+
+CRAN preparation, part 3: American spelling in what users read, as decided on
+2026-12-03.
+
+### Changed
+- **American spelling** in the help pages, the dashboard's text and messages,
+  README, the vignette and `docs/`: tumor, randomization, analyzed, modeled,
+  labeled, standardized, recognized, color, gray and the rest. Code comments,
+  the internal documentation and `docs/dashboard/CHANGELOG.md` keep their
+  spelling. Data are read as before: a column named "Tumour volume" is still
+  recognized, and so are removal reasons spelled either way.
+- **`randomization_unit`** replaces `randomisation_unit` in `survival_statistics()`
+  and `aft_survival()`, and in their results. The old argument name still
+  works, with a warning that it will be removed.
+- **Renamed for the same reason:** `bayesian_tumor_growth()`'s
+  `summary$model_specification$cage_effect_modeled` (was
+  `cage_effect_modelled`) and the Tumor
+  Growth download `randomization_test.csv` (was `randomisation_test.csv`).
+  The data template's removal reason reads "Tumor volume limit".
+- **`Language: en-US`** in DESCRIPTION, and `inst/WORDLIST` for the technical
+  terms and names, so `spelling::spell_check_package()` finds nothing.
+
 ## [0.76.0] - 2026-12-06
 
 CRAN preparation, part 2: the help pages, DESCRIPTION and the files CRAN reads

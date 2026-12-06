@@ -155,7 +155,7 @@ test_that("R24.2: the per-arm table sits under the overall test, with what each 
   skip_if_not_installed("shiny", minimum_version = "1.5.0")
   shiny::testServer(g("tumor_growth_server"), args = list(rv = perm_rv(perm_fixture())), {
     txt <- html_of(output$tg_perm_test_ui)
-    expect_match(txt, "tumour growth differ from the others", fixed = TRUE)
+    expect_match(txt, "tumor growth differ from the others", fixed = TRUE)
     expect_match(txt, "it does not say which", fixed = TRUE)
     expect_match(txt, "Each arm against DMSO", fixed = TRUE)
     expect_match(txt, "corrected over the 2 arms by Holm", fixed = TRUE)
@@ -170,7 +170,7 @@ test_that("R24.2: the per-arm table sits under the overall test, with what each 
   # A result without per-arm tests (two arms, or from before 0.61.0).
   shiny::testServer(g("tumor_growth_server"), args = list(rv = perm_rv(perm_fixture(FALSE))), {
     txt <- html_of(output$tg_perm_test_ui)
-    expect_match(txt, "Randomisation p = 0.0040", fixed = TRUE)
+    expect_match(txt, "Randomization p = 0.0040", fixed = TRUE)
     expect_false(grepl("Each arm against", txt, fixed = TRUE))
     expect_false(grepl("The table below", txt, fixed = TRUE))
   })

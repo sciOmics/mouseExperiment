@@ -92,7 +92,7 @@ test_that("R20.D37: the Synergy TGI plot draws the backend's TGIs, not a re-deri
     a <- long[long$Treatment == "aPD1", ]
     expect_equal(a$mean_tgi, ss$TGI_Drug_A)
     expect_equal(a$lo, ss$TGI_Drug_A_Lower)
-    expect_match(html_of(output$syn_evaluability_note), "Analysed on every evaluable day")
+    expect_match(html_of(output$syn_evaluability_note), "Analyzed on every evaluable day")
   }))
 })
 

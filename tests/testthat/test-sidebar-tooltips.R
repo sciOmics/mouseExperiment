@@ -34,7 +34,7 @@ run_tg <- function(session, n = 1) {
 test_that("26.10.007: the Tumour Growth sidebar explains its options in tooltips", {
   html <- paste(as.character(g("tumorGrowthUI")("tg")), collapse = "\n")
   side <- substr(html, 1L, regexpr("run_tg_analysis", html, fixed = TRUE))  # up to Run
-  for (lbl in c("Statistical Model", "Post-hoc Comparisons", "Run randomisation test",
+  for (lbl in c("Statistical Model", "Post-hoc Comparisons", "Run randomization test",
                 "Multiple-comparison correction", "Data Transformation",
                 "Cage Effect Handling", "Random Effects", "Prior Strength")) {
     expect_match(side, paste0(lbl, "[^<]*<span class=\"help-tip"), info = lbl)

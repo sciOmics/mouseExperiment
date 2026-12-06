@@ -149,3 +149,18 @@ test_that("R23.11: a failed proportional-hazards check points to the AFT model",
     expect_identical(paste(as.character(output$surv_ph_test_banner$html), collapse = ""), "")
   })
 })
+
+test_that("randomization_unit: the earlier spelling still works, with a warning (0.77.0)", {
+  ev <- survival_events(master_synthetic_data, volume_column = "Volume", volume_limit = 1000,
+                        cage_column = "Cage")
+  expect_warning(
+    a <- suppressMessages(aft_survival(ev, reference_group = "Vehicle", cage_column = "Cage",
+                                       randomisation_unit = "cage")),
+    "`randomisation_unit` is now spelled `randomization_unit`", fixed = TRUE)
+  expect_identical(a$randomization_unit, "cage")
+  expect_warning(
+    s <- suppressMessages(survival_statistics(ev, reference_group = "Vehicle",
+                                              randomisation_unit = "mouse", verbose = FALSE)),
+    "`randomisation_unit` is now spelled `randomization_unit`", fixed = TRUE)
+  expect_identical(s$randomization_unit, "mouse")
+})
