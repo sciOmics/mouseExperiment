@@ -40,6 +40,7 @@ test_that("the upper bound is where the profile's residual sum of squares has ri
 })
 
 test_that("near the top dose, the interval widens upward; in the middle of the range it stays determined", {
+  skip_on_cran()  # 40 dose-response fits, about 10 s
   # Seeds for which the delta interval near the top dose missed the true EC50 (60).
   widened <- 0L; checked <- 0L
   for (seed in 1:40) {

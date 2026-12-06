@@ -1,6 +1,6 @@
 # Excel workbooks and sheets with a column per day (CODE_REVIEW.md Round 25,
-# R25-B: F25.1, F25.2). The workbook is tests/testthat/fixtures/
-# study_workbook.xlsx, made by data-raw/excel_fixtures.R: "Volumes" (a title
+# R25-B: F25.1, F25.2). The workbook is inst/extdata/study_workbook.xlsx (also
+# read_study_excel()'s example), made by data-raw/excel_fixtures.R: "Volumes" (a title
 # above the header, a column per day), "Weights" (date cells as the day
 # columns' names) and "Long" (date cells, IDs "007", an all-"F" sex column, a
 # "<50" among the volumes, an empty row).
@@ -9,7 +9,7 @@
 skip_if(is.null(.pkg), "mouseExperiment namespace not loadable")
 g <- function(nm) get(nm, envir = .pkg)
 
-workbook <- function() test_path("fixtures", "study_workbook.xlsx")
+workbook <- function() system.file("extdata", "study_workbook.xlsx", package = "mouseExperiment")
 write_csv_lines <- function(lines) {
   f <- tempfile(fileext = ".csv")
   writeLines(lines, f)

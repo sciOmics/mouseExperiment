@@ -240,8 +240,9 @@
 #'   geom_smooth geom_vline geom_hline scale_colour_manual scale_fill_manual
 #'   facet_wrap labs theme theme_classic
 #' @examples
-#' \donttest{
-#' # Compiles a Stan model on first use (about 30 s), then samples.
+#' # Fitting compiles a Stan model the first time (about 30 s), so the example
+#' # runs only in an interactive session.
+#' if (interactive()) {
 #' two_arms <- subset(master_synthetic_data, Treatment %in% c("Vehicle", "Drug_A High"))
 #' fit <- bayesian_tumor_growth(two_arms, cage_column = "Cage", n_chains = 2,
 #'                              n_warmup = 500, n_iter = 250, plots = FALSE)

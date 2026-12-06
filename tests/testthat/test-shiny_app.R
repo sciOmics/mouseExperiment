@@ -152,7 +152,8 @@ test_that("F25.1, F25.2: an Excel workbook, its sheets and its layout, in the br
   skip_if_not_installed("readxl")
   app <- start_driver()
   on.exit(app$stop(), add = TRUE)
-  app$upload_file(`data-data_file` = test_path("fixtures", "study_workbook.xlsx"))
+  app$upload_file(`data-data_file` = system.file("extdata", "study_workbook.xlsx",
+                                                  package = "mouseExperiment"))
   app$wait_for_idle(timeout = 15000)
   # "Volumes": eight animals, a column per day, reshaped to 29 rows.
   expect_identical(trimws(app$get_text("#test_nrow")), "29")

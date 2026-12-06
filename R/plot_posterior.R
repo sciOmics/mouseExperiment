@@ -25,13 +25,13 @@
 #' @seealso [posterior_hdi()] for the limits as a table.
 #' @export
 #' @examples
-#' \donttest{
-#' if (requireNamespace("brms", quietly = TRUE)) {
+#' # Fitting compiles a Stan model the first time (about 30 s), so the example
+#' # runs only in an interactive session.
+#' if (interactive()) {
 #'   fit <- bayesian_tumor_growth(master_synthetic_data, reference_group = "Vehicle",
 #'                                cage_column = "Cage", n_chains = 2, n_iter = 500,
 #'                                plots = FALSE, verbose = FALSE)
 #'   plot_posterior(fit, show_prior = TRUE, hdi = 0.9)
-#' }
 #' }
 plot_posterior <- function(x, show_prior = FALSE, hdi = 0.95, parameters = NULL) {
   d <- me_posterior_data(x, parameters)

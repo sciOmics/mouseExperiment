@@ -87,7 +87,9 @@ optionally adjusting for estimated tumor weight, sex, initial mass,
 and tumor volume as covariates.
 }
 \examples{
-bw <- analyze_body_weight(master_synthetic_data, volume_column = "Volume",
+three_arms <- subset(master_synthetic_data,
+                     Treatment \%in\% c("Vehicle", "Drug_A High", "Drug_B"))
+bw <- analyze_body_weight(three_arms, volume_column = "Volume",
                           volume_units = "mm3", cage_column = "Cage",
                           reference_group = "Vehicle")
 names(bw)

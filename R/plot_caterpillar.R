@@ -20,8 +20,10 @@
 #' - Optional grouping by coefficient type
 #'
 #' @examples
-#' tg <- tumor_growth_statistics(master_synthetic_data, reference_group = "Vehicle",
-#'                               plots = FALSE)
+#' three_arms <- subset(master_synthetic_data,
+#'                      Treatment %in% c("Vehicle", "Drug_A High", "Drug_B"))
+#' tg <- tumor_growth_statistics(three_arms, reference_group = "Vehicle",
+#'                               plots = FALSE, include_diagnostics = FALSE)
 #' plot_caterpillar(tg$model, show_intercept = FALSE)
 #' @import ggplot2
 #' @export
