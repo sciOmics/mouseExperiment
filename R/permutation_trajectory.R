@@ -248,7 +248,7 @@ enumerate_label_perms <- function(labels) {
 #'   spec = perm_spec(unit = "mouse", n_perm = 199, seed = 1)
 #' )
 #' \donttest{
-#' # Each arm against the vehicle as well (R24.2).
+#' # Each arm against the vehicle as well.
 #' pt <- trajectory_permutation_test(
 #'   master_synthetic_data, reference_group = "Vehicle",
 #'   spec = perm_spec(unit = "mouse", n_perm = 99, seed = 1)

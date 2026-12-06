@@ -223,7 +223,9 @@ reported in the \code{posterior_summary} random-effects block.
 }
 
 \examples{
-\donttest{
+# Fitting compiles a Stan model the first time (about 30 s), so the example
+# runs only in an interactive session.
+if (interactive()) {
 # One row per animal: its last record carries the event indicator.
 m <- master_synthetic_data[order(master_synthetic_data$ID, master_synthetic_data$Day), ]
 per_animal <- m[!duplicated(m$ID, fromLast = TRUE), ]

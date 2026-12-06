@@ -5,6 +5,37 @@ All notable changes to the mouseExperiment package will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.75.0] - 2026-12-06
+
+CRAN preparation, part 1: a check that fits CRAN's time (R25.42, R25.43). As
+CRAN runs it, `R CMD check --as-cran` now takes about 3 minutes on a Mac; the
+tests took 10 to 13 minutes before.
+
+### Changed
+- **Under R CMD check without `NOT_CRAN=true`, as on CRAN, only the core tests
+  run:** the analysis functions, their reference values and reading data, 80 s
+  on a Mac. `tests/testthat.R` lists them. The dashboard, the downloadable R
+  scripts, the review-round regression files and the Stan fits run when
+  `NOT_CRAN` is `"true"`, as in this package's CI and under `devtools::test()`.
+  A new test file runs on CRAN only once it is added to that list.
+- **Examples that fit a Stan model run only in an interactive session**
+  (`bayesian_tumor_growth()`, `bayesian_survival()`, `plot_posterior()`). CRAN
+  runs `\donttest` examples at submission. There each would compile a model,
+  about 2 minutes in all, and on Linux the compile fails with RcppEigen 0.5.
+  `run_dashboard()`'s example runs in an interactive session too (it was
+  `\dontrun`).
+- **`read_study_excel()` has an example that runs,** on
+  `inst/extdata/study_workbook.xlsx`: the tests' workbook, moved from
+  `tests/testthat/fixtures/`.
+- **`tibble` is in Suggests:** a test passes a tibble to `calculate_dates()`.
+
+### CI
+- **A second workflow, `CRAN-check`,** runs `R CMD check --as-cran` as CRAN does,
+  on Linux (R release and R-devel), macOS and Windows. It fails when the tests
+  take more than 5 minutes (8 on Windows) or an example more than 5 s.
+  Older versions of R are not in it: two of the Imports (car, drc) need Deriv,
+  whose current release requires R 4.5.
+
 ## [0.74.0] - 2026-12-04
 
 The rest of R25.17, and the EC50 near the top dose, as decided on 2026-12-04.

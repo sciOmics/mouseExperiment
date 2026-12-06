@@ -32,9 +32,13 @@ columns, are dropped. Column names are made syntactic, as
 Needs the \pkg{readxl} package.
 }
 \examples{
-\dontrun{
-d <- read_study_excel("calipers.xlsx", sheet = "Raw data")
-attr(d, "notes")
+if (requireNamespace("readxl", quietly = TRUE)) {
+  path <- system.file("extdata", "study_workbook.xlsx", package = "mouseExperiment")
+  excel_sheet_names(path)
+  # A title row above the column names, and a column per day.
+  d <- read_study_excel(path, sheet = "Volumes")
+  attr(d, "notes")
+  head(wide_to_long(d))
 }
 }
 \seealso{

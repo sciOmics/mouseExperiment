@@ -16,9 +16,8 @@
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#' run_dashboard()
-#' run_dashboard(port = 8080)
+#' if (interactive()) {
+#'   run_dashboard()
 #' }
 run_dashboard <- function(host = "127.0.0.1", port = 3838) {
 

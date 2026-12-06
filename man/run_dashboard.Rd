@@ -21,8 +21,7 @@ power analysis, with downloadable results. The dashboard's own packages are
 Suggests; an interactive session offers to install any that are missing.
 }
 \examples{
-\dontrun{
-run_dashboard()
-run_dashboard(port = 8080)
+if (interactive()) {
+  run_dashboard()
 }
 }
