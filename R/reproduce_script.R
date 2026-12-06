@@ -350,8 +350,9 @@ package_lock <- function() {
     if (is.list(d) && !identical(d$Priority, "base")) d else NULL
   }
   needs <- function(d) {
-    x <- unlist(strsplit(unlist(d[c("Depends", "Imports", "LinkingTo")]), ","))
-    x <- trimws(sub("[(].*$", "", x))
+    x <- unlist(d[c("Depends", "Imports", "LinkingTo")], use.names = FALSE)
+    if (is.null(x)) return(character(0))
+    x <- trimws(sub("[(].*$", "", unlist(strsplit(x, ","))))
     setdiff(x[nzchar(x)], "R")
   }
   descs <- list()
