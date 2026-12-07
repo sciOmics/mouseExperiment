@@ -213,7 +213,9 @@ and why any fallback happened.}
 requested family and correction. For \code{model_type = "lme4"}, the
 differences in growth rate (each arm's Treatment x Day slope, from
 \code{emmeans::emtrends}, per day on the analysis scale), with
-\code{Growth_Inhibition_Pct} against the reference; for \code{"auc"}, ratios of AUCs.}
+\code{Growth_Inhibition_Pct} against the reference on each row that
+compares an arm with the reference (\code{NA} on rows that compare two
+other arms); for \code{"auc"}, ratios of AUCs.}
 \item{growth_rate_estimates}{(lme4) Each arm's growth rate with its 95 \%
 interval.}
 \item{level_comparisons}{(lme4) Each arm's volume at the mean study day
