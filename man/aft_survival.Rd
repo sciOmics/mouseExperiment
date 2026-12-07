@@ -15,9 +15,10 @@ aft_survival(
   reference_group = NULL,
   distribution = c("auto", "weibull", "lognormal", "loglogistic"),
   p_adjust_method = c("holm", "bonferroni", "fdr", "none"),
-  randomisation_unit = c("mouse", "cage"),
+  randomization_unit = c("mouse", "cage"),
   conf_level = 0.95,
-  return_model = FALSE
+  return_model = FALSE,
+  randomisation_unit = NULL
 )
 }
 \arguments{
@@ -41,12 +42,15 @@ as the other analyses do.}
 \item{p_adjust_method}{Correction of the p-values over the arms compared
 with the reference: \code{"holm"}, \code{"bonferroni"}, \code{"fdr"} or \code{"none"}.}
 
-\item{randomisation_unit}{\code{"mouse"} (default) or \code{"cage"}; with \code{"cage"}
+\item{randomization_unit}{\code{"mouse"} (default) or \code{"cage"}; with \code{"cage"}
 the function warns that its p-values treat animals as independent.}
 
 \item{conf_level}{Level of the intervals.}
 
 \item{return_model}{Keep the \code{survreg} fit in \verb{$model}.}
+
+\item{randomisation_unit}{Deprecated: the earlier spelling of
+\code{randomization_unit}, still accepted with a warning.}
 }
 \value{
 A list of class \code{me_aft}:
@@ -68,7 +72,6 @@ parametric accelerated failure time model (\code{\link[survival:survreg]{surviva
 reports \strong{time ratios}: how many times longer (or shorter) an arm's
 animals take to reach the endpoint than the reference's. A time ratio of
 1.8 means the treatment stretches the time to the endpoint by 80 \%.
-(CODE_REVIEW.md R23.11.)
 }
 \details{
 Unlike the Cox model, an AFT model does not assume proportional hazards; it
@@ -80,7 +83,7 @@ AIC is used; \code{distribution_comparison} reports each one's AIC.
 \item \strong{The time ratio} is \code{exp(coefficient)}, with an interval and p-value on
 the log scale from a t reference with events - arms degrees of freedom
 and the standard error inflated by \code{sqrt(events / (events - arms))}
-(CODE_REVIEW.md R25.18: the Wald z test rejected a true null 10-15 \% of
+(the Wald z test rejected a true null 10-15 \% of
 the time at 5-8 animals per arm; this gave 5.3-5.6 \%). The p-values are
 corrected over the arms compared with the reference (\code{p_adjust_method}).
 \item \strong{An arm with no events} has no finite time ratio (its times are all
@@ -89,7 +92,7 @@ censored): it is left out of the fit and reported with a note.
 \code{fitted_curves} holds each arm's fitted survival curve, to compare with
 the Kaplan-Meier curves.
 \item \strong{Animals are treated as independent.} When whole cages were
-randomised (\code{randomisation_unit = "cage"}) the p-values overstate the
+randomized (\code{randomization_unit = "cage"}) the p-values overstate the
 evidence; the function warns.
 }
 }

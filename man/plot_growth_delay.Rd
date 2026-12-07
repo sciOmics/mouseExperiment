@@ -2,7 +2,7 @@
 % Please edit documentation in R/growth_delay.R
 \name{plot_growth_delay}
 \alias{plot_growth_delay}
-\title{Kaplan-Meier curves of the time to a tumour volume}
+\title{Kaplan-Meier curves of the time to a tumor volume}
 \usage{
 plot_growth_delay(
   x,
@@ -22,12 +22,12 @@ plot_growth_delay(
 }
 \value{
 A ggplot, with the arms in the order of \code{x$delay_table} (the
-reference first). \code{\link[=style_plot]{style_plot()}} restyles it: colours, labels, axis
+reference first). \code{\link[=style_plot]{style_plot()}} restyles it: colors, labels, axis
 ranges.
 }
 \description{
-Each arm's share of animals whose tumour has not yet reached the volume of
-\code{\link[=growth_delay]{growth_delay()}}, against the day (CODE_REVIEW.md R24.5). These are the
+Each arm's share of animals whose tumor has not yet reached the volume of
+\code{\link[=growth_delay]{growth_delay()}}, against the day. These are the
 Kaplan-Meier estimates the delay is read from: where an arm's curve
 crosses the dashed line at one half is its median time, and the horizontal
 gap between an arm's crossing and the reference arm's is its T - C. A "+"

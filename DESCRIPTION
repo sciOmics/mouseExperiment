@@ -1,19 +1,29 @@
 Package: mouseExperiment
 Title: Analysis of Mouse Tumor Growth Experiments
-Version: 0.74.0
+Version: 0.77.0
 Authors@R: 
     person("David", "Woods", , "david@sciomics.bio", role = c("aut", "cre", "cph"))
-Author: David Woods [aut, cre, cph]
-Maintainer: David Woods <david@sciomics.bio>
-Description: Provides tools for analyzing and visualizing mouse tumor growth experiments
-    including calculating tumor volume, survival statistics, and tumor growth kinetics.
-    The package offers functions for dose-response analysis, drug synergy evaluation,
-    and visualization of experimental results, and an interactive 'shiny' dashboard
-    (run_dashboard()) that runs every analysis without code.
+Description: Analyses of preclinical tumor growth experiments in mice. Tumor
+    volume from caliper measurements; growth compared between arms with linear
+    mixed models (Bates et al. (2015) <doi:10.18637/jss.v067.i01>) and
+    Satterthwaite degrees of freedom (Kuznetsova et al. (2017)
+    <doi:10.18637/jss.v082.i13>), or with randomization tests; survival to a
+    humane endpoint by Cox regression, with Firth's penalized likelihood when
+    an arm has no events (Heinze and Schemper (2001)
+    <doi:10.1111/j.0006-341X.2001.00114.x>), and by accelerated failure time
+    models; dose-response curves (Ritz et al. (2015)
+    <doi:10.1371/journal.pone.0146021>); drug combination synergy by Bliss
+    independence (Bliss (1939) <doi:10.1111/j.1744-7348.1939.tb06990.x>); body
+    weight and toxicity; power analysis; and Bayesian versions of the growth
+    and survival models, fitted with 'brms' and 'Stan' (Buerkner (2017)
+    <doi:10.18637/jss.v080.i01>). An interactive 'shiny' dashboard,
+    run_dashboard(), runs every analysis without code and writes an R script
+    that repeats it.
 License: MIT + file LICENSE
 URL: https://github.com/sciOmics/mouseExperiment, https://mouseexperiment.com
 BugReports: https://github.com/sciOmics/mouseExperiment/issues
 Encoding: UTF-8
+Language: en-US
 Roxygen: list(markdown = TRUE)
 RoxygenNote: 7.3.3
 Suggests:
@@ -42,6 +52,7 @@ Suggests:
     readxl (>= 1.4.0),
     cellranger,
     svglite,
+    tibble,
     cmdstanr (>= 0.5.0)
 Additional_repositories: https://stan-dev.r-universe.dev
 VignetteBuilder: knitr

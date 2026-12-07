@@ -7,7 +7,7 @@
 # carry its answer, by field. `about` gives a one-line description of the run.
 .me_result_spec <- list(
   me_tumor_growth = list(
-    title = function(x) paste0("Tumour growth (", switch(x$model_type_used %||% "lme4",
+    title = function(x) paste0("Tumor growth (", switch(x$model_type_used %||% "lme4",
                                  lme4 = "LME4", auc = "AUC", x$model_type_used), ")"),
     tables = c(anova = "ANOVA", pairwise_comparisons = "Comparisons",
                growth_rate_estimates = "Growth rate by arm",
@@ -17,7 +17,7 @@
                           if (!is.null(x$p_adjust_method_used))
                             paste("Comparisons:", x$comparison_family, "with", x$p_adjust_method_used))),
   me_bayes_tumor_growth = list(
-    title = function(x) "Tumour growth (Bayesian LMM)",
+    title = function(x) "Tumor growth (Bayesian LMM)",
     tables = c(treatment_effects = "Treatment effects", pairwise_comparisons = "Comparisons",
                mcmc_diagnostics = "MCMC diagnostics")),
   me_survival = list(
@@ -66,7 +66,7 @@
     title = function(x) "A priori power (LMM simulation)",
     tables = c(power_table = "Power by N per group")),
   me_permutation = list(
-    title = function(x) "Randomisation test of the treatment x time interaction",
+    title = function(x) "Randomization test of the treatment x time interaction",
     # R24.2: each arm against the reference, when there was one.
     tables = c(by_arm = "Each arm against the reference: those two arms' units only, Holm-adjusted"),
     about = function(x) c(sprintf("p = %s (%s, %d permutations of %d %s units)",
@@ -81,7 +81,7 @@
     about = function(x) c(paste("Reference:", x$reference_group),
                           paste("p-values corrected by", x$p_adjust_method))),
   me_growth_delay = list(
-    title = function(x) paste("Tumour growth delay to", format(x$volume)),
+    title = function(x) paste("Tumor growth delay to", format(x$volume)),
     tables = c(delay_table = "Median time to the volume, T - C, the specific growth delay and the log-rank test"),
     about = function(x) c(paste("Reference:", x$reference_group),
                           if (!is.null(x$doubling_time_reference))
@@ -116,7 +116,7 @@ me_named_rows <- function(df) {
 # The spec for a result's class.
 me_result_spec <- function(x) .me_result_spec[[intersect(class(x), names(.me_result_spec))[1L]]]
 
-#' Print and summarise analysis results
+#' Print and summarize analysis results
 #'
 #' The analysis functions return lists with a class (since 0.47.0). `print()`
 #' shows what the analysis found: a title, a line or two about the run, and the

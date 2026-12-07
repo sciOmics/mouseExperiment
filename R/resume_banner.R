@@ -22,6 +22,7 @@
 #' Resume-banner UI
 #' @param id moduleServer namespace.
 #' @keywords internal
+#' @noRd
 resume_banner_ui <- function(id = "resume_banner") {
   ns <- shiny::NS(id)
   shiny::tagList(
@@ -62,6 +63,7 @@ resume_banner_ui <- function(id = "resume_banner") {
 #'                     `job$result` into the correct `rv$<kind>_results`
 #'                     slot and switching the navbar tab.
 #' @keywords internal
+#' @noRd
 resume_banner_server <- function(id = "resume_banner",
                                  session_id,
                                  on_resume) {
@@ -217,7 +219,7 @@ resume_banner_server <- function(id = "resume_banner",
     bayes_tg    = "Bayesian Tumor Growth",
     bayes_surv  = "Bayesian Survival",
     power_sim   = "Power simulation",          # R20.D6
-    tg_perm     = "Randomisation test",
+    tg_perm     = "Randomization test",
     bw_model    = "Body-weight model",
     kind)
 }
@@ -244,12 +246,13 @@ resume_banner_server <- function(id = "resume_banner",
 #' which a module's session shares with the app's.
 #'
 #' @param kind    String tag (e.g. "bayes_tg") matching the `kind`
-#'                passed to [launch_job()].
+#'                passed to `launch_job()`.
 #' @param handler `function(job, session, rv)` — receives the registry
 #'                job entry plus the active session and rv.
 #' @param session The session the handler belongs to.
 #' @return `invisible(NULL)`.
 #' @keywords internal
+#' @noRd
 register_resume_handler <- function(kind, handler,
                                     session = shiny::getDefaultReactiveDomain()) {
   stopifnot(is.character(kind), length(kind) == 1L, nzchar(kind),
@@ -268,6 +271,7 @@ register_resume_handler <- function(kind, handler,
 #' notification rather than silently failing.
 #'
 #' @keywords internal
+#' @noRd
 dispatch_resume <- function(job, session, rv) {
   handlers <- session$userData$mE_resume_handlers
   handler  <- if (is.environment(handlers)) handlers[[job$kind]]
@@ -286,6 +290,7 @@ dispatch_resume <- function(job, session, rv) {
 
 #' Reset a session's registered resume handlers. Test-only.
 #' @keywords internal
+#' @noRd
 .reset_resume_handlers <- function(session = shiny::getDefaultReactiveDomain()) {
   if (!is.null(session)) session$userData$mE_resume_handlers <- NULL
   invisible(NULL)

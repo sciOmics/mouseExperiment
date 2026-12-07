@@ -1,6 +1,6 @@
 #' Style a plot as the dashboard does
 #'
-#' The dashboard's plot options as one function: a theme, colours and shapes
+#' The dashboard's plot options as one function: a theme, colors and shapes
 #' for the groups, titles and axis labels, the text size, the legend's place,
 #' a log scale and the axis ranges. The R script in the dashboard's Download
 #' Results calls it with the options you chose, so its plots look like the
@@ -9,7 +9,7 @@
 #'
 #' @param p A ggplot.
 #' @param theme `"classic"`, `"minimal"` or `"bw"`; NULL keeps the plot's own.
-#' @param colors Named colours for the groups, applied to colour and fill.
+#' @param colors Named colors for the groups, applied to color and fill.
 #' @param shapes Named point shapes (integers) for the groups.
 #' @param title,subtitle,x_label,y_label,legend_title Text; NULL or "" keeps the
 #'   plot's own.
@@ -24,14 +24,14 @@
 #'   the view zooms, nothing is dropped. With `y_scale = "log10"` the y range
 #'   is on the volume scale and must be positive; a bound of 0 or below is
 #'   dropped with a warning. An axis not given keeps the range the plot
-#'   already had (CODE_REVIEW.md R24.6).
+#'   already had.
 #' @return The styled ggplot.
 #' @export
 #' @examples
 #' p <- plot_tumor_growth(master_synthetic_data, cage_column = "Cage")
-#' style_plot(p, theme = "classic", title = "Tumour growth", text_size = 14,
+#' style_plot(p, theme = "classic", title = "Tumor growth", text_size = 14,
 #'            legend_position = "bottom", y_scale = "log10")
-#' # Zoom to 0-1,000 mm3 from day 7; the larger tumours are kept, out of view.
+#' # Zoom to 0-1,000 mm3 from day 7; the larger tumors are kept, out of view.
 #' style_plot(p, x_limits = c(7, NA), y_limits = c(0, 1000))
 style_plot <- function(p, theme = NULL, colors = NULL, shapes = NULL, title = NULL,
                        subtitle = NULL, title_align = NULL,

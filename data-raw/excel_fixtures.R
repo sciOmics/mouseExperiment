@@ -1,5 +1,5 @@
 # The Excel workbook the tests read (CODE_REVIEW.md F25.1, F25.2):
-# tests/testthat/fixtures/study_workbook.xlsx. Run once from the package root;
+# inst/extdata/study_workbook.xlsx, also read_study_excel()'s example. Run once from the package root;
 # needs openxlsx, which the package does not use.
 library(openxlsx)
 
@@ -46,4 +46,4 @@ writeData(wb, "Long", 100.5, startCol = 5, startRow = 2, colNames = FALSE)
 writeData(wb, "Long", 150, startCol = 5, startRow = 3, colNames = FALSE)
 writeData(wb, "Long", 120, startCol = 5, startRow = 6, colNames = FALSE)
 
-saveWorkbook(wb, "tests/testthat/fixtures/study_workbook.xlsx", overwrite = TRUE)
+saveWorkbook(wb, "inst/extdata/study_workbook.xlsx", overwrite = TRUE)

@@ -2,6 +2,7 @@
 # Same shape as `tg_resume.R`; see that file for the design notes.
 
 #' @keywords internal
+#' @noRd
 launch_surv_bayes_job <- function(sid, bayes_params,
                                   input, output, session, rv) {
   # R20.D3: every session now has a registry key -- app.R gives a session
@@ -21,7 +22,7 @@ launch_surv_bayes_job <- function(sid, bayes_params,
     shiny::showNotification(sprintf(paste0(
       "A Bayesian %s fit from this browser is already %s. Wait for it, or ",
       "cancel it from the banner at the top of the page."),
-      if (identical(busy$kind, "bayes_surv")) "survival" else "tumour-growth",
+      if (identical(busy$kind, "bayes_surv")) "survival" else "tumor-growth",
       if (identical(busy$status, "queued")) "waiting" else "running"),
       type = "warning", duration = 8)
     return(invisible(NULL))
@@ -61,6 +62,7 @@ launch_surv_bayes_job <- function(sid, bayes_params,
 }
 
 #' @keywords internal
+#' @noRd
 register_surv_resume <- function(input, output, session, rv) {
   register_bayes_resume(
     kind                  = "bayes_surv",

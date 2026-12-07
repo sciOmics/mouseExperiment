@@ -7,19 +7,19 @@
 perm_spec(unit = c("mouse", "cage"), n_perm = 999L, seed = NULL, by_arm = TRUE)
 }
 \arguments{
-\item{unit}{The unit of randomisation — \strong{what was actually randomised to
+\item{unit}{The unit of randomization — \strong{what was actually randomized to
 treatment}, not what is convenient to permute.
 \describe{
 \item{\code{"mouse"}}{(default) Individual animals were assigned to treatment.
-Whole mouse trajectories are relabelled. This is the common case.}
+Whole mouse trajectories are relabeled. This is the common case.}
 \item{\code{"cage"}}{Cages were assigned to treatment, so every animal in a cage
 shares its label and moves with it. Requires cage to be nested within
 treatment; a crossed design cannot be permuted at cage level and is
 rejected.}
 }
 Getting this wrong invalidates the test. If mice were individually
-randomised and then re-housed by group, the unit is \code{"mouse"} and cage is a
-post-randomisation variable.}
+randomized and then re-housed by group, the unit is \code{"mouse"} and cage is a
+post-randomization variable.}
 
 \item{n_perm}{Number of label permutations. Each one refits the mixed model, so
 cost scales linearly; 999 is a reasonable default and 199 is enough for a
@@ -28,9 +28,8 @@ quick look.}
 \item{seed}{Optional integer seed. The caller's RNG state is restored on exit.}
 
 \item{by_arm}{With a reference arm and more than two arms, also test each
-arm against the reference (CODE_REVIEW.md R24.2; see
-\code{\link[=trajectory_permutation_test]{trajectory_permutation_test()}}). \code{FALSE} runs the overall test only,
-which saves the per-arm tests' refits (R24.14).}
+arm against the reference (see \code{\link[=trajectory_permutation_test]{trajectory_permutation_test()}}).
+\code{FALSE} runs the overall test only.}
 }
 \value{
 An object of class \code{perm_spec}.
@@ -38,7 +37,7 @@ An object of class \code{perm_spec}.
 \description{
 Bundles the settings for \code{\link[=trajectory_permutation_test]{trajectory_permutation_test()}}, following the same
 config-helper pattern as \code{\link[=tg_priors]{tg_priors()}} and \code{\link[=tg_mcmc]{tg_mcmc()}} so entry-point
-signatures stay readable (CODE_REVIEW.md Round 2 D.2).
+signatures stay readable.
 }
 \examples{
 perm_spec()

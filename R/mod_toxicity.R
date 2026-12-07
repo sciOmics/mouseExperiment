@@ -10,6 +10,7 @@ rate_table_note <- function() {
 
 #' Toxicity Analysis UI
 #' @keywords internal
+#' @noRd
 toxicityUI <- function(id) {
   ns <- NS(id)
   fluidPage(
@@ -33,7 +34,7 @@ toxicityUI <- function(id) {
               tagList("Statistical Model", help_tip(paste(
                 "Body Weight Analysis models weight trajectories with a mixed-effects",
                 "model and times each animal to a weight-loss threshold. Therapeutic",
-                "Window also needs a tumour volume column, and sets each arm's tumour",
+                "Window also needs a tumor volume column, and sets each arm's tumor",
                 "growth inhibition against its weight loss."))),
               choices = c(
                 "Body Weight Analysis" = "bw",
@@ -90,7 +91,7 @@ toxicityUI <- function(id) {
                 tagList("Endpoint estimand", help_tip(paste(
                   "Model-based reads each arm's geometric mean at the endpoint day from a",
                   "log-scale mixed model of every observation, so nothing is discarded.",
-                  "Animals leave because their tumours grew, so using only the survivors",
+                  "Animals leave because their tumors grew, so using only the survivors",
                   "selects slower growers, most in the control arm, and biases TGI down;",
                   "use Survivors only to reproduce a pre-0.8.0 figure."))),
                 choices = c(
@@ -155,7 +156,7 @@ toxicityUI <- function(id) {
                     p(tags$small(class = "text-muted",
                       "Body weight is used as the toxicity surrogate throughout. ",
                       "When 'Subtract estimated tumor weight' is enabled, the gross weight is corrected by ",
-                      "subtracting the tumour mass, volume \u00d7 density (g/cm\u00b3), with the volume in the units ",
+                      "subtracting the tumor mass, volume \u00d7 density (g/cm\u00b3), with the volume in the units ",
                       "declared under Study Design on Data Upload (mm\u00b3 is divided by 1000), giving a net host weight."))
                   )
                 ),
@@ -178,7 +179,7 @@ toxicityUI <- function(id) {
                     effects_help("mouse"),   # R23.21
                     tags$p(tags$b("Covariates (optional):")),
                     tags$ul(
-                      tags$li(strong("Tumor Volume"), " \u2014 controls for tumor-driven weight changes independent of drug toxicity. Offered only when 'Subtract estimated tumor weight' is off: with tumour mass subtracted, adjusting for volume as well would count tumour burden twice."),
+                      tags$li(strong("Tumor Volume"), " \u2014 controls for tumor-driven weight changes independent of drug toxicity. Offered only when 'Subtract estimated tumor weight' is off: with tumor mass subtracted, adjusting for volume as well would count tumor burden twice."),
                       tags$li(strong("Sex"), " \u2014 adjusts for sex-specific baseline weight differences. Offered only when the data have both sexes."),
                       tags$li(strong("Initial Mass"), " \u2014 adjusts for pre-treatment weight variation across animals.")
                     ),
@@ -188,10 +189,10 @@ toxicityUI <- function(id) {
                     p("Treats each mouse as an event-time observation where the event is crossing the weight-loss threshold (default 20%). ",
                       "Mice that never reach the threshold are censored at their last observation. ",
                       "A Kaplan-Meier curve is fitted per group; group differences are tested with the log-rank test. ",
-                      "When an arm has no events, Firth's penalised Cox model is used for the hazard ratios."),
+                      "When an arm has no events, Firth's penalized Cox model is used for the hazard ratios."),
                     div(class = "alert alert-warning", style = "font-size:0.9em;",
                       icon("triangle-exclamation"), " ",
-                      strong("Competing risks."), " A mouse euthanised for tumour burden can no longer experience a ",
+                      strong("Competing risks."), " A mouse euthanized for tumor burden can no longer experience a ",
                       "weight-loss event, so treating it as an ordinary censoring overstates the weight-loss risk \u2014 ",
                       "censoring assumes the animal remained at risk, and it did not. Which animals were removed, ",
                       "and why, is known only from a ", strong("removal-reason column"), " (mapped on Data Upload). ",
@@ -236,7 +237,7 @@ toxicityUI <- function(id) {
                       tags$dt("Unclear"), tags$dd("the interval contains it, or some animals reached the threshold although the mean is below it")
                     ),
                     p("Read the flag with the Over threshold column. Weighings between calliper days count: for the ",
-                      "tumour-mass correction, each animal's volume is interpolated between its calliper readings."),
+                      "tumor-mass correction, each animal's volume is interpolated between its calliper readings."),
 
                     hr(),
                     h5(strong("Reading the two axes")),
@@ -438,7 +439,7 @@ toxicityUI <- function(id) {
                 column(6,
                   h4("Q-Q Plot of Residuals"),
                   plot_help(
-                      "The residuals are standardised, so for a well-fitting model the ",
+                      "The residuals are standardized, so for a well-fitting model the ",
                       "points fall along the red reference line. ",
                       strong("S-shape: "), "heavy-tailed residuals \u2014 outliers or a ",
                       "transform issue. ",
@@ -547,6 +548,7 @@ toxicityUI <- function(id) {
 
 #' Toxicity Analysis Server
 #' @keywords internal
+#' @noRd
 toxicity_server <- function(id, rv) {
   moduleServer(id, function(input, output, session) {
 
@@ -705,7 +707,7 @@ toxicity_server <- function(id, rv) {
       mm3 = tags$p(tags$small("Tumor mass (g) = Volume (mm\u00b3) \u00d7 density / 1000")),
       cm3 = tags$p(tags$small("Tumor mass (g) = Volume (cm\u00b3) \u00d7 density")),
       tags$p(class = "text-danger", tags$small(icon("exclamation-circle"),
-        " Declare the tumour volume units under Study Design on Data Upload ",
+        " Declare the tumor volume units under Study Design on Data Upload ",
         "to use this correction.")))
   })
 
@@ -735,9 +737,9 @@ toxicity_server <- function(id, rv) {
   output$tox_covariate_note <- renderUI({
     has_vol <- !is.null(rv$vol_col) && rv$vol_col != ""
     if (!isTRUE(input$tox_adjust_tumor) || !has_vol) return(NULL)
-    helpText(icon("circle-info"), " Tumor Volume is not offered as a covariate while tumour ",
+    helpText(icon("circle-info"), " Tumor Volume is not offered as a covariate while tumor ",
              "mass is subtracted from body weight: adjusting for it as well would count ",
-             "tumour burden twice. To adjust for volume instead, untick 'Subtract ",
+             "tumor burden twice. To adjust for volume instead, untick 'Subtract ",
              "estimated tumor weight'.")
   })
 
@@ -793,8 +795,8 @@ toxicity_server <- function(id, rv) {
     units <- rv$settings$volume_units %||% ""
     if (adjust && !units %in% c("mm3", "cm3")) {
       output$tox_status_msg <- renderUI(status_alert(paste(
-        "Declare the tumour volume units (mm\u00b3 or cm\u00b3) under Study Design",
-        "on Data Upload: the tumour-mass correction depends on them. Or untick",
+        "Declare the tumor volume units (mm\u00b3 or cm\u00b3) under Study Design",
+        "on Data Upload: the tumor-mass correction depends on them. Or untick",
         "'Subtract estimated tumor weight'."), "danger"))
       return()
     }
@@ -1066,7 +1068,7 @@ toxicity_server <- function(id, rv) {
         status_alert(sprintf(paste0(
           "Up to %.0f%% of animals in one arm did not reach the endpoint day, and ",
           "the survivor estimand conditions on reaching it. Because animals leave ",
-          "when their tumours grow, this biases TGI downward -- most in the ",
+          "when their tumors grow, this biases TGI downward -- most in the ",
           "control arm. Switch to the model-based estimand unless you are ",
           "reproducing a pre-0.8.0 figure."), lost), "warning")
       }
@@ -1099,7 +1101,7 @@ toxicity_server <- function(id, rv) {
       h4("Competing risks"),
       assumption,
       status_alert(sprintf(paste0(
-        "%d animal(s) were removed for other reasons (such as tumour burden) ",
+        "%d animal(s) were removed for other reasons (such as tumor burden) ",
         "before reaching the weight-loss threshold. They can no longer lose ",
         "weight, but Kaplan-Meier treats them as still at risk, so the curve ",
         "above OVERSTATES weight-loss incidence. Use the Aalen-Johansen ",
@@ -1142,6 +1144,7 @@ toxicity_server <- function(id, rv) {
 #' @param adjust_tumor "Subtract estimated tumor weight" is on.
 #' @return The named choices for the Covariates checkboxes.
 #' @keywords internal
+#' @noRd
 tox_covariate_choices <- function(has_volume, sex = NULL, adjust_tumor = TRUE) {
   sexes <- unique(as.character(sex[!is.na(sex)]))
   choices <- c("Tumor Volume" = "volume", "Sex" = "sex", "Initial Mass" = "initial_mass")

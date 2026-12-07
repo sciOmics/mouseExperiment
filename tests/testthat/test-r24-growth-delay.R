@@ -53,13 +53,13 @@ test_that("R24.5: plot_growth_delay() draws each arm's Kaplan-Meier curve of the
   expect_identical(p$layers[[3]]$aes_params$shape, 3)
   # The curves cross one half at the Kaplan-Meier medians the delay is read from.
   expect_equal(gd$delay_table$Median_Days[1], mean(v$Time[3:4]))
-  expect_match(p$labels$title, "Time to a tumour volume of 1000 mm\u00b3", fixed = TRUE)
+  expect_match(p$labels$title, "Time to a tumor volume of 1000 mm\u00b3", fixed = TRUE)
   expect_match(p$labels$subtitle, "Dashed line: the median", fixed = TRUE)
   # Without the line and the marks: neither layer, and no subtitle.
   bare <- plot_growth_delay(gd, show_median = FALSE, show_censored = FALSE)
   expect_identical(unname(vapply(bare$layers, function(l) class(l$geom)[1], "")), "GeomStep")
   expect_null(bare$labels$subtitle)
-  expect_identical(bare$labels$title, "Time to a tumour volume of 1000")
+  expect_identical(bare$labels$title, "Time to a tumor volume of 1000")
   expect_error(plot_growth_delay(list(a = 1)), "result of growth_delay")
   # style_plot() zooms it like the dashboard's other plots.
   z <- style_plot(p, y_limits = c(0.25, 1))
@@ -108,7 +108,7 @@ delay_rv <- function() shiny::reactiveValues(
   settings = list(col_id = "ID", col_day = "Day", time_method = "day", col_volume = "Volume",
                   volume_method = "precalculated", col_treatment = "Treatment", col_cage = "Cage",
                   col_dose = "", control_group = "Vehicle", volume_units = "mm3",
-                  randomisation_unit = "mouse"))
+                  randomization_unit = "mouse"))
 
 test_that("R24.5: Run Analysis runs the growth delay: Summary, curves, downloads, script, history", {
   rv <- delay_rv()
@@ -139,7 +139,7 @@ test_that("R24.5: Run Analysis runs the growth delay: Summary, curves, downloads
     expect_identical(rv$tg_results$volume, 1000)
 
     sm <- output$tg_summary
-    expect_match(sm, "TUMOUR GROWTH DELAY", fixed = TRUE)
+    expect_match(sm, "TUMOR GROWTH DELAY", fixed = TRUE)
     expect_match(sm, "Kaplan-Meier", fixed = TRUE)
     expect_match(sm, "corrected over the arms by Holm", fixed = TRUE)
     note <- html_of(output$tg_delay_note)

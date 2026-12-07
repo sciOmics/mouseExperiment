@@ -33,7 +33,7 @@
 #' # A spider plot: one panel per arm
 #' plot_tumor_growth(master_synthetic_data, facet_by_arm = TRUE)
 #'
-#' # One agent's dose series, labelled by dose
+#' # One agent's dose series, labeled by dose
 #' plot_tumor_growth(
 #'   subset(master_synthetic_data,
 #'          Treatment %in% c("Vehicle", "Drug_A Low", "Drug_A Mid", "Drug_A High")),

@@ -52,7 +52,7 @@ test_that("R23.12: plot_posterior() shades the HDI, names its limits, and adds t
   # The prior is drawn over the posterior's range only.
   for (par in unique(post$Parameter))
     expect_equal(range(prior$x[prior$Parameter == par]), range(post$x[post$Parameter == par]))
-  expect_match(pp$labels$subtitle, "grey dashed: the prior", fixed = TRUE)
+  expect_match(pp$labels$subtitle, "gray dashed: the prior", fixed = TRUE)
   expect_identical(levels(plot_posterior(d, hdi = 0.9, parameters = "Drug")$layers[[2]]$data$Label),
                    grep("^Drug\n", levels(shaded$Label), value = TRUE))
 })
@@ -97,7 +97,7 @@ test_that("R23.12: the Tumor Growth server draws and offers it after a Bayesian 
     settings = list(col_id = "ID", col_day = "Day", time_method = "day", col_volume = "Volume",
                     volume_method = "precalculated", col_treatment = "Treatment", col_cage = "Cage",
                     col_dose = "", control_group = "Vehicle", volume_units = "mm3",
-                    randomisation_unit = "mouse"))
+                    randomization_unit = "mouse"))
   shiny::testServer(g("tumor_growth_server"), args = list(rv = rv), {
     rv$tg_results <- list(error = FALSE, model_type_used = "bayes", prior_posterior_data = fake_draws())
     session$setInputs(tg_plot_selector = "posterior", tg_opt_post_prior = TRUE, tg_opt_post_hdi = 80)

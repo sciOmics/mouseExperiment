@@ -1,6 +1,6 @@
 #' Therapeutic window: efficacy and tolerability, side by side
 #'
-#' Reports two quantities per arm, each with a 95% interval: tumour growth
+#' Reports two quantities per arm, each with a 95% interval: tumor growth
 #' inhibition (TGI) at the evaluation day, and the worst body-weight loss,
 #' measured in each animal from its own baseline and averaged over the arm's
 #' animals. A tolerability flag compares the weight-loss interval with a
@@ -8,10 +8,10 @@
 #'
 #' Before v0.27.0 the function reported a single ratio, TWM = TGI / weight
 #' loss, and ranked the arms by it. The maintainer replaced it with this
-#' two-axis summary (CODE_REVIEW.md R20-K). The ratio needed an arbitrary
+#' two-axis summary. The ratio needed an arbitrary
 #' floor for arms that lose no weight, and that floor sat below the scales'
-#' own noise (R20.70). Its parts came from different estimators, so it could
-#' not have a matching interval (R20.2). And one number cannot show both
+#' own noise. Its parts came from different estimators, so it could
+#' not have a matching interval. And one number cannot show both
 #' efficacy and toxicity.
 #'
 #' @param df Data frame with longitudinal data.
@@ -28,9 +28,8 @@
 #'   Required when \code{adjust_tumor_weight = TRUE} and a volume column is used,
 #'   because volume is converted to mass and subtracted from body weight: the
 #'   wrong unit scales that correction by 1000. Units were inferred from the data
-#'   before v0.25.0, which read small-tumour mm3 studies as cm3 (CODE_REVIEW.md
-#'   R20.83); the data are now only checked against the declared unit, with a
-#'   warning on disagreement and an error when the implied tumour mass exceeds
+#'   before v0.25.0, which read small-tumor mm3 studies as cm3; the data are now only checked against the declared unit, with a
+#'   warning on disagreement and an error when the implied tumor mass exceeds
 #'   half the body weight.
 #' @param reference_group Name of the control/reference group.
 #' @param tolerability_threshold Weight loss, in percent of baseline weight,
@@ -39,13 +38,12 @@
 #' @param endpoint_day Day at which efficacy is evaluated. \code{NULL}
 #'   (default): the last day on which every arm is evaluable (see
 #'   \code{\link{evaluable_days}}); a requested day must be evaluable. Before
-#'   v0.26.0 the default was the last observed day (CODE_REVIEW.md R20.1).
-#' @param endpoint_method How the endpoint volume per arm is obtained
-#'   (CODE_REVIEW.md R3.5 / G.3):
+#'   v0.26.0 the default was the last observed day.
+#' @param endpoint_method How the endpoint volume per arm is obtained:
 #'   \code{"model"} (default) takes each arm's geometric mean at
 #'   \code{endpoint_day} from a mixed model of log volume fitted to every
 #'   observation (natural spline in time per arm, per-animal random slopes),
-#'   the same TGI as \code{\link{analyze_drug_synergy}}, so animals euthanised
+#'   the same TGI as \code{\link{analyze_drug_synergy}}, so animals euthanized
 #'   earlier still contribute;
 #'   \code{"last_obs"} uses each animal's own last observation at or before the
 #'   endpoint day; \code{"survivors"} reproduces the pre-0.8.0 raw mean among
@@ -55,13 +53,13 @@
 #'   estimand the TGI intervals come from draws of the endpoint model's fixed
 #'   effects; under the per-animal estimands, from a bootstrap of animals
 #'   (control included). Weight-loss intervals are t intervals of the arm's
-#'   mean worst loss (CODE_REVIEW.md R25.22: a percentile bootstrap covered
+#'   mean worst loss (a percentile bootstrap covered
 #'   80-88 % for these skewed losses). Default 2000; 0 skips the intervals,
 #'   and with them the tolerability flag.
 #' @param seed Optional integer seed for reproducible resampling.
 #' @param zero_floor The volume a regression to zero takes on the endpoint
 #'   model's log scale: 2 mm3 or 0.002 cm3 (from \code{volume_units}, mm3 when
-#'   it is \code{NULL}) unless set (R20.32, R20-W).
+#'   it is \code{NULL}) unless set.
 #' @return A list:
 #'   \describe{
 #'     \item{window_table}{One row per arm, the reference arm first:
@@ -91,7 +89,7 @@
 #' worst loss is below the threshold and no animal reached it, "Not tolerated"
 #' when the lower bound is at or above it, and "Unclear" otherwise: when the
 #' interval contains the threshold, or when some animals reached it although
-#' the mean is below it (R25.22). It is \code{NA} when there is no interval
+#' the mean is below it. It is \code{NA} when there is no interval
 #' (\code{n_boot = 0}, or fewer than two animals). \code{N_Over_Threshold}
 #' counts the animals that crossed the threshold. Worst loss is taken over
 #' each animal's whole record, not only up to the evaluation day, because

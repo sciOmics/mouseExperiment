@@ -10,23 +10,24 @@
 #' The Growth Delay tab
 #' @param ns Namespace function.
 #' @keywords internal
+#' @noRd
 tg_endpoints_tab <- function(ns) {
   tabPanel("Growth Delay",
     tab_info(
       strong("Growth delay (T \u2212 C), "),
       "from the measured volumes, without a model: the Kaplan-Meier median time for an arm's ",
-      "tumours to reach the volume set in the sidebar, minus the reference arm's. Each animal's time ",
+      "tumors to reach the volume set in the sidebar, minus the reference arm's. Each animal's time ",
       "is interpolated on the log scale between measurements; an animal that never reached the volume ",
       "is censored at its last measurement. \"Not reached\" means fewer than half the arm's animals ",
       "reached it. The Kaplan-Meier curves are under Plots, \u201cTime to Volume\u201d.",
       tags$ul(
         tags$li(strong("Delay 95% interval"), " \u2014 a bootstrap over animals within each arm."),
         tags$li(strong("Specific growth delay"), " \u2014 T \u2212 C divided by the reference arm's ",
-                "volume doubling time: the delay in doublings, comparable across tumour models that ",
+                "volume doubling time: the delay in doublings, comparable across tumor models that ",
                 "grow at different rates."),
         tags$li(strong("p (log-rank)"), " \u2014 each arm's times against the reference arm's, ",
                 "corrected over the arms by the method shown. It treats animals as independent, so it ",
-                "overstates the evidence when whole cages were randomised.")
+                "overstates the evidence when whole cages were randomized.")
       )
     ),
     uiOutput(ns("tg_delay_note")),
@@ -40,6 +41,7 @@ tg_endpoints_tab <- function(ns) {
 #' Whether a stored Tumor Growth result is a growth-delay run (R24.5)
 #' @param res `rv$tg_results`.
 #' @keywords internal
+#' @noRd
 tg_is_delay <- function(res) {
   is.list(res) && !isTRUE(res$error) && identical(res$model_type_used, "delay")
 }
@@ -55,6 +57,7 @@ tg_is_delay <- function(res) {
 #' @param selected The Statistical Model selected.
 #' @return A named logical vector, by tab title.
 #' @keywords internal
+#' @noRd
 tg_tab_visibility <- function(shown = NULL, selected = "lme4") {
   delay <- identical(shown %||% selected, "delay")
   bayes <- !delay && (identical(selected, "bayes") || identical(shown, "bayes"))
@@ -67,6 +70,7 @@ tg_tab_visibility <- function(shown = NULL, selected = "lme4") {
 #' @param delay Whether the run shown is a growth-delay run (R24.5): its plots
 #'   are the growth curves and the time to the volume.
 #' @keywords internal
+#' @noRd
 tg_plot_choices <- function(delay = FALSE) {
   if (isTRUE(delay)) {
     return(c("Tumor Growth Curves"           = "growth_curves",
@@ -86,13 +90,14 @@ tg_plot_choices <- function(delay = FALSE) {
 #' @param rv Shared reactiveValues.
 #' @return NULL, invisibly.
 #' @keywords internal
+#' @noRd
 add_tg_endpoints <- function(input, output, session, rv) {
   output$tg_delay_volume_ui <- renderUI({
     u <- if (identical(rv$settings$volume_units, "cm3")) "cm\u00b3" else "mm\u00b3"
     numericInput(session$ns("tg_delay_volume"),
                  tagList(paste0("Time to volume (", u, ")"), help_tip(paste(
-                   "Each animal's time is the day its tumour reached this volume. Choose one",
-                   "the reference arm's tumours reach while most animals are still on study."))),
+                   "Each animal's time is the day its tumor reached this volume. Choose one",
+                   "the reference arm's tumors reach while most animals are still on study."))),
                  value = isolate(input$tg_delay_volume) %||%
                    if (identical(rv$settings$volume_units, "cm3")) 1 else 1000,
                  min = 0)
@@ -107,7 +112,7 @@ add_tg_endpoints <- function(input, output, session, rv) {
 
   output$tg_delay_note <- renderUI({
     d <- delay()
-    cage <- identical(d$run_settings$randomisation_unit %||% rv$settings$randomisation_unit, "cage")
+    cage <- identical(d$run_settings$randomization_unit %||% rv$settings$randomization_unit, "cage")
     tags$p(class = "text-muted", style = "font-size:12px;",
            "Time to ", strong(format(d$volume)), " ", if (identical(d$run_settings$volume_units, "cm3"))
              "cm\u00b3" else "mm\u00b3", " against ", strong(d$reference_group), ". ",
@@ -118,7 +123,7 @@ add_tg_endpoints <- function(input, output, session, rv) {
            if (is.finite(d$doubling_time_reference %||% NA))
              sprintf("The reference arm's doubling time: %.1f days. ", d$doubling_time_reference)
            else "The reference arm's doubling time could not be estimated, so there is no specific growth delay. ",
-           if (cage) strong("Whole cages were randomised (Study Design): the log-rank test treats animals as independent, so its p-values are too small."))
+           if (cage) strong("Whole cages were randomized (Study Design): the log-rank test treats animals as independent, so its p-values are too small."))
   })
 
   output$tg_delay_table <- DT::renderDT({
@@ -147,11 +152,12 @@ add_tg_endpoints <- function(input, output, session, rv) {
 #'   reference arm; `prep_steps` the recorded preparation.
 #' @return NULL, invisibly.
 #' @keywords internal
+#' @noRd
 tg_run_delay <- function(input, output, session, rv, data, col_names, ref, prep_steps) {
   v <- input$tg_delay_volume
   if (!is.numeric(v) || length(v) != 1L || !is.finite(v) || v <= 0) {
     output$tg_status_msg <- renderUI(status_alert(
-      "Set the volume to time the tumours to (Time to volume): a positive number.", "danger"))
+      "Set the volume to time the tumors to (Time to volume): a positive number.", "danger"))
     rv$tg_running <- FALSE
     return(invisible(NULL))
   }
@@ -162,7 +168,7 @@ tg_run_delay <- function(input, output, session, rv, data, col_names, ref, prep_
                         "cage_column")],
             list(reference_group = ref, n_boot = nb, seed = analysis_seed(rv), p_adjust_method = pm))
 
-  show_analysis_modal("Timing each tumour to the volume\u2026",
+  show_analysis_modal("Timing each tumor to the volume\u2026",
                       "Results will appear automatically when complete.")
   on.exit(shiny::removeModal(), add = TRUE)
   result <- safe_analysis(module = "tumor_growth", do.call(mouseExperiment::growth_delay, args))
@@ -170,7 +176,7 @@ tg_run_delay <- function(input, output, session, rv, data, col_names, ref, prep_
   result$model_type_used <- "delay"
   result$run_settings <- list(model_type = "delay", volume = v, n_boot = nb, p_adjust = pm,
                               reference_group = ref, volume_units = backend_volume_units(rv),
-                              randomisation_unit = rv$settings$randomisation_unit %||% "mouse",
+                              randomization_unit = rv$settings$randomization_unit %||% "mouse",
                               n_rows = nrow(data))
   # A randomisation test still running for an earlier run must not join this one.
   result$run_token <- paste0(format(Sys.time(), "%H%M%OS6"), sample.int(1e6, 1))
@@ -201,6 +207,7 @@ tg_run_delay <- function(input, output, session, rv, data, col_names, ref, prep_
 #' @param treatment_col The mapped treatment column; `dose_col` the dose
 #'   column or NULL.
 #' @keywords internal
+#' @noRd
 tg_plot_groups_of <- function(data, col_names, treatment_col, dose_col) {
   if (!is.null(dose_col) && dose_col %in% colnames(data) &&
       !is.null(treatment_col) && treatment_col %in% colnames(data)) {
@@ -214,6 +221,7 @@ tg_plot_groups_of <- function(data, col_names, treatment_col, dose_col) {
 #' The Summary tab's text for a growth-delay run (R24.5)
 #' @param res The stored result.
 #' @keywords internal
+#' @noRd
 delay_summary_text <- function(res) {
   rs <- res$run_settings %||% list()
   unit <- if (identical(rs$volume_units, "cm3")) "cm\u00b3" else "mm\u00b3"
@@ -221,7 +229,7 @@ delay_summary_text <- function(res) {
   printed <- printed[!grepl("^Every field:", printed)]
   head_end <- grep("($delay_table)", printed, fixed = TRUE)[1]
   if (is.na(head_end)) head_end <- length(printed)
-  c("=== TUMOUR GROWTH DELAY ===",
+  c("=== TUMOR GROWTH DELAY ===",
     "",
     "METHOD:",
     paste0("  Each animal's time to ", format(res$volume), " ", unit,
@@ -253,6 +261,7 @@ delay_summary_text <- function(res) {
 #' @param t `growth_delay()$delay_table`.
 #' @param reference The reference arm.
 #' @keywords internal
+#' @noRd
 delay_display_table <- function(t, reference) {
   dash <- "\u2014"
   days <- function(x) ifelse(is.infinite(x), "not reached", ifelse(is.na(x), dash, sprintf("%.1f", x)))
@@ -283,6 +292,7 @@ delay_display_table <- function(t, reference) {
 #' Each animal's time to the volume, as shown (R23.2)
 #' @param pa `growth_delay()$per_animal`.
 #' @keywords internal
+#' @noRd
 delay_animal_table <- function(pa) {
   out <- pa
   out$Time <- round(out$Time, 1)

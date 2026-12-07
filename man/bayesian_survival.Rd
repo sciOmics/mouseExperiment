@@ -38,8 +38,7 @@ bayesian_survival(
 \item{df}{Data frame with one row per animal: its event or censoring
 time and event indicator. A longitudinal frame (several rows per animal)
 is an error, as in \code{\link{survival_statistics}}; it used to be
-fitted with every measurement as a censored "animal" (CODE_REVIEW.md
-R20.39).}
+fitted with every measurement as a censored "animal".}
 
 \item{time_column}{Column name for time-to-event (days). Default
 \code{"Day"}.}
@@ -59,7 +58,7 @@ frailty (\code{(1 | cage)}) is added to account for between-cage
 heterogeneity.}
 
 \item{dose_column}{Optional dose column. A treatment given at more than one
-dose is analysed as one arm per dose (CODE_REVIEW.md R20.30).}
+dose is analyzed as one arm per dose.}
 
 \item{family}{Parametric distribution for event times:
 \describe{
@@ -67,11 +66,10 @@ dose is analysed as one arm per dose (CODE_REVIEW.md R20.30).}
 decreasing, and constant hazards. Interpretable as both AFT (time
 ratio) and PH (hazard ratio).}
 \item{\code{"lognormal"}}{Log-normal AFT. Hazard rises then falls —
-biologically plausible for treated tumours.}
+biologically plausible for treated tumors.}
 }
-The exponential and gamma families were removed in v0.23.0
-(CODE_REVIEW.md R20-K): exponential is Weibull with shape fixed at 1, and
-gamma was the family most distorted by the shape prior (R20.38).}
+The exponential and gamma families were removed in v0.23.0: exponential is Weibull with shape fixed at 1, and
+gamma was the family most distorted by the shape prior.}
 
 \item{include_cage_effect}{Logical. When \code{TRUE} (default) and
 \code{cage_column} is supplied, a cage-level random intercept (frailty)
@@ -86,8 +84,7 @@ sigma get the same weakly informative prior under every preset,
 \code{lognormal(1, 1)} and \code{exponential(1)}: they describe how
 event times are spread, not the treatment effect. Before v0.28.0 the
 ladder's \code{exponential(2)} shrank the shape toward 0.5 and pulled
-the hazard ratio toward 1 (true shape 6, HR 0.088: shape 3.86, HR 0.246;
-CODE_REVIEW.md R20.38).
+the hazard ratio toward 1 (true shape 6, HR 0.088: shape 3.86, HR 0.246).
 \describe{
 \item{\code{"skeptical"}}{(default) \eqn{b \sim N(0, 0.25)}.
 Requires strong data to support large time-ratio differences.}
@@ -134,7 +131,7 @@ See \code{\link{bayesian_tumor_growth}} for details.}
 \item{priors}{Optional \code{\link{tg_priors}()} object; its fields
 override \code{prior_strength} and the \code{prior_*} arguments
 (\code{sigma} sets \code{prior_aux}). It was documented as a list of
-\code{brms::prior()} objects, which was never accepted (R20.74).}
+\code{brms::prior()} objects, which was never accepted.}
 
 \item{mcmc}{Optional \code{\link{tg_mcmc}()} object overriding
 \code{n_chains}, \code{n_warmup}, \code{n_iter}, \code{seed} and
@@ -149,7 +146,7 @@ A named list:
 \code{return_model = FALSE}.}
 \item{\code{model_type_used}}{Character \code{"bayes_survival"}.}
 \item{\code{family_used}}{The parametric family fitted.}
-\item{\code{frailty_used}}{Logical — whether cage frailty was modelled.}
+\item{\code{frailty_used}}{Logical — whether cage frailty was modeled.}
 \item{\code{summary}}{Named list of analysis metadata.}
 \item{\code{treatment_effects}}{Data frame with columns \code{Group},
 \code{Time_Ratio}, \code{Lower_CrI}, \code{Upper_CrI}, \code{HR}
@@ -172,13 +169,13 @@ where neither measures the fit (\code{fit_checks_note} says so).}
 \code{NULL} when \code{plots = FALSE}.}
 \item{\code{posterior_dist_plot}}{Treatment-parameter posterior density
 areas (bayesplot), or \code{NULL} when \code{plots = FALSE}.}
-\item{\code{prior_posterior_plot}}{Density overlay of prior (grey) and
+\item{\code{prior_posterior_plot}}{Density overlay of prior (gray) and
 posterior (blue) for each treatment-effect coefficient. A vertical
 dashed line marks zero (no effect). \code{NULL} when
 \code{plots = FALSE}.}
 \item{\code{prior_posterior_data}}{The treatment coefficients' prior and
 posterior draws (\code{Parameter}, \code{Value}, \code{Source}), for
-\code{\link[=plot_posterior]{plot_posterior()}} and \code{\link[=posterior_hdi]{posterior_hdi()}} (R23.12); kept with
+\code{\link[=plot_posterior]{plot_posterior()}} and \code{\link[=posterior_hdi]{posterior_hdi()}}; kept with
 \code{plots = FALSE} too.}
 \item{\code{mcmc_trace_plot}}{MCMC trace plot, or \code{NULL} when
 \code{plots = FALSE}.}
@@ -203,7 +200,7 @@ common preclinical endpoint distributions.
 \section{Effect interpretation}{
 
 All families are fitted in the AFT (accelerated failure time)
-parameterisation via \pkg{brms}. Treatment coefficients are on the
+parameterization via \pkg{brms}. Treatment coefficients are on the
 log(mean survival time)
 scale; exponentiating gives \strong{time ratios} (TR): TR > 1 means the
 treated group survives longer. For the Weibull family the \strong{hazard
@@ -223,7 +220,9 @@ reported in the \code{posterior_summary} random-effects block.
 }
 
 \examples{
-\donttest{
+# Fitting compiles a Stan model the first time (about 30 s), so the example
+# runs only in an interactive session.
+if (interactive()) {
 # One row per animal: its last record carries the event indicator.
 m <- master_synthetic_data[order(master_synthetic_data$ID, master_synthetic_data$Day), ]
 per_animal <- m[!duplicated(m$ID, fromLast = TRUE), ]

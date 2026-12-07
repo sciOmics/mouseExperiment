@@ -14,9 +14,9 @@ Convert with \code{\link[=calculate_dates]{calculate_dates()}}, start date "03/2
 cage, so an animal is identified by treatment, cage and ID together.}
 \item{Treatment}{"Control", "aPD1", "HDACi" or "HDACi + PD1"; 8 animals each.}
 \item{Length, Width}{Caliper measurements (mm). 0 means no palpable
-tumour yet. Volume comes from \code{\link[=calculate_volume]{calculate_volume()}}.}
+tumor yet. Volume comes from \code{\link[=calculate_volume]{calculate_volume()}}.}
 \item{Survival_Censor}{1 on the last row of an animal removed at the
-tumour endpoint, otherwise 0.}
+tumor endpoint, otherwise 0.}
 }
 }
 \source{

@@ -6,6 +6,7 @@
 #'
 #' @name logging
 #' @keywords internal
+#' @noRd
 NULL
 
 # ---------------------------------------------------------------------------
@@ -20,6 +21,7 @@ NULL
 #' @param level Log threshold (default \code{logger::INFO}).
 #'   Use \code{logger::DEBUG} for verbose development output.
 #' @keywords internal
+#' @noRd
 setup_logging <- function(level = logger::INFO) {
   # Use a dedicated namespace to avoid interfering with other packages
   logger::log_threshold(level, namespace = "dashboard")
@@ -32,21 +34,25 @@ setup_logging <- function(level = logger::INFO) {
 # ---------------------------------------------------------------------------
 
 #' @keywords internal
+#' @noRd
 log_info <- function(msg, ...) {
   logger::log_info(logger::skip_formatter(msg), namespace = "dashboard")
 }
 
 #' @keywords internal
+#' @noRd
 log_warn <- function(msg, ...) {
   logger::log_warn(logger::skip_formatter(msg), namespace = "dashboard")
 }
 
 #' @keywords internal
+#' @noRd
 log_error <- function(msg, ...) {
   logger::log_error(logger::skip_formatter(msg), namespace = "dashboard")
 }
 
 #' @keywords internal
+#' @noRd
 log_debug <- function(msg, ...) {
   logger::log_debug(logger::skip_formatter(msg), namespace = "dashboard")
 }
@@ -60,6 +66,7 @@ log_debug <- function(msg, ...) {
 #' @param session Shiny session object.
 #' @param event   One of \code{"start"} or \code{"end"}.
 #' @keywords internal
+#' @noRd
 log_session <- function(session, event = "start") {
   ua <- tryCatch(session$request$HTTP_USER_AGENT, error = function(e) "unknown")
   log_info(sprintf("session_%s | session=%s | user_agent=%s",
@@ -75,6 +82,7 @@ log_session <- function(session, event = "start") {
 #' @param x Text.
 #' @return Twelve hex characters, or "none".
 #' @keywords internal
+#' @noRd
 log_text_id <- function(x) {
   x <- paste(as.character(x %||% ""), collapse = "\n")
   if (!nzchar(x)) return("none")
@@ -84,6 +92,7 @@ log_text_id <- function(x) {
 #' A condition for the logs: its class and a fingerprint of its message
 #' @param e A condition, or a message.
 #' @keywords internal
+#' @noRd
 log_condition <- function(e) {
   msg <- if (inherits(e, "condition")) conditionMessage(e) else as.character(e %||% "")
   cls <- if (inherits(e, "condition")) class(e)[1L] else "message"
@@ -99,6 +108,7 @@ log_condition <- function(e) {
 #' @param ncol     Number of columns.
 #' @param demo     TRUE when `filename` is a demo's label, logged as it is.
 #' @keywords internal
+#' @noRd
 log_upload <- function(session, filename, nrow, ncol, demo = FALSE) {
   log_info(sprintf("data_upload | session=%s | %s | rows=%d | cols=%d",
                    session$token,
@@ -114,6 +124,7 @@ log_upload <- function(session, filename, nrow, ncol, demo = FALSE) {
 #' @param context Brief description of what was attempted.
 #' @param error   Condition object or character message.
 #' @keywords internal
+#' @noRd
 log_caught_error <- function(module, context, error) {
   # R25.7: the class and a fingerprint, not the message (it quotes names).
   log_error(sprintf("caught_error | module=%s | context=%s | %s",
@@ -127,6 +138,7 @@ log_caught_error <- function(module, context, error) {
 #' @param session Shiny session object.
 #' @param tab     Tab name.
 #' @keywords internal
+#' @noRd
 log_navigation <- function(session, tab) {
   log_debug(sprintf("navigation | session=%s | tab=%s",
                     session$token, tab))

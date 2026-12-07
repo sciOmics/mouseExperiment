@@ -4,16 +4,16 @@
 #' size parameters, without needing experimental data. Power is for a
 #' two-sample t-test between a treated arm and the control arm. With two groups
 #' that is the one comparison the study makes. With \eqn{k \ge 3} groups the
-#' study is analysed as the \eqn{k - 1} treated-vs-control comparisons, so the
+#' study is analyzed as the \eqn{k - 1} treated-vs-control comparisons, so the
 #' power reported is for each of those comparisons at the per-comparison alpha
 #' (see \code{p_adjust_method}).
 #'
-#' @param effect_size Numeric scalar: Cohen's d, the standardised difference to
+#' @param effect_size Numeric scalar: Cohen's d, the standardized difference to
 #'   detect between a treated arm and the control arm. If \code{delta} and
 #'   \code{pooled_sd} are supplied instead, \code{effect_size} is computed as
 #'   \code{abs(delta) / pooled_sd}.
 #'
-#'   \strong{Three or more groups} (CODE_REVIEW.md R20.7). Each treated arm
+#'   \strong{Three or more groups}. Each treated arm
 #'   that differs from control by \code{d} is detected with the reported power;
 #'   the chance of detecting several such arms at once is lower. Versions before
 #'   0.24.0 powered an omnibus ANOVA with \eqn{f = d / \sqrt{2}} (the conversion
@@ -21,8 +21,8 @@
 #'   returned sample sizes 2.6--4 times too small, and applied the Bonferroni
 #'   per-comparison alpha to that omnibus test.
 #'
-#'   \strong{Effect-size scale:} Cohen's d here is the standardised mean
-#'   difference on the \emph{modelling scale} (\code{log(Volume)} when the
+#'   \strong{Effect-size scale:} Cohen's d here is the standardized mean
+#'   difference on the \emph{modeling scale} (\code{log(Volume)} when the
 #'   downstream LMM uses \code{transform = "log"}, the default in this
 #'   package). A user thinking "d = 0.5 corresponds to a 0.5 mm^3 difference"
 #'   will badly mis-specify the analysis — log-scale d = 0.5 corresponds to
@@ -83,17 +83,17 @@
 #'   comparisons with the reference. \code{"bonferroni"} computes power at
 #'   \code{alpha / n_comparisons}, slightly more conservative. With two groups
 #'   there is one comparison, so neither changes anything. Powering at an
-#'   unadjusted alpha and then analysing with an adjustment delivers materially
+#'   unadjusted alpha and then analyzing with an adjustment delivers materially
 #'   less power than the nominal target. The default was \code{"none"} before
 #'   0.24.0 and \code{"bonferroni"} before 0.72.0.
 #' @param dropout_rate Numeric in [0, 1). Expected proportion of enrolled
-#'   animals that will not be analysable (euthanasia for tumour burden,
+#'   animals that will not be analyzable (euthanasia for tumor burden,
 #'   technical failure). \code{Required_N} is the number that must be
-#'   analysable; \code{Enroll_N = ceiling(Required_N / (1 - dropout_rate))} is
-#'   the number to enrol. Default 0 for backward compatibility, but in
+#'   analyzable; \code{Enroll_N = ceiling(Required_N / (1 - dropout_rate))} is
+#'   the number to enroll. Default 0 for backward compatibility, but in
 #'   preclinical oncology it is rarely 0.
 #' @examples
-#' # Animals per group for a standardised effect of 1.2 with three groups
+#' # Animals per group for a standardized effect of 1.2 with three groups
 #' apriori_power_analysis(effect_size = 1.2, n_groups = 3)
 #' @export
 apriori_power_analysis <- function(effect_size   = NULL,

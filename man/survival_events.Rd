@@ -45,7 +45,7 @@ with \code{Time} and \code{Event} (1 = event, 0 = censored):
 \itemize{
 \item with \code{event_column}, an animal's event is at its first flagged day; an
 animal flagged on every row is an event at its last day;
-\item with \code{volume_limit}, an animal's event is the first day its tumour
+\item with \code{volume_limit}, an animal's event is the first day its tumor
 reached the limit, and an animal that never did is censored at its last
 measurement.
 }

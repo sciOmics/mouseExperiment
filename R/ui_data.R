@@ -3,6 +3,7 @@
 
 #' Data Upload UI
 #' @keywords internal
+#' @noRd
 dataUploadUI <- function(id) {
   ns <- NS(id)
   fluidPage(
@@ -103,6 +104,7 @@ dataUploadUI <- function(id) {
 
 #' Column Mapping UI
 #' @keywords internal
+#' @noRd
 column_mapping_ui <- function(col_names, detected_cols, ns = NS(NULL),
                               reference_date = "") {
   # R25.5: suggestions made from a word within a longer column name.
@@ -247,17 +249,17 @@ column_mapping_ui <- function(col_names, detected_cols, ns = NS(NULL),
         br(),
         
         selectInput(ns("col_dose"),
-                   tagList("Dose Level", help_tip("Numeric dose values. Groups are split into Treatment+Dose combinations for dose-response modelling.")),
+                   tagList("Dose Level", help_tip("Numeric dose values. Groups are split into Treatment+Dose combinations for dose-response modeling.")),
                    choices = c("None" = "", col_names),
                    selected = detected_cols$dose),
         tags$p(tags$small("Required for Dose-Response Analysis. Should contain numeric dose concentrations or levels.")),
         
         br(),
         selectInput(ns("col_survival_event"),
-                   tagList("Event/Censor Status", help_tip("Binary column: 1 = endpoint reached (tumour exceeded IACUC volume limit, or animal euthanised/died), 0 = censored (did not reach endpoint by study end). In most mouse tumour experiments, event = tumour volume threshold, not natural death. Alternatively, leave unset and use the volume-threshold derivation option in the Survival tab sidebar.")),
+                   tagList("Event/Censor Status", help_tip("Binary column: 1 = endpoint reached (tumor exceeded IACUC volume limit, or animal euthanized/died), 0 = censored (did not reach endpoint by study end). In most mouse tumor experiments, event = tumor volume threshold, not natural death. Alternatively, leave unset and use the volume-threshold derivation option in the Survival tab sidebar.")),
                    choices = c("None" = "", col_names),
                    selected = detected_cols$survival_event),
-        tags$p(tags$small("Required for Survival Analysis (or use volume-threshold derivation in Survival sidebar). Coding: ", tags$strong("1 = endpoint reached (e.g. tumour exceeded IACUC volume limit)"), ", ", tags$strong("0 = censored"), ".")),
+        tags$p(tags$small("Required for Survival Analysis (or use volume-threshold derivation in Survival sidebar). Coding: ", tags$strong("1 = endpoint reached (e.g. tumor exceeded IACUC volume limit)"), ", ", tags$strong("0 = censored"), ".")),
 
         br(),
         selectInput(ns("col_weight"),
@@ -285,7 +287,7 @@ column_mapping_ui <- function(col_names, detected_cols, ns = NS(NULL),
         # R20-D.H: why each animal left the study.
         selectInput(ns("col_removal_reason"),
                    tagList("Removal Reason",
-                           help_tip("Optional. Why each animal left the study, e.g. 'Tumour volume limit', 'Found dead', 'Body condition', 'End of study'. Read from each animal's last non-empty value. Each value is given a meaning under Study Design.")),
+                           help_tip("Optional. Why each animal left the study, e.g. 'Tumor volume limit', 'Found dead', 'Body condition', 'End of study'. Read from each animal's last non-empty value. Each value is given a meaning under Study Design.")),
                    choices = c("None" = "", col_names),
                    selected = detected_cols$removal_reason %||% ""),
         tags$p(tags$small("Optional. Lets Survival count deaths from other causes as events, and ",
@@ -305,10 +307,11 @@ column_mapping_ui <- function(col_names, detected_cols, ns = NS(NULL),
 #'
 #' @param treatments Values of the mapped treatment column.
 #' @param defaults Named list of initial selections (`volume_units`,
-#'   `control_group`, `randomisation_unit`, `seed`); a missing `volume_units`
+#'   `control_group`, `randomization_unit`, `seed`); a missing `volume_units`
 #'   leaves the units undeclared.
 #' @param ns Namespace function.
 #' @keywords internal
+#' @noRd
 study_design_ui <- function(treatments, defaults = list(), ns = NS(NULL)) {
   control <- defaults$control_group %||% ""
   if (!control %in% treatments) control <- pick_reference_group(treatments)
@@ -326,23 +329,23 @@ study_design_ui <- function(treatments, defaults = list(), ns = NS(NULL)) {
     fluidRow(
       column(4,
         radioButtons(ns("volume_units"),
-          tagList("Tumour volume units", help_tip("The units of the volume column, or of the volume calculated from length and width (millimetres give mm\u00b3). They set the tumour-mass correction on the Toxicity tab and the axis labels.")),
+          tagList("Tumor volume units", help_tip("The units of the volume column, or of the volume calculated from length and width (millimetres give mm\u00b3). They set the tumor-mass correction on the Toxicity tab and the axis labels.")),
           choices = c("mm\u00b3" = "mm3", "cm\u00b3" = "cm3"),
           selected = defaults$volume_units %||% character(0), inline = TRUE),
         uiOutput(ns("volume_units_status"))
       ),
       column(4,
         selectInput(ns("control_group"),
-          tagList("Control group", help_tip("The reference arm for every comparison: tumour growth, survival, body weight, synergy and dose-response.")),
+          tagList("Control group", help_tip("The reference arm for every comparison: tumor growth, survival, body weight, synergy and dose-response.")),
           choices = treatments, selected = control)
       ),
       column(4,
         conditionalPanel(ns = ns, condition = "input.col_cage != ''",
           uiOutput(ns("cage_labels_ui")),
-          radioButtons(ns("randomisation_unit"),
-            tagList("Treatment was assigned to", help_tip("Whole cages: survival compares arms by moving whole cages between them (a cage-level permutation log-rank), and the tumour-growth permutation test permutes cages. With 2 cages per arm the smallest attainable p-value is 1/3, and with 3 it is 0.1, so a cage-randomised comparison with so few cages cannot reach p < 0.05.")),
+          radioButtons(ns("randomization_unit"),
+            tagList("Treatment was assigned to", help_tip("Whole cages: survival compares arms by moving whole cages between them (a cage-level permutation log-rank), and the tumor-growth permutation test permutes cages. With 2 cages per arm the smallest attainable p-value is 1/3, and with 3 it is 0.1, so a cage-randomized comparison with so few cages cannot reach p < 0.05.")),
             choices = c("Individual animals" = "mouse", "Whole cages" = "cage"),
-            selected = defaults$randomisation_unit %||% "mouse")
+            selected = defaults$randomization_unit %||% "mouse")
         )
       )
     ),
@@ -371,13 +374,14 @@ study_design_ui <- function(treatments, defaults = list(), ns = NS(NULL)) {
 #'   when the arms reuse one set of labels.
 #' @param ns Namespace function.
 #' @keywords internal
+#' @noRd
 cage_labels_ui <- function(reused = character(0), selected = NULL, ns = NS(NULL)) {
   if (length(selected) != 1L || !selected %in% c("study", "arm")) {
     selected <- if (length(reused)) "arm" else "study"
   }
   tagList(
     radioButtons(ns("cage_labels"),
-      tagList("Cage labels are", help_tip("Unique across the study: each label is one cage, which may hold several arms. Numbered within each arm: C1 in Vehicle and C1 in Drug A are different cages, and the analyses label them 'Vehicle C1' and 'Drug A C1'. This decides how the cage effect is modelled: one cage holding several arms is estimated across arms.")),
+      tagList("Cage labels are", help_tip("Unique across the study: each label is one cage, which may hold several arms. Numbered within each arm: C1 in Vehicle and C1 in Drug A are different cages, and the analyses label them 'Vehicle C1' and 'Drug A C1'. This decides how the cage effect is modeled: one cage holding several arms is estimated across arms.")),
       choices = c("Unique across the study" = "study", "Numbered within each arm" = "arm"),
       selected = selected),
     uiOutput(ns("cage_labels_status"))
@@ -388,6 +392,7 @@ cage_labels_ui <- function(reused = character(0), selected = NULL, ns = NS(NULL)
 #' @param reused The labels every arm reuses.
 #' @param choice The current answer, "study" or "arm".
 #' @keywords internal
+#' @noRd
 cage_labels_note <- function(reused, choice) {
   shown <- paste0(paste(utils::head(reused, 5L), collapse = ", "),
                   if (length(reused) > 5L) ", ...")
@@ -418,6 +423,7 @@ cage_labels_note <- function(reused, choice) {
 #' @param col The column's name.
 #' @param ns Namespace function.
 #' @keywords internal
+#' @noRd
 removal_reason_map_ui <- function(values, defaults = list(), col = "", ns = NS(NULL)) {
   if (!length(values)) {
     return(tags$p(class = "text-muted", style = "font-size:12px;",
@@ -451,6 +457,7 @@ removal_reason_map_ui <- function(values, defaults = list(), col = "", ns = NS(N
 #' @param qc The result of `check_study_data()`.
 #' @param ns Namespace function.
 #' @keywords internal
+#' @noRd
 data_check_panel <- function(qc, ns = NS(NULL)) {
   s <- qc$summary
   colour <- c(Problem = "#c62828", Check = "#b26a00", Note = "#6c757d")
@@ -489,6 +496,7 @@ data_check_panel <- function(qc, ns = NS(NULL)) {
 
 #' Data Preview UI
 #' @keywords internal
+#' @noRd
 data_preview_ui <- function(ns = NS(NULL)) {
   wellPanel(
     h4(strong("Data Preview")),

@@ -11,13 +11,14 @@ survival_statistics(
   treatment_column = "Treatment",
   cage_column = "Cage",
   id_column = "ID",
-  randomisation_unit = c("mouse", "cage"),
+  randomization_unit = c("mouse", "cage"),
   dose_column = NULL,
   reference_group = NULL,
   firth_correction = TRUE,
   p_adjust_method = c("holm", "bonferroni", "fdr", "none"),
   permutation_logrank = TRUE,
-  verbose = TRUE
+  verbose = TRUE,
+  randomisation_unit = NULL
 )
 }
 \arguments{
@@ -38,14 +39,14 @@ each animal's last observation, carrying its event indicator.}
 
 \item{id_column}{Name of column containing individual mouse identifiers. Default: "ID"}
 
-\item{randomisation_unit}{What treatment was assigned to: \code{"mouse"}
-(default, individual animals) or \code{"cage"} (whole cages). CODE_REVIEW.md
-R20.6: the function used to add \code{cluster(cage)} whenever cages were
+\item{randomization_unit}{What treatment was assigned to: \code{"mouse"}
+(default, individual animals) or \code{"cage"} (whole cages). The
+function used to add \code{cluster(cage)} whenever cages were
 replicated, and a sandwich variance from 4-10 clusters gave a 28\%
 false-positive rate under the null.
 \itemize{
 \item \code{"mouse"}: Cox (or Firth) with ordinary model-based standard
-errors; cage is not modelled.
+errors; cage is not modeled.
 \item \code{"cage"}: each arm is compared with the reference by a
 cage-level permutation log-rank, which moves whole cages between the
 two arms (exact when there are at most 5,000 assignments). Hazard
@@ -56,8 +57,7 @@ with 3 it is 0.1, so neither can reach p < 0.05.
 }}
 
 \item{dose_column}{Optional dose column. A treatment given at more than one
-dose is analysed as one arm per dose, labelled "\if{html}{\out{<treatment>}} \if{html}{\out{<dose>}}"
-(CODE_REVIEW.md R20.30). Default: NULL}
+dose is analyzed as one arm per dose, labeled "\if{html}{\out{<treatment>}} \if{html}{\out{<dose>}}". Default: NULL}
 
 \item{reference_group}{Treatment group to use as reference. Default NULL:
 the arm whose name marks it as a control ("Vehicle", "Control",
@@ -77,10 +77,12 @@ an exact-style permutation log-rank via the \pkg{coin} package rather than
 the asymptotic chi-square approximation. That regime — few events, small n —
 is where the asymptotic test is least trustworthy and where permutation is
 valid without any large-sample appeal. Falls back to \code{survdiff()} with
-a message when \pkg{coin} is unavailable. Default TRUE.
-CODE_REVIEW.md H.4.}
+a message when \pkg{coin} is unavailable. Default TRUE.}
 
 \item{verbose}{Whether to print analysis details to the console. Default: TRUE}
+
+\item{randomisation_unit}{Deprecated: the earlier spelling of
+\code{randomization_unit}, still accepted with a warning.}
 }
 \value{
 A list containing:
@@ -97,16 +99,16 @@ one is no evidence that the hazards are proportional: with few events
 the test has little power.}
 \item{c_index}{The concordance (C-index) of the Cox model, with its
 variance; Cox path only.}
-\item{survival_data}{The data analysed: \code{Time}, \code{Event},
+\item{survival_data}{The data analyzed: \code{Time}, \code{Event},
 \code{Treatment}.}
 \item{firth_reason}{Why Firth's correction was used, or \code{NULL}.}
-\item{randomisation_unit}{The unit of randomisation, "mouse" or "cage".}
+\item{randomization_unit}{The unit of randomization, "mouse" or "cage".}
 \item{cage_structure}{How animals are housed (from the cage column).}
-\item{cage_permutation}{With \code{randomisation_unit = "cage"}: each
+\item{cage_permutation}{With \code{randomization_unit = "cage"}: each
 arm's cage-level permutation log-rank p-value, the number of
 assignments, whether it was exact, and the smallest attainable p-value
 before and after the multiplicity correction.}
-\item{cage_caveat}{With animals randomised individually but housed one
+\item{cage_caveat}{With animals randomized individually but housed one
 arm per cage: a note that the p-values treat cage-mates as
 independent; otherwise \code{NULL}.}
 \item{meta}{What kind of result this is (see the package's result

@@ -1,6 +1,7 @@
 
 #' Tumor Growth Analysis Server Logic
 #' @keywords internal
+#' @noRd
 tumor_growth_server <- function(id, rv) {
   moduleServer(id, function(input, output, session) {
 
@@ -34,13 +35,13 @@ tumor_growth_server <- function(id, rv) {
   })
 
   output$tg_perm_unit_note <- renderUI({
-    unit <- rv$settings$randomisation_unit %||% "mouse"
+    unit <- rv$settings$randomization_unit %||% "mouse"
     tags$p(style = "font-size:12px;", "Unit permuted: ",
            strong(if (identical(unit, "cage")) "whole cages" else "individual animals"),
            " (set under Study Design on Data Upload).",
            help_tip(paste(
              "Valid only if this matches how treatment was assigned: if animals were",
-             "randomised and then housed by group, the unit is animals. Cage-level",
+             "randomized and then housed by group, the unit is animals. Cage-level",
              "tests have little power; with two cages per arm no effect can reach",
              "p < 0.05. Small designs are enumerated exactly.")))
   })
@@ -279,7 +280,7 @@ tumor_growth_server <- function(id, rv) {
     # Built as a call and evaluated, so the R script writes the same call
     # (R20-Z) instead of a deparsed perm_spec object.
     perm_call <- if (isTRUE(input$tg_run_perm)) {
-      tg_perm_call(rv$settings$randomisation_unit %||% "mouse",
+      tg_perm_call(rv$settings$randomization_unit %||% "mouse",
                    clamp_count(input$tg_perm_n, 99, 9999, 999),   # R25.30
                    by_arm = !isFALSE(input$tg_perm_by_arm), seed = analysis_seed(rv))
     } else NULL
@@ -1187,7 +1188,7 @@ tumor_growth_server <- function(id, rv) {
         strong("Comparisons of the model-based AUCs "), "(the area under each arm's fitted curve over the common evaluable window), with the correction selected in the sidebar.",
         tags$ul(
           tags$li(strong("contrast"), " \u2014 the two groups being compared (\u2018Group A \u2212 Group B\u2019)."),
-          tags$li(strong("ratio"), " \u2014 AUC of the first group divided by the second's. Below 1 means less total tumour burden; ratio.lower / ratio.upper are its interval."),
+          tags$li(strong("ratio"), " \u2014 AUC of the first group divided by the second's. Below 1 means less total tumor burden; ratio.lower / ratio.upper are its interval."),
           tags$li(strong("estimate"), " \u2014 the difference in AUC (volume \u00d7 days); Lower / Upper 95% CI are its interval."),
           tags$li(strong("z.ratio"), " \u2014 Wald statistic for the log ratio."),
           tags$li(strong("p.value"), " \u2014 ", p_value_help(res), " It tests the ratio."),
@@ -1242,13 +1243,13 @@ tumor_growth_server <- function(id, rv) {
         strong("Model-based AUC by arm: "), "the area under each arm's fitted growth curve from the first study day to the last day on which every arm is evaluable (at least 50 % of its enrolled animals, and at least 3, on study).",
         tags$ul(
           tags$li(strong("Treatment"), " \u2014 treatment group name."),
-          tags$li(strong("AUC"), " \u2014 area under the arm's fitted geometric-mean curve (volume \u00d7 days). Higher values mean more total tumour burden over the window."),
+          tags$li(strong("AUC"), " \u2014 area under the arm's fitted geometric-mean curve (volume \u00d7 days). Higher values mean more total tumor burden over the window."),
           tags$li(strong("Lower / Upper 95% CI"), " \u2014 95% interval, from draws of the model."),
           tags$li(strong("N"), " \u2014 animals enrolled in the arm."),
           tags$li(strong("Reference"), " \u2014 TRUE for the reference group.")
         ),
         p("Animals that died or were removed early count through all their measurements: the ",
-          "model keeps each one's growth rate in its arm's curve, so early deaths of large tumours ",
+          "model keeps each one's growth rate in its arm's curve, so early deaths of large tumors ",
           "do not pull an arm's AUC down. See the Info tab for how far this holds."),
         em("For comparisons between arms see the Comparisons tab; per-animal trapezoidal AUCs, for description, are in the AUC Individual Data tab.")
       )
@@ -1287,7 +1288,7 @@ tumor_growth_server <- function(id, rv) {
       tab_info(
         strong("F-tests "), "from the linear mixed-effects model, with Satterthwaite degrees of freedom. Each row answers the question in its ", em("Tests"), " column:",
         tags$ul(
-          tags$li(strong("First row, treatment \u00d7 time"), " (e.g. ", em("Treatment:Day"), ") \u2014 do the arms' growth rates differ? This is the primary test: a small p-value means the arms' tumours grow at different rates on the analysis scale."),
+          tags$li(strong("First row, treatment \u00d7 time"), " (e.g. ", em("Treatment:Day"), ") \u2014 do the arms' growth rates differ? This is the primary test: a small p-value means the arms' tumors grow at different rates on the analysis scale."),
           tags$li(strong("Second row, treatment at day X"), " \u2014 do the arms differ in volume at the mean study day, the day the adjusted means use? It does not depend on where time is counted from."),
           tags$li(strong("Third row, time (average over arms)"), " \u2014 is there growth on average? Almost always significant; it confirms the model sees growth."),
           tags$li("Cage or necrosis rows, when present, are adjustment terms.")
@@ -1315,13 +1316,13 @@ tumor_growth_server <- function(id, rv) {
     if (is.null(pt) && !is.null(st)) {
       return(tagList(
         tags$hr(),
-        h4("Randomisation test"),
+        h4("Randomization test"),
         switch(st,
           running = tagList(
             p(class = "text-muted", icon("spinner", class = "fa-spin"),
               " Running on the background worker; the result appears here when ",
               "it finishes. The rest of this analysis, and other users, are not held up."),
-            actionButton(session$ns("tg_cancel_perm"), "Cancel the randomisation test",
+            actionButton(session$ns("tg_cancel_perm"), "Cancel the randomization test",
                          class = "btn-default btn-sm")),
           busy = p(class = "text-muted",
             "Not run: another analysis from this browser was already running. ",
@@ -1333,12 +1334,12 @@ tumor_growth_server <- function(id, rv) {
     if (is.null(pt)) {
       return(tagList(
         tags$hr(),
-        h4("Randomisation test"),
+        h4("Randomization test"),
         p(class = "text-muted",
           "Not run. Enable it in the sidebar to test the treatment \u00d7 time ",
           "interaction without relying on the denominator-df approximation or on ",
           "normally-distributed random effects. You must state the unit that was ",
-          "randomised \u2014 animals or cages \u2014 because the test is only valid if it ",
+          "randomized \u2014 animals or cages \u2014 because the test is only valid if it ",
           "mirrors how the study assigned treatment.")
       ))
     }
@@ -1356,17 +1357,17 @@ tumor_growth_server <- function(id, rv) {
     by_arm <- tg_perm_by_arm_ui(pt)
     tagList(
       tags$hr(),
-      h4("Randomisation test of the treatment \u00d7 time interaction"),
+      h4("Randomization test of the treatment \u00d7 time interaction"),
       p(class = "text-muted", pt$method),
       # R24.2: what the test answers, and what it does not.
-      p("It asks one question: does any arm's tumour growth differ from the others'? ",
+      p("It asks one question: does any arm's tumor growth differ from the others'? ",
         "A small p-value says at least one does; it does not say which.",
         if (!is.null(by_arm)) " The table below tests each arm against the reference."),
       # R25.28: the randomisation p alone. The chi-square p shown beside it
       # (R24.1) rejected a true null 41-48 % of the time when animals grow at
       # different rates; the warning about the gap is gone with it.
       status_alert(sprintf(
-        "Randomisation p = %.4f (%s).",
+        "Randomization p = %.4f (%s).",
         pt$p_value,
         if (isTRUE(pt$exhaustive)) "exact \u2014 every assignment enumerated"
         else paste0(pt$n_perm_converged, " permutations")),
@@ -1377,7 +1378,7 @@ tumor_growth_server <- function(id, rv) {
         status_alert(me_cage_rate_caveat("permutation", dashboard = TRUE), "warning"),
       by_arm,
       p(class = "text-muted",
-        strong("Unit randomised: "), pt$unit,
+        strong("Unit randomized: "), pt$unit,
         " \u2014 ", pt$n_units, " exchangeable units.")
     )
   })
@@ -1496,7 +1497,7 @@ tumor_growth_server <- function(id, rv) {
       p(class = "text-muted", style = "font-size:12px;",
         "Each arm's model-predicted volume at that day against the reference",
         if (identical(res$transform_used, "log"))
-          ": Ratio is the ratio of geometric means (below 1, smaller tumours), with its interval."
+          ": Ratio is the ratio of geometric means (below 1, smaller tumors), with its interval."
         else ", on the analysis scale.",
         " It answers a narrower question than the growth-rate differences above, and with ",
         "few cages per arm has much less power."),
@@ -1869,6 +1870,7 @@ tumor_growth_server <- function(id, rv) {
 #' @return A tag list, or NULL when the run had no per-arm tests (two arms,
 #'   or a result from before 0.61.0).
 #' @keywords internal
+#' @noRd
 tg_perm_by_arm_ui <- function(pt) {
   ba <- pt$by_arm
   if (!is.data.frame(ba) || !nrow(ba)) return(NULL)
@@ -1876,13 +1878,13 @@ tg_perm_by_arm_ui <- function(pt) {
   fp <- function(x) if (is.na(x)) "" else format_pval(x)
   units <- if (identical(pt$unit, "cage")) "cages" else "animals"
   has_note <- any(nzchar(ba$Note))
-  head_cells <- c("Arm", "Randomisation p", "Holm-adjusted p",
+  head_cells <- c("Arm", "Randomization p", "Holm-adjusted p",
                   "Smallest attainable p", paste(if (identical(pt$unit, "cage")) "Cages" else "Animals", "(arm + reference)"),
                   if (has_note) "Note")
   tagList(
     h5(strong(paste("Each arm against", ref))),
     p(class = "text-muted", sprintf(paste0(
-      "Each row repeats the test with only that arm's and %s's %s relabelled, so it ",
+      "Each row repeats the test with only that arm's and %s's %s relabeled, so it ",
       "asks whether that arm's growth differs from %s's. The p-values are corrected ",
       "over the %d arms by Holm's method."), ref, units, ref, nrow(ba))),
     tags$table(
@@ -1909,9 +1911,10 @@ tg_perm_by_arm_ui <- function(pt) {
 #' @param unit The randomisation unit, "mouse" or "cage".
 #' @param n_perm Permutations.
 #' @param by_arm Test each arm against the reference too.
-#' @param seed The study's random seed ([analysis_seed()], F25.7).
+#' @param seed The study's random seed (`analysis_seed()`, F25.7).
 #' @return A call to [perm_spec()].
 #' @keywords internal
+#' @noRd
 tg_perm_call <- function(unit, n_perm, by_arm = TRUE, seed = 20260730L) {
   pc <- bquote(perm_spec(unit   = .(unit),
                          n_perm = .(as.integer(n_perm)),

@@ -1,5 +1,6 @@
 #' Dose Response Analysis UI
 #' @keywords internal
+#' @noRd
 doseResponseUI <- function(id) {
   ns <- NS(id)
   fluidPage(
@@ -295,10 +296,10 @@ doseResponseUI <- function(id) {
                   hr(),
                   h6(icon("palette"), " Appearance"),
                   colourpicker::colourInput(ns("dr_scatter_pt_color"),
-                                           "Point colour",
+                                           "Point color",
                                            value = "#555555"),
                   colourpicker::colourInput(ns("dr_scatter_line_color"),
-                                           "Trend line colour",
+                                           "Trend line color",
                                            value = "#2166AC"),
                   sliderInput(ns("dr_scatter_pt_size"), "Point size",
                               min = 0.5, max = 6, value = 2, step = 0.5),
@@ -313,7 +314,7 @@ doseResponseUI <- function(id) {
                                 "Non-linear (LOESS)" = "loess"),
                     selected = "linear", inline = TRUE
                   ),
-                  selectInput(ns("dr_opt_center_bar"), "Centre overlay (per dose)",
+                  selectInput(ns("dr_opt_center_bar"), "Center overlay (per dose)",
                     choices = c("None" = "none",
                                 "Mean"   = "mean",
                                 "Median" = "median"),
@@ -446,6 +447,7 @@ doseResponseUI <- function(id) {
 
 #' Dose Response Server
 #' @keywords internal
+#' @noRd
 dose_response_server <- function(id, rv) {
   moduleServer(id, function(input, output, session) {
 
@@ -1136,6 +1138,7 @@ dose_response_server <- function(id, rv) {
 
 #' The statistics table as downloaded: trend tests, EC50 and the curve
 #' @keywords internal
+#' @noRd
 dr_stats_table <- function(res) {
   stats <- res$statistics
   out <- data.frame(

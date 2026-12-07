@@ -5,7 +5,6 @@
 #' reports **time ratios**: how many times longer (or shorter) an arm's
 #' animals take to reach the endpoint than the reference's. A time ratio of
 #' 1.8 means the treatment stretches the time to the endpoint by 80 %.
-#' (CODE_REVIEW.md R23.11.)
 #'
 #' Unlike the Cox model, an AFT model does not assume proportional hazards; it
 #' assumes a shape for the distribution of times instead.
@@ -15,7 +14,7 @@
 #' * **The time ratio** is `exp(coefficient)`, with an interval and p-value on
 #'   the log scale from a t reference with events - arms degrees of freedom
 #'   and the standard error inflated by `sqrt(events / (events - arms))`
-#'   (CODE_REVIEW.md R25.18: the Wald z test rejected a true null 10-15 % of
+#'   (the Wald z test rejected a true null 10-15 % of
 #'   the time at 5-8 animals per arm; this gave 5.3-5.6 %). The p-values are
 #'   corrected over the arms compared with the reference (`p_adjust_method`).
 #' * **An arm with no events** has no finite time ratio (its times are all
@@ -24,7 +23,7 @@
 #'   `fitted_curves` holds each arm's fitted survival curve, to compare with
 #'   the Kaplan-Meier curves.
 #' * **Animals are treated as independent.** When whole cages were
-#'   randomised (`randomisation_unit = "cage"`) the p-values overstate the
+#'   randomized (`randomization_unit = "cage"`) the p-values overstate the
 #'   evidence; the function warns.
 #'
 #' @param df One row per animal: its time and whether the endpoint was
@@ -40,8 +39,10 @@
 #'   `"loglogistic"`.
 #' @param p_adjust_method Correction of the p-values over the arms compared
 #'   with the reference: `"holm"`, `"bonferroni"`, `"fdr"` or `"none"`.
-#' @param randomisation_unit `"mouse"` (default) or `"cage"`; with `"cage"`
+#' @param randomization_unit `"mouse"` (default) or `"cage"`; with `"cage"`
 #'   the function warns that its p-values treat animals as independent.
+#' @param randomisation_unit Deprecated: the earlier spelling of
+#'   `randomization_unit`, still accepted with a warning.
 #' @param conf_level Level of the intervals.
 #' @param return_model Keep the `survreg` fit in `$model`.
 #' @return A list of class `me_aft`:
@@ -67,13 +68,18 @@ aft_survival <- function(df, time_column = "Time", event_column = "Event",
                          cage_column = NULL, dose_column = NULL, reference_group = NULL,
                          distribution = c("auto", "weibull", "lognormal", "loglogistic"),
                          p_adjust_method = c("holm", "bonferroni", "fdr", "none"),
-                         randomisation_unit = c("mouse", "cage"),
-                         conf_level = 0.95, return_model = FALSE) {
+                         randomization_unit = c("mouse", "cage"),
+                         conf_level = 0.95, return_model = FALSE,
+                         randomisation_unit = NULL) {
+  if (!is.null(randomisation_unit)) {
+    randomization_unit <- me_renamed_argument(randomisation_unit, "randomisation_unit",
+                                              "randomization_unit", "aft_survival")
+  }
   # R25.9: a numeric column with text in it says so, instead of losing values.
   df <- me_numeric_columns(df, list(time_column), "aft_survival")
   distribution <- match.arg(distribution)
   p_adjust_method <- match.arg(p_adjust_method)
-  randomisation_unit <- match.arg(randomisation_unit)
+  randomization_unit <- match.arg(randomization_unit)
   for (col in c(time_column, event_column, treatment_column)) {
     if (!has_col(df, col)) stop("Column '", col, "' is not in the data.", call. = FALSE)
   }
@@ -110,8 +116,8 @@ aft_survival <- function(df, time_column = "Time", event_column = "Event",
     stop("The reference arm ('", reference_group, "') has no events, so no time ratio can be estimated.",
          call. = FALSE)
   }
-  if (randomisation_unit == "cage") {
-    warning("Whole cages were randomised, but the AFT model treats animals as independent: ",
+  if (randomization_unit == "cage") {
+    warning("Whole cages were randomized, but the AFT model treats animals as independent: ",
             "its p-values and intervals overstate the evidence.", call. = FALSE)
   }
 
@@ -220,7 +226,7 @@ aft_survival <- function(df, time_column = "Time", event_column = "Event",
     p_adjust_method = p_adjust_method,
     conf_level = conf_level,
     df = t_df,
-    randomisation_unit = randomisation_unit,
+    randomization_unit = randomization_unit,
     model = if (isTRUE(return_model)) fit,
     meta = me_result_meta(
       analysis_type = paste0("Accelerated failure time model (", chosen, ")"),
@@ -240,6 +246,7 @@ aft_survival <- function(df, time_column = "Time", event_column = "Event",
 #' @param colors Named colours by arm, or NULL.
 #' @return A ggplot.
 #' @keywords internal
+#' @noRd
 aft_fit_plot <- function(res, colors = NULL) {
   d <- res$survival_data
   km <- survival::survfit(survival::Surv(Time, Event) ~ Treatment, data = d)

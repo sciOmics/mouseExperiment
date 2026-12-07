@@ -15,7 +15,7 @@ The dashboard wraps the statistical and visualization capabilities of `mouseExpe
 - Fit dose-response curves (Hill/Emax)
 - Assess toxicity via a body-weight mixed-effects model and time to a weight-loss threshold, with a Therapeutic Window mode
 - Compute a priori power via analytic formulas or LMM simulation
-- Customize and download plots and tables, and Download Results: a ZIP of the tables, plots, diagnostics, data, an HTML report and an R script that reproduces the analysis, from the analysed data or from your original file
+- Customize and download plots and tables, and Download Results: a ZIP of the tables, plots, diagnostics, data, an HTML report and an R script that reproduces the analysis, from the analyzed data or from your original file
 - **Resume Bayesian fits after tab disconnect** — the registry survives an NPM proxy timeout or browser sleep; the banner on reconnect offers Resume / Cancel
 
 The Bayesian fits (tumor growth and survival) run asynchronously via `future` / `promises`, so the app remains responsive during Stan compilation and MCMC sampling.
@@ -75,7 +75,7 @@ devtools::check()      # R CMD check
 | **Survival** | Kaplan-Meier, Cox PH, log-rank, `cox.zph()` proportional-hazards check, Bayesian AFT (Weibull / log-normal), concordance / C-index |
 | **Toxicity** | Body-weight LME4 mixed model; time to a weight-loss threshold (Kaplan-Meier, competing risks flagged); Therapeutic Window Metric |
 | **Drug Synergy** | Bliss Independence with bootstrap intervals; synergy over time |
-| **Dose-Response** | Hill/Emax with per-dose centre + error overlays |
+| **Dose-Response** | Hill/Emax with per-dose center + error overlays |
 | **Power Analysis** | A priori analytic (t-test / ANOVA), LMM simulation |
 
 ### Resumable Bayesian fits (F.7)

@@ -1,5 +1,6 @@
 #' Survival Analysis UI
 #' @keywords internal
+#' @noRd
 survivalUI <- function(id) {
   ns <- NS(id)
   fluidPage(
@@ -92,7 +93,7 @@ survivalUI <- function(id) {
           hr(),
           h5(strong("Endpoint"), help_tip(paste(
             "The Event/Censor column uses its codes: 1 = endpoint reached, 0 = censored.",
-            "Deriving from the volume limit makes the first day an animal's tumour",
+            "Deriving from the volume limit makes the first day an animal's tumor",
             "reaches the limit its event; animals that never reach it are censored at",
             "their last measurement."))),
           uiOutput(ns("surv_endpoint_source_ui")),
@@ -134,12 +135,12 @@ survivalUI <- function(id) {
                 div(class = "alert alert-warning",
                     style = "font-size:0.88em; margin-bottom:12px; padding:10px 14px;",
                   icon("triangle-exclamation"), " ",
-                  strong("Note on \u2018survival\u2019 in mouse tumour experiments: "),
-                  "Most IACUC protocols require euthanasia once tumour volume exceeds a set limit ",
+                  strong("Note on \u2018survival\u2019 in mouse tumor experiments: "),
+                  "Most IACUC protocols require euthanasia once tumor volume exceeds a set limit ",
                   "(e.g.\u202f2000\u202fmm\u00b3). The recorded endpoint is therefore ",
-                  strong("time until tumour volume threshold"),
+                  strong("time until tumor volume threshold"),
                   ", not true death. This is mathematically identical to survival analysis, but results ",
-                  "should be labelled as \u2018Time-to-Endpoint\u2019 or \u2018Time-to-Tumour-Volume-Threshold\u2019 ",
+                  "should be labeled as \u2018Time-to-Endpoint\u2019 or \u2018Time-to-Tumor-Volume-Threshold\u2019 ",
                   "rather than \u2018survival\u2019 in publications.",
                   tags$br(),
                   tags$span(style = "color:#555; font-size:0.95em;",
@@ -151,7 +152,7 @@ survivalUI <- function(id) {
                     "Map a removal-reason column on Data Upload and the sidebar offers exactly that. ",
                     "Without one, with an Event/Censor column events are exactly the rows coded 1, so code such ",
                     "deaths 1 to follow this approach; when events are derived from a volume threshold, only a ",
-                    "tumour reaching the limit is an event and other removals are censored. The sidebar says ",
+                    "tumor reaching the limit is an event and other removals are censored. The sidebar says ",
                     "which applies."
                   )
                 ),
@@ -222,13 +223,13 @@ survivalUI <- function(id) {
                       tags$dt("Mapped censor column"),
                       tags$dd("When an Event/Censor column is mapped in Data Upload (0 = censored, 1 = event), it is used directly."),
                       tags$dt("No censor column"),
-                      tags$dd("Without a mapped Event/Censor column, choose 'Derive from tumour volume threshold' as the event source. An animal's disappearance is not treated as an event by itself."),
+                      tags$dd("Without a mapped Event/Censor column, choose 'Derive from tumor volume threshold' as the event source. An animal's disappearance is not treated as an event by itself."),
                       tags$dt("Volume threshold"),
                       tags$dd("Optionally generate an event indicator by flagging animals whose tumor volume exceeds a specified threshold at any timepoint."),
                       tags$dt("Natural death"),
-                      tags$dd("With a removal-reason column mapped on Data Upload, the sidebar offers to count deaths from other causes as events (recommended): an animal whose reason is marked 'Death or moribund' under Study Design is an event at its last measurement, with either event source. Without one, or with the box unticked: Event/Censor column, an animal that died of other causes is an event only if its row is coded 1; volume threshold, it is censored at its last measurement, which assumes its later risk was like that of the animals still on study; if such deaths are treatment-related, this favours the treatment."),
+                      tags$dd("With a removal-reason column mapped on Data Upload, the sidebar offers to count deaths from other causes as events (recommended): an animal whose reason is marked 'Death or moribund' under Study Design is an event at its last measurement, with either event source. Without one, or with the box unticked: Event/Censor column, an animal that died of other causes is an event only if its row is coded 1; volume threshold, it is censored at its last measurement, which assumes its later risk was like that of the animals still on study; if such deaths are treatment-related, this favors the treatment."),
                       tags$dt("Event time"),
-                      tags$dd("The first day an animal's row is flagged 1 (or its tumour reaches the limit). An animal whose every row is flagged has an animal-level status, and its last day is used. Animals are identified by treatment, ID and cage, so an ear tag reused in another arm is a different animal.")
+                      tags$dd("The first day an animal's row is flagged 1 (or its tumor reaches the limit). An animal whose every row is flagged has an animal-level status, and its last day is used. Animals are identified by treatment, ID and cage, so an ear tag reused in another arm is a different animal.")
                     )
                   )
                 ),
@@ -239,7 +240,7 @@ survivalUI <- function(id) {
           ),
 
           tabPanel("Summary",
-            tab_info(strong("Time-to-Endpoint summary: "), "Per-group event counts, total subjects, event rate, and median time-to-endpoint (the day by which 50\u202f% of animals reached the endpoint \u2014 typically tumour volume exceeding the IACUC limit). \u2018Not reached\u2019 means fewer than half the group experienced an event by study end."),
+            tab_info(strong("Time-to-Endpoint summary: "), "Per-group event counts, total subjects, event rate, and median time-to-endpoint (the day by which 50\u202f% of animals reached the endpoint \u2014 typically tumor volume exceeding the IACUC limit). \u2018Not reached\u2019 means fewer than half the group experienced an event by study end."),
             shinycssloaders::withSpinner(
               verbatimTextOutput(ns("surv_summary"))
             )
@@ -274,8 +275,8 @@ survivalUI <- function(id) {
                 tags$li(strong("HR"), " \u2014 Hazard Ratio: the instantaneous risk of the event in this group relative to the reference. HR\u202f<\u202f1 means lower hazard (better survival); HR\u202f>\u202f1 means higher hazard."),
                 tags$li(strong("Lower / Upper 95% CI"), " \u2014 95\u202f% confidence interval for the HR, not adjusted for multiple comparisons. It can exclude 1.0 while the adjusted P_Value is above 0.05; judge significance by P_Value."),
                 tags$li(strong("P_Value"), " \u2014 p-value for the comparison with the reference, adjusted for the number of comparisons (P_Adjust_Method; unadjusted in P_Value_Unadjusted)."),
-                tags$li(strong("P_Method"), " \u2014 shown when whole cages were randomised (Study Design on Data Upload): the p-value comes from a cage-level permutation log-rank, and the hazard ratio has no interval."),
-                tags$li(strong("Events"), " \u2014 number of animals that reached the endpoint (tumour volume exceeded the IACUC threshold, or died before reaching it if natural death is treated as an event)."),
+                tags$li(strong("P_Method"), " \u2014 shown when whole cages were randomized (Study Design on Data Upload): the p-value comes from a cage-level permutation log-rank, and the hazard ratio has no interval."),
+                tags$li(strong("Events"), " \u2014 number of animals that reached the endpoint (tumor volume exceeded the IACUC threshold, or died before reaching it if natural death is treated as an event)."),
                 tags$li(strong("Total"), " \u2014 total number of animals in the group."),
                 tags$li(strong("Event_Rate"), " \u2014 Events \u00f7 Total. Values close to 1.0 mean most animals reached the endpoint."),
                 tags$li(strong("Median_Survival"), " \u2014 day by which 50\u202f% of the group reached the endpoint. \u2018Not reached\u2019 if fewer than half had events by study end."),
@@ -298,13 +299,13 @@ survivalUI <- function(id) {
 
           tabPanel("Risk Table",
             tab_info(
-              strong("Numbers at risk table: "), "one row per group per event time point, summarising what happened to the cohort at that moment.",
+              strong("Numbers at risk table: "), "one row per group per event time point, summarizing what happened to the cohort at that moment.",
               tags$ul(
                 tags$li(strong("Group"), " \u2014 treatment group name."),
                 tags$li(strong("Time"), " \u2014 the day on which one or more events occurred."),
                 tags$li(strong("N_Risk"), " \u2014 number of animals still alive and uncensored at the start of this time interval."),
                 tags$li(strong("N_Events"), " \u2014 number of animals that experienced the endpoint at exactly this time."),
-                tags$li(strong("N_Censored"), " \u2014 number of animals whose last observation was at this time without reaching the endpoint (e.g. still within tumour volume limit at study end, or removed from study)."),
+                tags$li(strong("N_Censored"), " \u2014 number of animals whose last observation was at this time without reaching the endpoint (e.g. still within tumor volume limit at study end, or removed from study)."),
                 tags$li(strong("Survival"), " \u2014 Kaplan\u2013Meier estimated survival probability at this time point (1.0\u202f=\u202f100\u202f% surviving).")
               ),
               "N_Risk decreases over time as events and censoring accumulate; a rapid drop indicates many events in a short window."
@@ -333,7 +334,7 @@ survivalUI <- function(id) {
                     ),
                     conditionalPanel(ns = ns,"input.surv_plot_selector == 'forest'",
                       tags$p(class = "text-muted", style = "font-size:12px; margin:4px 0;",
-                             "Group colours are mapped automatically from the analysis groups.")
+                             "Group colors are mapped automatically from the analysis groups.")
                     )
                   ),
                   ctrl_section("surv-elements", "layer-group", "Elements",
@@ -362,7 +363,7 @@ survivalUI <- function(id) {
                     ),
                     conditionalPanel(ns = ns,"input.surv_plot_selector == 'forest'",
                       colourpicker::colourInput(ns("surv_forest_pt_color"),
-                                               "Point colour", value = "steelblue"),
+                                               "Point color", value = "steelblue"),
                       h6("Annotation"),
                       checkboxInput(ns("surv_forest_show_hr"), "Show HR",      value = TRUE),
                       checkboxInput(ns("surv_forest_show_ci"), "Show 95% CI",  value = TRUE),
@@ -559,6 +560,7 @@ survivalUI <- function(id) {
 
 #' Survival Analysis Server Logic
 #' @keywords internal
+#' @noRd
 survival_server <- function(id, rv) {
   moduleServer(id, function(input, output, session) {
 
@@ -600,15 +602,15 @@ survival_server <- function(id, rv) {
   })
 
   output$surv_design_note <- renderUI({
-    unit <- rv$settings$randomisation_unit %||% "mouse"
+    unit <- rv$settings$randomization_unit %||% "mouse"
     if (identical(unit, "cage")) {
-      tags$p(style = "font-size:12px;", "Unit of randomisation: ", strong("whole cages"),
+      tags$p(style = "font-size:12px;", "Unit of randomization: ", strong("whole cages"),
              " (Study Design on Data Upload).", help_tip(paste(
                "Each arm is compared with the reference by moving whole cages between",
                "them (a cage-level permutation log-rank). With 2 cages per arm no",
                "p-value can fall below 1/3, and with 3 below 0.1.")))
     } else {
-      tags$p(style = "font-size:12px;", "Unit of randomisation: ",
+      tags$p(style = "font-size:12px;", "Unit of randomization: ",
              strong("individual animals"), " (Study Design on Data Upload).")
     }
   })
@@ -638,14 +640,14 @@ survival_server <- function(id, rv) {
       if (deaths_counted) {
         tagList(strong("Deaths from other causes are events. "),
           if (identical(src, "volume"))
-            "A tumour reaching the volume limit is an event, and so is an animal whose removal reason is a death, at its last measurement. Other removals are censored."
+            "A tumor reaching the volume limit is an event, and so is an animal whose removal reason is a death, at its last measurement. Other removals are censored."
           else
             "Events are the rows coded 1, and any animal whose removal reason is a death, whatever the Event/Censor column says.")
       } else if (identical(src, "volume")) {
         tagList(strong("Deaths from other causes are censored. "),
-          "Only a tumour reaching the volume limit is an event; an animal that ",
+          "Only a tumor reaching the volume limit is an event; an animal that ",
           "leaves the study for another reason is censored at its last ",
-          "measurement. If such removals are treatment-related, this favours ",
+          "measurement. If such removals are treatment-related, this favors ",
           "the treatment.",
           if (is.null(spec)) " Map a removal-reason column on Data Upload to count deaths as events.")
       } else {
@@ -666,7 +668,7 @@ survival_server <- function(id, rv) {
       radioButtons(session$ns("surv_event_source"), NULL,
         choices = c(
           "Use Event/Censor column"             = "column",
-          "Derive from tumour volume threshold" = "volume"
+          "Derive from tumor volume threshold" = "volume"
         ),
         selected = isolate(input$surv_event_source) %||% "column"
       ),
@@ -674,7 +676,7 @@ survival_server <- function(id, rv) {
         if (!has_vol)
           div(class = "alert alert-warning", style = "font-size:0.85em; padding:6px 10px; margin-bottom:6px;",
             icon("triangle-exclamation"), " ",
-            "No Tumour Volume column is configured. Go to ",
+            "No Tumor Volume column is configured. Go to ",
             strong("Data Upload"), " and map the Volume column, then return here."
           ),
         numericInput(session$ns("surv_vol_threshold"),
@@ -704,7 +706,7 @@ survival_server <- function(id, rv) {
     if (event_src == "column") {
       if (is.null(rv$settings$col_survival_event) || rv$settings$col_survival_event == "" || rv$settings$col_survival_event == "None") {
         output$surv_status_msg <- renderUI({
-          status_alert("Error: Please select an Event/Censor Status column in Data Upload, or switch to \u2018Derive from tumour volume threshold\u2019.", "danger")
+          status_alert("Error: Please select an Event/Censor Status column in Data Upload, or switch to \u2018Derive from tumor volume threshold\u2019.", "danger")
         })
         shinyjs::runjs("window.trackError('validation', 'Survival event column not selected', 'survival');")
         return()
@@ -716,7 +718,7 @@ survival_server <- function(id, rv) {
                        nzchar(rv$settings$col_width  %||% ""))
       if (!has_vol_surv) {
         output$surv_status_msg <- renderUI({
-          status_alert("Error: No Tumour Volume column configured. Configure it in Data Upload or switch to \u2018Use Event/Censor column\u2019.", "danger")
+          status_alert("Error: No Tumor Volume column configured. Configure it in Data Upload or switch to \u2018Use Event/Censor column\u2019.", "danger")
         })
         return()
       }
@@ -887,7 +889,7 @@ survival_server <- function(id, rv) {
 
     # R20.D14: the ID column is passed (it used to have to be named "ID").
     # R20.6: the declared unit of randomisation decides the test.
-    rand_unit <- if (!is.null(cage_col_surv)) rv$settings$randomisation_unit %||% "mouse" else "mouse"
+    rand_unit <- if (!is.null(cage_col_surv)) rv$settings$randomization_unit %||% "mouse" else "mouse"
     if (isTRUE(input$surv_model_type == "aft")) {
       # R23.11: the accelerated failure time model.
       surv_fun <- "aft_survival"
@@ -897,7 +899,7 @@ survival_server <- function(id, rv) {
         dose_column = dose_col_surv, reference_group = ref_group,
         distribution = input$surv_aft_dist %||% "auto",
         p_adjust_method = input$surv_p_adjust %||% "holm",
-        randomisation_unit = rand_unit)
+        randomization_unit = rand_unit)
     } else {
       surv_fun <- "survival_statistics"
       surv_args <- list(
@@ -907,7 +909,7 @@ survival_server <- function(id, rv) {
         treatment_column = tx_col_surv,
         cage_column = cage_col_surv,
         id_column = id_col_surv,
-        randomisation_unit = rand_unit,
+        randomization_unit = rand_unit,
         dose_column = dose_col_surv,
         reference_group = ref_group,
         firth_correction = TRUE,
@@ -985,7 +987,7 @@ survival_server <- function(id, rv) {
             conf.int = FALSE,
             xlab = if (event_src == "volume") "Time to Endpoint (Days)" else "Time (Days)",
             ylab = if (event_src == "volume") "Proportion Below Volume Threshold" else "Survival Probability",
-            title = if (event_src == "volume") "Time-to-Tumour-Volume-Threshold by Treatment" else "Kaplan-Meier Survival Curves by Treatment"
+            title = if (event_src == "volume") "Time-to-Tumor-Volume-Threshold by Treatment" else "Kaplan-Meier Survival Curves by Treatment"
           )
           result$km_plot <<- km_plot_obj
         }, error = function(e2) {
@@ -1103,7 +1105,7 @@ survival_server <- function(id, rv) {
       }
       
       if (isTRUE(rv$surv_results$event_src_used == "volume")) {
-        cat("Event Source: Derived from tumour volume threshold (>=",
+        cat("Event Source: Derived from tumor volume threshold (>=",
             rv$surv_results$vol_threshold_used, volume_unit_label(rv), ")\n")
       } else {
         cat("Event Column:", rv$settings$col_survival_event, "\n")
@@ -1115,9 +1117,9 @@ survival_server <- function(id, rv) {
       }
       cat("Treatment Column:", rv$settings$col_treatment, "\n")
       cat("Statistical Method:", rv$surv_results$method_used, "\n")
-      unit <- rv$surv_results$randomisation_unit %||% "mouse"
+      unit <- rv$surv_results$randomization_unit %||% "mouse"
       aft <- identical(rv$surv_results$model_type_used, "aft")
-      cat("Unit of Randomisation:",
+      cat("Unit of Randomization:",
           if (identical(unit, "cage") && aft) "whole cages (the AFT model treats animals as independent: its p-values are too small)"
           else if (identical(unit, "cage")) "whole cages (p-values from a cage-level permutation log-rank)"
           else "individual animals", "\n")
@@ -1205,7 +1207,7 @@ survival_server <- function(id, rv) {
                        as.numeric(input$surv_km_xstart) else 0
     text_size     <- input$surv_opt_text_size %||% 16
     event_src_km  <- rv$surv_results$event_src_used %||% "column"
-    default_title <- if (event_src_km == "volume") "Time-to-Tumour-Volume-Threshold by Treatment"
+    default_title <- if (event_src_km == "volume") "Time-to-Tumor-Volume-Threshold by Treatment"
                      else                          "Kaplan-Meier Survival Curves by Treatment"
     plot_title    <- if (nzchar(trimws(input$surv_plot_title %||% "")))
                        input$surv_plot_title else default_title
@@ -1364,9 +1366,9 @@ survival_server <- function(id, rv) {
 
     # Unit of randomisation (package R20.6)
     cp <- rv$surv_results$cage_permutation
-    if (identical(rv$surv_results$randomisation_unit, "cage") && !is.null(cp) && nrow(cp)) {
+    if (identical(rv$surv_results$randomization_unit, "cage") && !is.null(cp) && nrow(cp)) {
       parts$cage <- shiny::div(class = "alert alert-info",
-        shiny::icon("layer-group"), shiny::strong(" Whole cages were randomised. "),
+        shiny::icon("layer-group"), shiny::strong(" Whole cages were randomized. "),
         "Each p-value comes from a cage-level permutation log-rank, which moves whole ",
         "cages between the arm and the reference; the hazard ratios have no interval, ",
         "because no valid cage-level interval is available. With few cages the ",

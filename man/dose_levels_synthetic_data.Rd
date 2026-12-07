@@ -15,9 +15,9 @@ A data frame with 172 rows and 8 variables:
 \item{Treatment}{"Control" or "HDACi".}
 \item{Dose}{0 for Control; 10, 50 or 100 for HDACi.}
 \item{Length, Width}{Caliper measurements (mm); 0 means no palpable
-tumour yet.}
+tumor yet.}
 \item{Survival_Censor}{1 on the last row of an animal removed at the
-tumour endpoint, otherwise 0.}
+tumor endpoint, otherwise 0.}
 }
 }
 \source{

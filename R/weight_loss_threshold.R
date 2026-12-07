@@ -17,9 +17,8 @@
 #'   Required when \code{adjust_tumor_weight = TRUE} and a volume column is used,
 #'   because volume is converted to mass and subtracted from body weight: the
 #'   wrong unit scales that correction by 1000. Units were inferred from the data
-#'   before v0.25.0, which read small-tumour mm3 studies as cm3 (CODE_REVIEW.md
-#'   R20.83); the data are now only checked against the declared unit, with a
-#'   warning on disagreement and an error when the implied tumour mass exceeds
+#'   before v0.25.0, which read small-tumor mm3 studies as cm3; the data are now only checked against the declared unit, with a
+#'   warning on disagreement and an error when the implied tumor mass exceeds
 #'   half the body weight.
 #' @param threshold Fractional weight loss threshold (default 0.20 = 20%).
 #' @param baseline_day Day to use as baseline for initial weight. NULL = first observation per mouse.
@@ -27,14 +26,14 @@
 #' @param removal_reason_column Optional column recording why each animal left
 #'   the study (read from its last row with a non-empty value). Without it,
 #'   an animal whose record ends before the threshold is censored at its last
-#'   day, whatever the cause (see "Removals"). CODE_REVIEW.md R20.23.
+#'   day, whatever the cause (see "Removals").
 #' @param weight_loss_reasons Values of \code{removal_reason_column} meaning
 #'   the animal was removed for weight loss or body condition. Such an animal
 #'   counts as a weight-loss event at its last day even if its recorded weight
 #'   stayed above the threshold.
 #' @param planned_end_reasons Values meaning a planned end: the end of the
 #'   study, a scheduled sacrifice or a data cut. These are ordinary
-#'   (administrative) censoring. Every other non-empty reason, such as tumour
+#'   (administrative) censoring. Every other non-empty reason, such as tumor
 #'   burden or death, is a competing removal.
 #' @return A list with: event_data (per animal, including \code{Censor_Type} —
 #'   "event", "administrative" or "competing_removal" — and \code{Status_CR}),
@@ -50,10 +49,10 @@
 #' Without a removal-reason column an animal whose record ends before it
 #' reaches the threshold is censored at its last day. That assumes its later
 #' weight-loss risk was like that of the animals still on study. Before
-#' v0.27.0 every such record was a competing "removal", so staggered enrolment
-#' or a data cut halved the Aalen-Johansen incidence (R20.23). With a
+#' v0.27.0 every such record was a competing "removal", so staggered enrollment
+#' or a data cut halved the Aalen-Johansen incidence. With a
 #' removal-reason column, removals for weight loss are events, planned ends
-#' are censoring, and other removals (tumour burden, death) are competing
+#' are censoring, and other removals (tumor burden, death) are competing
 #' risks: \code{cuminc} then gives the cumulative incidence of weight loss
 #' allowing for them, which \code{1 - km_fit} overstates.
 #' @examples
@@ -242,7 +241,7 @@ weight_loss_threshold <- function(df,
     "was like that of the animals still on study.")
   else paste(
     "Removal reasons: removals for weight loss are events, planned ends are",
-    "censored, and", n_competing, "other removal(s) (e.g. tumour burden, death)",
+    "censored, and", n_competing, "other removal(s) (e.g. tumor burden, death)",
     "are competing risks.")
   if (n_competing > 0L) {
     message(n_competing, " animal(s) were removed for other reasons before ",

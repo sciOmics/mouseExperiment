@@ -16,6 +16,7 @@
 #' @param seconds Numeric seconds. NA / NULL returns NULL.
 #' @return Character string like "47 s", "3 min 12 s", or NULL.
 #' @keywords internal
+#' @noRd
 format_elapsed <- function(seconds) {
   if (is.null(seconds) || is.na(seconds) || !is.finite(seconds) ||
       seconds < 0) return(NULL)
@@ -50,7 +51,7 @@ bayes_diagnostics_help <- function() {
               "Below 0.3 it explored the tails poorly, and variance parameters and the ends of ",
               "credible intervals may be unreliable. The remedies are those for divergences."),
       tags$dt("Bayes R\u00b2"),
-      tags$dd("The share of the variation in the modelled values that the model explains, with its ",
+      tags$dd("The share of the variation in the modeled values that the model explains, with its ",
               "credible interval. It includes the random effects, so differences between animals ",
               "count as explained. It describes fit; it is not a test of the treatment."),
       tags$dt("PPC coverage"),
@@ -78,7 +79,7 @@ bayes_diagnostics_help <- function() {
 # read it, beside the table. `scale` names the scale of the coefficients.
 posterior_summary_help <- function(scale = NULL) {
   tab_info(
-    strong("Posterior summary: "), "each model parameter's posterior distribution, summarised",
+    strong("Posterior summary: "), "each model parameter's posterior distribution, summarized",
     if (!is.null(scale)) paste0(" (coefficients on the ", scale, " scale)"), ".",
     tags$ul(
       tags$li(strong("Parameter / Term"), " \u2014 the model coefficient, and what it measures in the study's own terms."),
@@ -112,6 +113,7 @@ posterior_summary_help <- function(scale = NULL) {
 #'   \code{bayesian_tumor_growth()}).
 #' @return A \code{shiny::tagList()} ready to render in a \code{uiOutput}.
 #' @keywords internal
+#' @noRd
 bayes_diagnostics_panel <- function(result) {
   if (is.null(result)) return(NULL)
   bayes_R2 <- result$bayes_R2
@@ -244,6 +246,7 @@ bayes_diagnostics_panel <- function(result) {
 #'   recorded them (R23.6). Returns an empty data frame when no influential
 #'   observations exist or the LOO field is missing.
 #' @keywords internal
+#' @noRd
 bayes_influential_obs <- function(result, threshold = pareto_k_threshold(result)) {
   loo <- result$loo_diagnostics
   if (is.null(loo) || nrow(loo) == 0L) {
@@ -283,6 +286,7 @@ bayes_influential_obs <- function(result, threshold = pareto_k_threshold(result)
 #' @param result A Bayesian-analysis result list (with `ppc_coverage`).
 #' @return ggplot, or NULL if `ppc_coverage` isn't populated.
 #' @keywords internal
+#' @noRd
 build_ppc_coverage_plot <- function(result) {
   if (is.null(result)) return(NULL)
   ppc <- result$ppc_coverage
@@ -324,6 +328,7 @@ build_ppc_coverage_plot <- function(result) {
 #' @param result A Bayesian-analysis result list.
 #' @return ggplot, or NULL if Pareto-k isn't populated.
 #' @keywords internal
+#' @noRd
 build_pareto_k_plot <- function(result) {
   if (is.null(result)) return(NULL)
   loo <- result$loo_diagnostics
@@ -356,6 +361,7 @@ build_pareto_k_plot <- function(result) {
 #' Backend 0.28.0 (R20.35) reports `k_threshold`, which depends on the number
 #' of draws; an older result falls back to 0.7.
 #' @keywords internal
+#' @noRd
 pareto_k_threshold <- function(result) {
   k <- result$loo_diagnostics$k_threshold
   if (length(k) >= 1L && is.finite(k[1])) as.numeric(k[1]) else 0.7
@@ -376,6 +382,7 @@ pareto_k_threshold <- function(result) {
 #'   `lp__`; anything else shows every parameter.
 #' @return ggplot, or NULL on failure.
 #' @keywords internal
+#' @noRd
 build_mcmc_rank_plot <- function(draws, pars = NULL) {
   if (is.null(draws)) return(NULL)
   if (!requireNamespace("bayesplot", quietly = TRUE)) return(NULL)

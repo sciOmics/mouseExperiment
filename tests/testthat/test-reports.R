@@ -21,7 +21,7 @@ all_features_rv <- function() {
                     col_volume = "Volume", volume_method = "precalculated",
                     col_treatment = "Treatment", col_cage = "Cage", col_weight = "Weight",
                     col_survival_event = "Survival_Censor", control_group = "Vehicle",
-                    volume_units = "mm3", randomisation_unit = "mouse"))
+                    volume_units = "mm3", randomization_unit = "mouse"))
 }
 download_only <- function(session, prefix, group, ids) {
   groups <- c("tables", "plots", "diagnostics", "data", "code", "report")

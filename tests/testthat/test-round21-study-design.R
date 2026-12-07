@@ -29,7 +29,7 @@ master_settings <- function(...) {
     col_volume = "Volume", volume_method = "precalculated",
     col_treatment = "Treatment", col_cage = "Cage", col_weight = "Weight",
     col_dose = "Dose", col_survival_event = "Survival_Censor",
-    control_group = "Vehicle", volume_units = "mm3", randomisation_unit = "mouse"),
+    control_group = "Vehicle", volume_units = "mm3", randomization_unit = "mouse"),
     list(...))
 }
 
@@ -135,13 +135,13 @@ test_that("Study Design: a demo declares mm3 and the control; settings carry the
     expect_match(ui, '<option value="Vehicle" selected>')
     session$setInputs(col_treatment = "Treatment", col_id = "ID", col_cage = "Cage",
                       volume_units = "mm3", control_group = "Vehicle",
-                      randomisation_unit = "cage")
+                      randomization_unit = "cage")
     expect_equal(rv$settings$volume_units, "mm3")
     expect_equal(rv$settings$control_group, "Vehicle")
-    expect_equal(rv$settings$randomisation_unit, "cage")
+    expect_equal(rv$settings$randomization_unit, "cage")
     # Without a cage column the unit is individual animals.
     session$setInputs(col_cage = "")
-    expect_equal(rv$settings$randomisation_unit, "mouse")
+    expect_equal(rv$settings$randomization_unit, "mouse")
   })
 })
 
@@ -163,12 +163,12 @@ test_that("Study Design: the preset carries the design and the subset filter", {
     session$setInputs(demo_dataset = "all_features", load_demo_data = 1)
     session$setInputs(col_treatment = "Treatment", col_id = "ID", col_cage = "Cage",
                       volume_units = "cm3", control_group = "Drug_B",
-                      randomisation_unit = "cage", date_order = "dmy")
+                      randomization_unit = "cage", date_order = "dmy")
     rv$exclude_cages <- "C03"
     saved <- jsonlite::read_json(output$save_preset, simplifyVector = TRUE)
     expect_equal(saved$settings$volume_units, "cm3")
     expect_equal(saved$settings$control_group, "Drug_B")
-    expect_equal(saved$settings$randomisation_unit, "cage")
+    expect_equal(saved$settings$randomization_unit, "cage")
     expect_equal(saved$settings$date_order, "dmy")
     expect_equal(saved$filters$exclude_cages, "C03")
 
@@ -229,7 +229,7 @@ test_that("R20.D2: survival keeps ear tags reused across arms apart and uses the
                     col_volume = "Volume", volume_method = "precalculated",
                     col_treatment = "Treatment", col_cage = "", col_dose = "",
                     col_survival_event = "Event", control_group = "Vehicle",
-                    randomisation_unit = "mouse"))
+                    randomization_unit = "mouse"))
   suppressWarnings(shiny::testServer(g("survival_server"), args = list(rv = rv), {
     session$setInputs(surv_reference_group = "Vehicle", surv_event_source = "column",
                       run_surv_analysis = 1)
@@ -275,14 +275,14 @@ test_that("R20.D14: survival runs with an ID column not named 'ID'", {
 
 test_that("R20.6: whole-cage randomisation gives the cage permutation and says so", {
   suppressWarnings(shiny::testServer(g("survival_server"),
-                                     args = list(rv = master_rv(randomisation_unit = "cage")), {
+                                     args = list(rv = master_rv(randomization_unit = "cage")), {
     session$setInputs(surv_reference_group = "Vehicle 0", run_surv_analysis = 1)
     res <- rv$surv_results
     expect_false(isTRUE(res$error))
-    expect_equal(res$randomisation_unit, "cage")
+    expect_equal(res$randomization_unit, "cage")
     expect_true(is.data.frame(res$cage_permutation) && nrow(res$cage_permutation) == 5L)
     panel <- html_of(output$surv_model_quality_panel)
-    expect_match(panel, "Whole cages were randomised")
+    expect_match(panel, "Whole cages were randomized")
     expect_match(panel, "Smallest attainable p")
     # The floor warning reaches the user.
     expect_match(html_of(output$surv_status_msg), "cannot reach p")
@@ -339,7 +339,7 @@ test_that("R20.D34: the Weight demo's tumour-mass correction uses the declared m
     # The plot shows the model's net weight, not a re-derivation.
     wd <- res$mixed_model$weight_data
     expect_equal(sort(td$Weight), sort(wd$Net_Weight[!is.na(wd$Net_Weight)]))
-    expect_equal(attr(td, "weight_label"), "Net body weight (g, tumour mass removed)")
+    expect_equal(attr(td, "weight_label"), "Net body weight (g, tumor mass removed)")
   }))
 })
 
@@ -349,7 +349,7 @@ test_that("R20.D34: undeclared units block the tumour-mass correction", {
   shiny::testServer(g("toxicity_server"), args = list(rv = rv), {
     run_tox_bw(session)
     expect_null(rv$tox_results)
-    expect_match(html_of(output$tox_status_msg), "Declare the tumour volume units")
+    expect_match(html_of(output$tox_status_msg), "Declare the tumor volume units")
   })
 })
 

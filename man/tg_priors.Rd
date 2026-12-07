@@ -30,8 +30,7 @@ An object of class \code{tg_priors} (a tagged list).
 \description{
 Bundles the five prior-related arguments accepted by every
 \verb{bayesian_*} entry point into a single named list so callers don't
-have to pass \verb{prior_strength = ..., prior_b = ..., prior_intercept = ..., prior_sd = ..., prior_sigma = ...} five at a time. CODE_REVIEW.md
-Round 2 D.2.
+have to pass \verb{prior_strength = ..., prior_b = ..., prior_intercept = ..., prior_sd = ..., prior_sigma = ...} five at a time.
 }
 \details{
 The individual \verb{prior_*} arguments on every Bayesian function continue

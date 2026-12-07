@@ -15,44 +15,42 @@
 #' @param time_column Column with number of days since experiment start. Default: "Day".
 #' @param id_column Column with individual mouse identifiers. Default: "ID".
 #' @param cage_column Optional cage column, part of the animal key (treatment +
-#'   ID + cage), so an ID reused across cages or arms is not one animal
-#'   (CODE_REVIEW.md T1). NULL or absent means no cage information.
-#' @param endpoint_day Day to analyse. Default \code{NULL}: the last day on which
+#'   ID + cage), so an ID reused across cages or arms is not one animal. NULL or absent means no cage information.
+#' @param endpoint_day Day to analyze. Default \code{NULL}: the last day on which
 #'   every dose group is evaluable (see \code{\link{evaluable_days}}). A day that
 #'   is not evaluable is an error. Before v0.26.0 the default was each animal's
-#'   own last observation (CODE_REVIEW.md R20.17).
+#'   own last observation.
 #' @param reference_group Name of the control arm in \code{treatment_column}.
 #'   It must exist, and its dose must be 0 or missing (a missing dose is read
 #'   as 0). \code{NULL} (default): the rows with dose 0 are the control. Before
-#'   v0.27.0 a name that did not exist was ignored (CODE_REVIEW.md R20.16).
+#'   v0.27.0 a name that did not exist was ignored.
 #' @param treatments The arms that form the dose series, besides the control:
 #'   one agent at several doses. \code{NULL} (default) takes every other arm,
 #'   and is an error when there is more than one, because the analysis would
-#'   then put different agents on one dose axis (R20.16). A dose level held by
+#'   then put different agents on one dose axis. A dose level held by
 #'   more than one of the chosen arms is also an error.
 #' @param verbose Logical; if TRUE, prints model summaries and statistics to the console. Default: TRUE.
 #' @param volume_units,zero_floor The units of the volume column, \code{"mm3"}
 #'   (default) or \code{"cm3"}, and the volume a regression to zero takes on the
-#'   endpoint model's log scale: 2 mm3 or 0.002 cm3 unless set (R20.32, R20-W).
+#'   endpoint model's log scale: 2 mm3 or 0.002 cm3 unless set.
 #'
 #' @return A list containing:
 #'   \item{dose_effect_test}{Statistical test results for dose-dependency}
 #'   \item{trend_test}{Results of trend tests. \code{jonckheere_test} is
 #'     two-sided since v0.27.0; its \code{direction} field describes the
-#'     trend of the dose-group means without having chosen the test
-#'     (CODE_REVIEW.md R20.20).}
+#'     trend of the dose-group means without having chosen the test.}
 #'   \item{linear_model}{Linear regression model}
 #'   \item{anova_model}{ANOVA model comparing dose groups}
 #'   \item{plots}{List of data visualizations}
 #'   \item{summary_table}{Data frame summarizing results for each dose level}
-#'   \item{endpoint_day}{The day analysed.}
+#'   \item{endpoint_day}{The day analyzed.}
 #'   \item{evaluability}{The evaluable-day record: rule, days, and the days and
 #'     dose groups it excluded.}
 #'   \item{tgi_table}{TGI per dose group at \code{endpoint_day}, from the
 #'     endpoint model shared with \code{analyze_drug_synergy()} and
 #'     \code{therapeutic_window_metric()}, with 95 % intervals from draws of
 #'     its fixed effects. \code{NULL} when the model cannot be fitted.}
-#'   \item{series}{The arms analysed: \code{control} and \code{treatments}.}
+#'   \item{series}{The arms analyzed: \code{control} and \code{treatments}.}
 #'   \item{statistics}{Among others, the EC50 of the fitted log-logistic curve:
 #'     \code{ec50} is the dose giving half of the fitted response range
 #'     (\code{drc::ED(model, 50)}), with \code{ec50_ci}, a 95 % interval
@@ -62,13 +60,12 @@
 #'     delta method alone held the true EC50 in only 69-72 % of simulated
 #'     studies. \code{ec50_determined} is
 #'     FALSE when that interval spans more than a 1,000-fold range of doses or
-#'     reaches more than 10-fold beyond the tested doses (CODE_REVIEW.md
-#'     R25.29); \code{ec50_in_range} is FALSE when the EC50 or its interval
+#'     reaches more than 10-fold beyond the tested doses; \code{ec50_in_range} is FALSE when the EC50 or its interval
 #'     lies outside the tested doses; and \code{ec50_note} gives any reason to
 #'     read it as descriptive, including that the EC50 is the log-logistic
 #'     curve's when the model comparison selected another model. The lower asymptote is
 #'     constrained to be at least 0, and the 5-parameter curve is considered
-#'     only with at least 6 dose levels (CODE_REVIEW.md R20.18).}
+#'     only with at least 6 dose levels.}
 #'
 #' @import ggplot2 dplyr
 #' @importFrom drc drm LL.4 LL.5 ED modelFit
@@ -431,6 +428,7 @@ generate_summary_statistics <- function(analysis_data, dose_column = "Dose", vol
 #' 
 #' @return List of plot objects
 #' @keywords internal
+#' @noRd
 create_dose_plots <- function(analysis_data, summary_stats, dose_column = "Dose", volume_column = "Volume") {
   plots <- list()
   
@@ -477,6 +475,7 @@ create_dose_plots <- function(analysis_data, summary_stats, dose_column = "Dose"
 #' 
 #' @return List of statistical analysis results
 #' @keywords internal
+#' @noRd
 perform_statistical_analyses <- function(analysis_data, dose_column = "Dose", volume_column = "Volume", 
                                         day_column = "Day", id_column = "ID", original_df = NULL,
                                         verbose = TRUE) {
@@ -582,7 +581,7 @@ perform_statistical_analyses <- function(analysis_data, dose_column = "Dose", vo
 #' * **4PL:** a log-logistic with its own lower limit (>= 0), only with at
 #'   least 5 dose levels: with fewer it has nearly as many parameters as
 #'   there are doses and is barely identifiable.
-#' * **5PL:** the asymmetric log-logistic, when [try_nonlinear_models()]
+#' * **5PL:** the asymmetric log-logistic, when `try_nonlinear_models()`
 #'   fitted it (at least 6 dose levels).
 #'
 #' AIC is comparable across them: every log-likelihood is the full Gaussian
@@ -597,6 +596,7 @@ perform_statistical_analyses <- function(analysis_data, dose_column = "Dose", vo
 #'   LogLik, AIC, Delta_AIC, ED50, Selected), the selected model's name, and
 #'   its fitted curve over the dose range (Dose, Fitted).
 #' @keywords internal
+#' @noRd
 dr_model_selection <- function(drc_data, dose_column, volume_column, n_dose_levels, fit_5p = NULL) {
   fml <- stats::as.formula(paste(me_bt(volume_column), "~", me_bt(dose_column)))
   ll <- function(fct, lowerl = NULL) tryCatch(
@@ -648,6 +648,7 @@ dr_model_selection <- function(drc_data, dose_column, volume_column, n_dose_leve
 #' 
 #' @return Updated statistics list
 #' @keywords internal
+#' @noRd
 try_nonlinear_models <- function(analysis_data, dose_column = "Dose",
                               volume_column = "Volume",
                               statistics = list(), linear_model = NULL,
@@ -955,6 +956,7 @@ try_nonlinear_models <- function(analysis_data, dose_column = "Dose",
 #' 
 #' @return Updated statistics list
 #' @keywords internal
+#' @noRd
 analyze_growth_rate <- function(df, analysis_data, dose_column = "Dose", volume_column = "Volume", 
                                day_column = "Day", id_column = "ID", statistics = list(),
                                verbose = FALSE) {
@@ -1085,6 +1087,7 @@ run_jonckheere_test <- function(analysis_data, dose_column = "Dose",
 #'
 #' @return Updated statistics list
 #' @keywords internal
+#' @noRd
 analyze_polynomial_trends <- function(analysis_data, dose_column = "Dose",
                                  volume_column = "Volume",
                                  statistics = list(), verbose = TRUE) {
@@ -1157,6 +1160,7 @@ analyze_polynomial_trends <- function(analysis_data, dose_column = "Dose",
 #' 
 #' @return Invisible NULL
 #' @keywords internal
+#' @noRd
 generate_user_report <- function(stats_results, plots) {
   statistics <- stats_results$statistics
   jt_result <- stats_results$jt_result

@@ -5,6 +5,102 @@ All notable changes to the mouseExperiment package will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.77.0] - 2026-12-06
+
+CRAN preparation, part 3: American spelling in what users read, as decided on
+2026-12-03.
+
+### Changed
+- **American spelling** in the help pages, the dashboard's text and messages,
+  README, the vignette and `docs/`: tumor, randomization, analyzed, modeled,
+  labeled, standardized, recognized, color, gray and the rest. Code comments,
+  the internal documentation and `docs/dashboard/CHANGELOG.md` keep their
+  spelling. Data are read as before: a column named "Tumour volume" is still
+  recognized, and so are removal reasons spelled either way.
+- **`randomization_unit`** replaces `randomisation_unit` in `survival_statistics()`
+  and `aft_survival()`, and in their results. The old argument name still
+  works, with a warning that it will be removed.
+- **Renamed for the same reason:** `bayesian_tumor_growth()`'s
+  `summary$model_specification$cage_effect_modeled` (was
+  `cage_effect_modelled`) and the Tumor
+  Growth download `randomization_test.csv` (was `randomisation_test.csv`).
+  The data template's removal reason reads "Tumor volume limit".
+- **`Language: en-US`** in DESCRIPTION, and `inst/WORDLIST` for the technical
+  terms and names, so `spelling::spell_check_package()` finds nothing.
+
+## [0.76.0] - 2026-12-06
+
+CRAN preparation, part 2: the help pages, DESCRIPTION and the files CRAN reads
+(R25.44).
+
+### Changed
+- **Help pages only for what the package exports.** The 288 pages for
+  unexported functions are no longer built (`@noRd`); their documentation stays
+  in the source. CRAN asks every help page for a `\value` section, and these
+  had none. 54 pages remain: the 48 exports, the 4 datasets, the print methods
+  and a new package page (`?mouseExperiment`), which says where to start.
+- **Help pages no longer cite review items** ("CODE_REVIEW.md R20.6" and the
+  like): that log is not part of the package. Code comments and test names keep
+  them.
+- **DESCRIPTION:** the Description names the methods with references (lme4,
+  lmerTest, Firth's Cox regression, drc, Bliss independence, brms) and quotes
+  software names. `Author:` and `Maintainer:` are gone: R builds them from
+  `Authors@R`.
+- **`NEWS.md`** says in brief what the package does; `CHANGELOG.md` keeps the
+  full history. README's links to files outside the package are full GitHub
+  URLs.
+- **cmdstanr** is installed from one place everywhere,
+  https://stan-dev.r-universe.dev (`Additional_repositories`), not also from
+  mc-stan.org.
+- **`run_dashboard()` puts `shiny.maxRequestSize` back** when the app stops.
+- **The R script's package lockfile** reads the installed DESCRIPTION files
+  instead of `utils::installed.packages()`, which scans every library (CRAN
+  asks packages not to call it). It lists the same packages.
+- **`geom_errorbarh()`**, deprecated in ggplot2 4.0, is replaced with
+  `geom_errorbar(orientation = "y")` in the hazard-ratio, caterpillar and
+  contrast plots.
+- **A download note** no longer cites a review item.
+
+### Added
+- **`cran-comments.md`** (not in the package): the notes for the submission, to
+  complete with the final check results.
+
+## [0.75.0] - 2026-12-06
+
+CRAN preparation, part 1: a check that fits CRAN's time (R25.42, R25.43). As
+CRAN runs it, `R CMD check --as-cran` now takes about 3 minutes on a Mac; the
+tests took 10 to 13 minutes before.
+
+### Changed
+- **Under R CMD check without `NOT_CRAN=true`, as on CRAN, only the core tests
+  run:** the analysis functions, their reference values and reading data, 80 s
+  on a Mac. `tests/testthat.R` lists them. The dashboard, the downloadable R
+  scripts, the review-round regression files and the Stan fits run when
+  `NOT_CRAN` is `"true"`, as in this package's CI and under `devtools::test()`.
+  A new test file runs on CRAN only once it is added to that list.
+- **Examples that fit a Stan model run only in an interactive session**
+  (`bayesian_tumor_growth()`, `bayesian_survival()`, `plot_posterior()`). CRAN
+  runs `\donttest` examples at submission. There each would compile a model,
+  about 2 minutes in all, and on Linux the compile fails with RcppEigen 0.5.
+  `run_dashboard()`'s example runs in an interactive session too (it was
+  `\dontrun`).
+- **`read_study_excel()` has an example that runs,** on
+  `inst/extdata/study_workbook.xlsx`: the tests' workbook, moved from
+  `tests/testthat/fixtures/`.
+- **Smaller examples** for `tumor_growth_statistics()`, `plot_growth_rate()`,
+  `plot_caterpillar()` and `analyze_body_weight()` (three arms, and no
+  per-animal influence refits) and `apriori_power_simulation()` (20
+  simulations). On GitHub's macOS and Windows machines they took 6 to 9 s;
+  CRAN notes any example over 5 s. Each now takes under 1.1 s on a Mac.
+- **`tibble` is in Suggests:** a test passes a tibble to `calculate_dates()`.
+
+### CI
+- **A second workflow, `CRAN-check`,** runs `R CMD check --as-cran` as CRAN does,
+  on Linux (R release and R-devel), macOS and Windows. It fails when the tests
+  take more than 5 minutes (8 on Windows) or an example more than 5 s.
+  Older versions of R are not in it: two of the Imports (car, drc) need Deriv,
+  whose current release requires R 4.5.
+
 ## [0.74.0] - 2026-12-04
 
 The rest of R25.17, and the EC50 near the top dose, as decided on 2026-12-04.

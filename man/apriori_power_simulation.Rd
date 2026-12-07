@@ -30,7 +30,7 @@ Power is computed for each value independently. Default \code{c(5, 8, 10, 12, 15
 \item{n_groups}{Integer ≥ 2. Number of treatment groups (default 2). With
 more than 2, all non-control groups share the same \code{treatment_effect}.}
 
-\item{baseline_volume}{Numeric > 0. Geometric mean tumour volume at Day 0
+\item{baseline_volume}{Numeric > 0. Geometric mean tumor volume at Day 0
 in mm³ (default 100).}
 
 \item{baseline_sd}{Numeric \eqn{\ge} 0. Standard deviation (in mm^3) of the
@@ -52,10 +52,10 @@ control group (default 0.12, about 13\% daily increase; doubling in about
 \item{treatment_effect}{Numeric. Reduction in log-scale daily growth rate
 for treated groups relative to control (default 0.04, which makes treated
 tumors about 40\% smaller than the control's at day 14; i.e. treated rate =
-control_rate − treatment_effect). Positive values mean tumour suppression.
+control_rate − treatment_effect). Positive values mean tumor suppression.
 The defaults before 0.71.0 (0.15 and 0.10, a 75\% smaller tumor at day
 14, measured daily with little noise) gave 80\% power at 5 animals per
-arm, which few studies see (CODE_REVIEW.md R25.45).}
+arm, which few studies see.}
 
 \item{random_slope_sd}{Numeric ≥ 0. SD of the per-mouse random slope on
 the log scale (default 0.03).}
@@ -75,7 +75,7 @@ is overstated.}
 \code{baseline_volume}) at which an animal is removed from study; all of its
 observations from the first crossing onward are discarded, mimicking
 euthanasia on an IACUC limit. \code{Inf} (the default) keeps the historical
-complete-data behaviour. See the \emph{Dropout} section for what it costs to
+complete-data behavior. See the \emph{Dropout} section for what it costs to
 leave this at \code{Inf}.}
 
 \item{alpha}{Numeric vector of significance levels (default \code{c(0.05)}).}
@@ -109,11 +109,11 @@ for direct ggplot2 use.}
 observations and of animals lost to \code{dropout_limit}. All zero when
 \code{dropout_limit = Inf}. Report this alongside the power estimate —
 it is what tells a reviewer the number was planned against a realistic
-study rather than an idealised one.}
+study rather than an idealized one.}
 }
 }
 \description{
-Estimates prospective power by simulating longitudinal tumour-growth
+Estimates prospective power by simulating longitudinal tumor-growth
 datasets from user-supplied growth parameters, fitting the same linear
 mixed-effects model used by \code{tumor_growth_statistics()}, and
 recording the proportion of simulations where the Treatment × Day
@@ -133,7 +133,7 @@ The fitted model is \code{log(Volume) ~ Treatment * Day + (Day | ID)} by
 REML, falling back to uncorrelated slopes and then a random intercept when a
 fit fails, as \code{tumor_growth_statistics()} does.
 
-\strong{What "power" is} (CODE_REVIEW.md R20.33, v0.30.0). \code{Power} is
+\strong{What "power" is}. \code{Power} is
 the chance that a given treated arm's growth rate is declared different from
 control: a Satterthwaite t-test of that arm's \code{Treatment:Day}
 coefficient at \eqn{\alpha/(k-1)} with the default Bonferroni adjustment,
@@ -146,7 +146,7 @@ anti-conservative at these sizes (size 0.09 at n = 5).
 
 \strong{Which analysis is powered.} This is the default
 \code{tumor_growth_statistics()} model since v0.26.0 (correlated random
-slopes; CODE_REVIEW.md R20.34). Before that the default analysis had a
+slopes). Before that the default analysis had a
 random intercept only, so the power reported here was for an analysis
 users did not run. An analysis run with
 \code{random_effects_specification = "intercept_only"} is not the one
@@ -194,7 +194,7 @@ contrast), not something a larger \code{baseline_sd} here will reveal.
 \section{Dropout}{
 
 By default every animal contributes every timepoint. Real studies do not work
-that way: animals are euthanised on an IACUC volume limit or for poor health,
+that way: animals are euthanized on an IACUC volume limit or for poor health,
 which removes late observations preferentially from the fastest-growing
 controls. Set \code{dropout_limit} to plan against your actual limit.
 
@@ -219,7 +219,7 @@ arm, not enough to invalidate the planning exercise.
 
 \examples{
 # A short run; use n_simulations = 500 or more in practice
-sim <- apriori_power_simulation(n_per_group = c(6L, 10L), n_simulations = 50L,
+sim <- apriori_power_simulation(n_per_group = c(6L, 10L), n_simulations = 20L,
                                 seed = 1)
 sim
 }

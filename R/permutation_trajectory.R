@@ -24,29 +24,28 @@
 #'
 #' Bundles the settings for [trajectory_permutation_test()], following the same
 #' config-helper pattern as [tg_priors()] and [tg_mcmc()] so entry-point
-#' signatures stay readable (CODE_REVIEW.md Round 2 D.2).
+#' signatures stay readable.
 #'
-#' @param unit The unit of randomisation — **what was actually randomised to
+#' @param unit The unit of randomization — **what was actually randomized to
 #'   treatment**, not what is convenient to permute.
 #'   \describe{
 #'     \item{`"mouse"`}{(default) Individual animals were assigned to treatment.
-#'       Whole mouse trajectories are relabelled. This is the common case.}
+#'       Whole mouse trajectories are relabeled. This is the common case.}
 #'     \item{`"cage"`}{Cages were assigned to treatment, so every animal in a cage
 #'       shares its label and moves with it. Requires cage to be nested within
 #'       treatment; a crossed design cannot be permuted at cage level and is
 #'       rejected.}
 #'   }
 #'   Getting this wrong invalidates the test. If mice were individually
-#'   randomised and then re-housed by group, the unit is `"mouse"` and cage is a
-#'   post-randomisation variable.
+#'   randomized and then re-housed by group, the unit is `"mouse"` and cage is a
+#'   post-randomization variable.
 #' @param n_perm Number of label permutations. Each one refits the mixed model, so
 #'   cost scales linearly; 999 is a reasonable default and 199 is enough for a
 #'   quick look.
 #' @param seed Optional integer seed. The caller's RNG state is restored on exit.
 #' @param by_arm With a reference arm and more than two arms, also test each
-#'   arm against the reference (CODE_REVIEW.md R24.2; see
-#'   [trajectory_permutation_test()]). `FALSE` runs the overall test only,
-#'   which saves the per-arm tests' refits (R24.14).
+#'   arm against the reference (see [trajectory_permutation_test()]).
+#'   `FALSE` runs the overall test only.
 #' @return An object of class `perm_spec`.
 #' @seealso [trajectory_permutation_test()], [tg_priors()], [tg_mcmc()]
 #' @examples
@@ -71,7 +70,7 @@ perm_spec <- function(unit = c("mouse", "cage"), n_perm = 999L, seed = NULL,
 #' @export
 print.perm_spec <- function(x, ...) {
   cat("<perm_spec>\n")
-  cat("  randomisation unit:", x$unit, "\n")
+  cat("  randomization unit:", x$unit, "\n")
   cat("  permutations      :", x$n_perm, "\n")
   cat("  seed              :", if (is.null(x$seed)) "(caller's RNG)" else x$seed, "\n")
   cat("  each arm vs ref.  :", if (isFALSE(x$by_arm)) "no" else "yes", "\n")
@@ -137,10 +136,10 @@ enumerate_label_perms <- function(labels) {
   out
 }
 
-#' Randomisation test for a treatment x time interaction
+#' Randomization test for a treatment x time interaction
 #'
 #' Tests the global null that treatment has no effect on the growth trajectory, by
-#' re-randomising treatment labels the way the experiment did and recomputing the
+#' re-randomizing treatment labels the way the experiment did and recomputing the
 #' interaction statistic each time.
 #'
 #' @section Why use this:
@@ -149,15 +148,15 @@ enumerate_label_perms <- function(labels) {
 #' effects. Both are approximations, and the df approximation is known to be
 #' anti-conservative at the group sizes typical of these studies (8-10 animals per
 #' arm). This test relies on neither: under the null created by the actual
-#' randomisation, every relabelling is equally likely, so the reference
+#' randomization, every relabeling is equally likely, so the reference
 #' distribution is exact up to Monte-Carlo error in `n_perm`.
 #'
 #' @section What is permuted, and why it matters:
 #' A permutation test is only valid if the permuted labels are exchangeable under
-#' the null, which means the permutation has to mirror the randomisation. With
+#' the null, which means the permutation has to mirror the randomization. With
 #' `unit = "mouse"` the treatment labels are shuffled across animals, holding each
 #' animal's whole trajectory together. With `unit = "cage"` whole cages are
-#' relabelled, so co-housed animals stay together.
+#' relabeled, so co-housed animals stay together.
 #'
 #' The choice is consequential. If cages were the unit of assignment, the number of
 #' exchangeable units is the number of *cages*, not animals — a 6-arm study with 2
@@ -187,16 +186,16 @@ enumerate_label_perms <- function(labels) {
 #' @param df Long data frame, one row per observation.
 #' @param time_column,volume_column,treatment_column,id_column Column names.
 #' @param cage_column Cage column. Required when `spec$unit == "cage"`.
-#' @param transform Applied to the response before modelling: `"log"` (default),
+#' @param transform Applied to the response before modeling: `"log"` (default),
 #'   `"sqrt"`, or `"none"`. Should match what the primary analysis used.
 #' @param spec A [perm_spec()] object.
 #' @param verbose Print progress.
 #' @param zero_floor With `transform = "log"`, the volume a zero takes before
-#'   the log (CODE_REVIEW.md R20.32): 2 for mm3 (the default), 0.002 for cm3.
+#'   the log: 2 for mm3 (the default), 0.002 for cm3.
 #'   [tumor_growth_statistics()] passes its own floor, so both test the same
 #'   response.
 #' @param reference_group Optional: the reference arm. With more than two
-#'   arms, each other arm is also tested against it (CODE_REVIEW.md R24.2).
+#'   arms, each other arm is also tested against it.
 #'   The overall test asks whether the arms' trajectories differ at all; it
 #'   does not say which arms differ. Each arm's test is the same test on only
 #'   that arm's and the reference's units, so it asks whether that arm's
@@ -216,28 +215,28 @@ enumerate_label_perms <- function(labels) {
 #'     cheaper than sampling.}
 #'   \item{min_attainable_p}{The smallest p-value the design can produce
 #'     regardless of effect size. This is **not** `1 / n_distinct_assignments`:
-#'     the statistic is invariant to relabelling the groups, so with `g`
+#'     the statistic is invariant to relabeling the groups, so with `g`
 #'     equal-sized groups `g!` assignments tie with the observed one and the floor
 #'     is `g! / n_distinct_assignments`. With 6 cages in 3 arms of 2 that is
 #'     `6/90 = 0.067`, so p < 0.05 is unattainable — worth knowing before
 #'     interpreting a null result as evidence of no effect.}
-#'   \item{n_distinct_assignments}{Multinomial count of distinct labellings.}
+#'   \item{n_distinct_assignments}{Multinomial count of distinct labelings.}
 #'   \item{n_distinct_statistics}{Distinct statistic values, i.e.
 #'     `n_distinct_assignments` divided by the label symmetry.}
 #'   \item{cage_caveat}{With `unit = "mouse"` and each cage in one arm: the
 #'     statement that the test then assumes cages do not differ in growth rate
-#'     (R25.17; under cage-level rate differences it rejected a true null in
-#'     12-19 % of simulated studies). NULL otherwise.}
+#'     (under cage-level rate differences it rejected a true null in 12-19 %
+#'     of simulated studies). NULL otherwise.}
 #'   \item{n_animals_without_rate}{Animals measured on fewer than two days,
 #'     left out of the statistic. (`lrt_p_asymptotic`, the old statistic's
-#'     chi-square p-value, was removed in 0.72.0: it was not a valid p-value,
-#'     CODE_REVIEW.md R25.28.)}
+#'     chi-square p-value, was removed in 0.72.0: it was not a valid
+#'     p-value.)}
 #'   \item{by_arm}{With `reference_group` and more than two arms, one row per
-#'     other arm (R24.2): `Treatment`, `Reference`, `N_Arm` and `N_Reference`
+#'     other arm: `Treatment`, `Reference`, `N_Arm` and `N_Reference`
 #'     (the units permuted), `Statistic`, `P_Value` (that arm against the
 #'     reference), `P_Adjusted` (Holm, over the arms), `Min_Attainable_P`,
 #'     `Min_Attainable_P_Adjusted` (the smallest p-value after Holm's
-#'     correction, R25.23), `Exact` and `Note` (why a row has no p-value, or
+#'     correction), `Exact` and `Note` (why a row has no p-value, or
 #'     that p < 0.05 cannot be reached). Otherwise NULL.}
 #'   \item{reference_group, p_adjust_method}{The reference (NULL without one)
 #'     and `"holm"`.}
@@ -248,7 +247,7 @@ enumerate_label_perms <- function(labels) {
 #'   spec = perm_spec(unit = "mouse", n_perm = 199, seed = 1)
 #' )
 #' \donttest{
-#' # Each arm against the vehicle as well (R24.2).
+#' # Each arm against the vehicle as well.
 #' pt <- trajectory_permutation_test(
 #'   master_synthetic_data, reference_group = "Vehicle",
 #'   spec = perm_spec(unit = "mouse", n_perm = 99, seed = 1)
@@ -273,7 +272,7 @@ trajectory_permutation_test <- function(df,
   transform <- match.arg(transform)
   if (!inherits(spec, "perm_spec")) {
     stop("`spec` must come from perm_spec(). ",
-         "See ?perm_spec for the randomisation-unit choice, which determines ",
+         "See ?perm_spec for the randomization-unit choice, which determines ",
          "whether this test is valid for your design.", call. = FALSE)
   }
 
@@ -329,8 +328,8 @@ trajectory_permutation_test <- function(df,
       stop("spec$unit = 'cage' but the design is crossed: ",
            cage_info$description,
            "\nA cage holding more than one treatment has no single label to ",
-           "permute. If animals were randomised individually and then re-housed, ",
-           "the randomisation unit is the mouse \u2014 use perm_spec(unit = 'mouse').",
+           "permute. If animals were randomized individually and then re-housed, ",
+           "the randomization unit is the mouse \u2014 use perm_spec(unit = 'mouse').",
            if (!is.null(m <- reused_cage_message(df, cage_column, treatment_column)))
              paste0("\n", m),
            call. = FALSE)
@@ -345,7 +344,7 @@ trajectory_permutation_test <- function(df,
   dup <- unit_tbl$unit[duplicated(unit_tbl$unit)]
   if (length(dup)) {
     stop("Unit '", dup[1], "' carries more than one treatment label, so it ",
-         "cannot be relabelled as a block. ", call. = FALSE)
+         "cannot be relabeled as a block. ", call. = FALSE)
   }
   unit_labels <- stats::setNames(unit_tbl$trt, unit_tbl$unit)
   n_units <- length(unit_labels)
@@ -388,7 +387,7 @@ trajectory_permutation_test <- function(df,
   if (min_p > 0.01) {
     warning(sprintf(paste0(
       "Only %.0f distinct label assignments across %d %s(s), and the statistic ",
-      "is invariant to relabelling the %d groups, leaving %.0f distinct ",
+      "is invariant to relabeling the %d groups, leaving %.0f distinct ",
       "statistic values. The smallest attainable p-value is therefore %.3f -- ",
       "a result at that floor reflects the design's resolution, not the ",
       "strength of evidence.%s"),
@@ -409,7 +408,7 @@ trajectory_permutation_test <- function(df,
   rates <- rates[is.finite(rates)]
   if (n_no_rate > 0L) {
     warning(n_no_rate, " animal(s) measured on fewer than two days have no growth rate ",
-            "and are left out of the randomisation test's statistic.", call. = FALSE)
+            "and are left out of the randomization test's statistic.", call. = FALSE)
   }
   rate_stat <- function(labels) me_rate_f(rates, unname(labels[rate_unit]))
 
@@ -515,10 +514,10 @@ trajectory_permutation_test <- function(df,
     p_adjust_method        = "holm",
     transform_used         = transform,
     method = paste0(
-      "Randomisation test of the treatment x time interaction; F statistic of the ",
+      "Randomization test of the treatment x time interaction; F statistic of the ",
       "animals' growth rates (each animal's least-squares slope, weighted equally), ",
       if (exhaustive) paste0("exhaustive enumeration of all ", n_draw,
-                             " distinct partitions of the units (relabelling ",
+                             " distinct partitions of the units (relabeling ",
                              "arms of equal size gives the same statistic)")
       else paste0(n_draw, " sampled permutations"),
       " of treatment labels at the ", spec$unit, " level")
@@ -580,7 +579,7 @@ me_perm_by_arm <- function(df, treatment_column, reference_group, others, unit, 
   trt <- as.character(df[[treatment_column]])
   failed <- character(0)
   rows <- lapply(others, function(a) {
-    if (isTRUE(args$verbose)) message("Randomisation test: ", a, " against ", reference_group)
+    if (isTRUE(args$verbose)) message("Randomization test: ", a, " against ", reference_group)
     other_warnings <- character(0)
     r <- tryCatch(withCallingHandlers(
       do.call(trajectory_permutation_test,
@@ -626,7 +625,7 @@ me_perm_by_arm <- function(df, treatment_column, reference_group, others, unit, 
   rownames(out) <- NULL
 
   if (length(failed)) {
-    warning("The randomisation test of an arm against ", reference_group,
+    warning("The randomization test of an arm against ", reference_group,
             " could not be run (", paste(failed, collapse = "; "), ").", call. = FALSE)
   }
   floor_arms <- out$Treatment[ok & out$Min_Attainable_P > 0.05]

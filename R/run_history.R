@@ -17,6 +17,7 @@
 #' run's plot data and groups). Run-state fields (running, job ids) are not
 #' kept.
 #' @keywords internal
+#' @noRd
 history_modules <- function() {
   list(
     tumor_growth  = list(title = "Tumor Growth", tab = "Tumor Growth", result = "tg_results",
@@ -37,9 +38,10 @@ history_modules <- function() {
 #'
 #' Two runs with the same fingerprint called the same function with the same
 #' data and arguments. NULL without a call record.
-#' @param rec A [record_call()] (a result's `call_record`), or a named list of
+#' @param rec A `record_call()` (a result's `call_record`), or a named list of
 #'   them (`call_records`).
 #' @keywords internal
+#' @noRd
 history_fingerprint <- function(rec) {
   if (is.null(rec)) return(NULL)
   strip <- function(r) if (is.list(r) && !is.null(r$fun)) r[c("fun", "args", "data_arg", "data", "exprs")] else r
@@ -52,6 +54,7 @@ history_fingerprint <- function(rec) {
 
 #' A one-line description of a run's model, for the Results table
 #' @keywords internal
+#' @noRd
 history_model_label <- function(module, res) {
   tg <- c(lme4 = "LME4 mixed model", auc = "AUC", bayes = "Bayesian LMM")
   cox <- c(coxph = "Cox", coxphf = "Cox (Firth)", logrank = "Log-rank")
@@ -84,6 +87,7 @@ history_model_label <- function(module, res) {
 #' to read "apriori_analytic".
 #' @param res The stored power result.
 #' @keywords internal
+#' @noRd
 history_power_label <- function(res) {
   mode <- res[["mode"]] %||% ""
   method <- switch(mode, apriori_analytic = "Analytic", apriori_lmm = "Simulation (mixed model)",
@@ -117,6 +121,7 @@ history_power_label <- function(res) {
 #' Kept in `session$userData`, which the tabs' module sessions share; the
 #' entries are also a reactiveVal, for the Results tab.
 #' @keywords internal
+#' @noRd
 history_store <- function(session) {
   h <- session$userData$run_history
   if (is.null(h)) {
@@ -140,6 +145,7 @@ history_store <- function(session) {
 #' @param rv The shared reactiveValues, read for the tab's fields.
 #' @return The entry, invisibly.
 #' @keywords internal
+#' @noRd
 history_save <- function(session, rv, module) {
   m <- history_modules()[[module]]
   res <- shiny::isolate(rv[[m$result]])
@@ -188,6 +194,7 @@ history_save <- function(session, rv, module) {
 
 #' A saved run of `module` with this fingerprint, or NULL
 #' @keywords internal
+#' @noRd
 history_find <- function(session, module, fingerprint) {
   if (is.null(fingerprint)) return(NULL)
   h <- session$userData$run_history
@@ -202,6 +209,7 @@ history_find <- function(session, module, fingerprint) {
 #' Its shared fields are written back, then its result, marked so that it is
 #' not saved a second time.
 #' @keywords internal
+#' @noRd
 history_restore <- function(session, rv, entry) {
   m <- history_modules()[[entry$module]]
   snap <- readRDS(entry$file)
@@ -221,6 +229,7 @@ history_restore <- function(session, rv, entry) {
 #' settings, diagnostics, data and the R script), then the tab gets back what
 #' it showed.
 #' @keywords internal
+#' @noRd
 history_export_zip <- function(zipfile, session, rv, entries, fmt = "png", opts = list()) {
   outdir <- tempfile("runs_")
   dir.create(outdir)
@@ -262,6 +271,7 @@ history_export_zip <- function(zipfile, session, rv, entries, fmt = "png", opts 
 
 #' The Results tab
 #' @keywords internal
+#' @noRd
 runHistoryUI <- function(id) {
   ns <- NS(id)
   fluidPage(
@@ -285,6 +295,7 @@ runHistoryUI <- function(id) {
 #' @param id Module id.
 #' @param rv The shared reactiveValues.
 #' @keywords internal
+#' @noRd
 run_history_server <- function(id, rv) {
   moduleServer(id, function(input, output, session) {
     h <- history_store(session)

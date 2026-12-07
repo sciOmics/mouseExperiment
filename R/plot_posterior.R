@@ -2,7 +2,7 @@
 #'
 #' Draws each treatment coefficient's posterior density, shading its
 #' highest-density interval (HDI), with the prior's density optionally
-#' overlaid (CODE_REVIEW.md R23.12). The dashed vertical line marks no effect
+#' overlaid. The dashed vertical line marks no effect
 #' (0, on the model's scale: log volume for [bayesian_tumor_growth()], log
 #' time for [bayesian_survival()]).
 #'
@@ -25,13 +25,13 @@
 #' @seealso [posterior_hdi()] for the limits as a table.
 #' @export
 #' @examples
-#' \donttest{
-#' if (requireNamespace("brms", quietly = TRUE)) {
+#' # Fitting compiles a Stan model the first time (about 30 s), so the example
+#' # runs only in an interactive session.
+#' if (interactive()) {
 #'   fit <- bayesian_tumor_growth(master_synthetic_data, reference_group = "Vehicle",
 #'                                cage_column = "Cage", n_chains = 2, n_iter = 500,
 #'                                plots = FALSE, verbose = FALSE)
 #'   plot_posterior(fit, show_prior = TRUE, hdi = 0.9)
-#' }
 #' }
 plot_posterior <- function(x, show_prior = FALSE, hdi = 0.95, parameters = NULL) {
   d <- me_posterior_data(x, parameters)
@@ -65,7 +65,7 @@ plot_posterior <- function(x, show_prior = FALSE, hdi = 0.95, parameters = NULL)
     ggplot2::facet_wrap(~ Label, scales = "free") +
     ggplot2::labs(title = "Posterior distributions of the treatment effects",
                   subtitle = paste0("Shaded: the ", format(100 * hdi), "% highest-density interval",
-                                    if (isTRUE(show_prior)) "; grey dashed: the prior" else "",
+                                    if (isTRUE(show_prior)) "; gray dashed: the prior" else "",
                                     "; dashed line: no effect (0)"),
                   x = "Coefficient value (model scale)", y = "Density") +
     ggplot2::theme_classic(base_size = 14)
@@ -78,8 +78,7 @@ plot_posterior <- function(x, show_prior = FALSE, hdi = 0.95, parameters = NULL)
 
 #' Highest-density intervals of a Bayesian fit's treatment effects
 #'
-#' The narrowest interval holding `hdi` of each coefficient's posterior draws
-#' (CODE_REVIEW.md R23.12).
+#' The narrowest interval holding `hdi` of each coefficient's posterior draws.
 #' @inheritParams plot_posterior
 #' @return A data frame: `Parameter`, `Lower`, `Upper`, `Level`.
 #' @export

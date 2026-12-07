@@ -28,7 +28,7 @@ master_rv <- function(...) {
                     col_survival_event = "Survival_Censor",
                     # Study Design panel (R20-D.H)
                     control_group = "Vehicle", volume_units = "mm3",
-                    randomisation_unit = "mouse"),
+                    randomization_unit = "mouse"),
     ...)
 }
 
@@ -84,8 +84,8 @@ test_that("R20.D4: an unusable reference date is reported, not a missing symbol"
   df <- data.frame(Date = c("03/24/2025", "03/28/2025"))
   # R20.D1: "24/03/2025" is now read (it can only be day-first); a date that
   # does not exist is still reported.
-  expect_error(f(df, "Date", "2025-13-45"), "not a recognised date")
-  expect_error(f(df, "Date", "24th March"), "not a recognised date")
+  expect_error(f(df, "Date", "2025-13-45"), "not a recognized date")
+  expect_error(f(df, "Date", "24th March"), "not a recognized date")
   expect_error(f(df, "Date", ""), "No reference date is set")
   ok <- f(df, "Date", "2025-03-24")
   expect_equal(ok$layout, "MM/DD/YYYY")
@@ -108,7 +108,7 @@ test_that("R20.D4: Tumor Growth reports a bad reference date and stops running",
   shiny::testServer(g("tumor_growth_server"), args = list(rv = rv), {
     session$setInputs(tg_model_type = "lme4", run_tg_analysis = 1)
     expect_false(isTRUE(rv$tg_running))
-    expect_match(render_text(output$tg_status_msg), "not a recognised date")
+    expect_match(render_text(output$tg_status_msg), "not a recognized date")
     expect_null(rv$tg_results)
   })
 })

@@ -85,6 +85,7 @@ effects_help <- function(unit = "animal") {
 #' @param id The inputs' stem: `<id>_from` and `<id>_to`.
 #' @return A tag list.
 #' @keywords internal
+#' @noRd
 y_range_inputs <- function(ns, id) {
   tip <- help_tip(paste(
     "The part of the y axis shown. Leave either end blank for the plot's own.",
@@ -106,6 +107,7 @@ y_range_inputs <- function(ns, id) {
 #' @return NULL when both ends are blank, or while they are the wrong way
 #'   round (as while typing); otherwise two numbers, NA for an open end.
 #' @keywords internal
+#' @noRd
 y_range_value <- function(input, id, log = FALSE) {
   num <- function(v) if (is.numeric(v) && length(v) == 1L && is.finite(v)) as.numeric(v) else NA_real_
   r <- c(num(input[[paste0(id, "_from")]]), num(input[[paste0(id, "_to")]]))

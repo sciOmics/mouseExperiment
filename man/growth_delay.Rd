@@ -2,7 +2,7 @@
 % Please edit documentation in R/growth_delay.R
 \name{growth_delay}
 \alias{growth_delay}
-\title{Tumour growth delay}
+\title{Tumor growth delay}
 \usage{
 growth_delay(
   df,
@@ -21,7 +21,7 @@ growth_delay(
 \arguments{
 \item{df}{Study data, one row per measurement.}
 
-\item{volume}{The volume each tumour is timed to, in the data's units.}
+\item{volume}{The volume each tumor is timed to, in the data's units.}
 
 \item{time_column, volume_column, treatment_column, id_column}{Column names.}
 
@@ -52,13 +52,13 @@ delay \code{SGD} with \code{SGD_Lower} and \code{SGD_Upper}, and the log-rank
 }
 }
 \description{
-The classic delay endpoint: \strong{T - C}, the median time for an arm's tumours
+The classic delay endpoint: \strong{T - C}, the median time for an arm's tumors
 to reach \code{volume} minus the reference arm's, in days, and the delay as a
 percentage of the reference's median, \eqn{100 (T - C) / C}.
 }
 \details{
 \itemize{
-\item \strong{Each animal's time} is the day its tumour reached \code{volume},
+\item \strong{Each animal's time} is the day its tumor reached \code{volume},
 interpolated on the log scale between the last measurement below it and
 the first at or above it. An animal that never reached it is censored at
 its last measurement.
@@ -71,9 +71,9 @@ in enough resamples.
 \item \strong{The test} compares each arm's times with the reference arm's by a
 log-rank test, with the p-values corrected over the arms
 (\code{p_adjust_method}). It treats animals as independent: when whole cages
-were randomised, it overstates the evidence.
+were randomized, it overstates the evidence.
 \item \strong{The specific growth delay} is T - C divided by the reference arm's
-tumour volume doubling time (the median of its animals' doubling times,
+tumor volume doubling time (the median of its animals' doubling times,
 from \code{\link[=tumor_doubling_time]{tumor_doubling_time()}}): the delay in doublings, which can be
 compared across models that grow at different rates. Its interval is the
 delay's, divided by the same doubling time.
@@ -87,6 +87,6 @@ gd <- growth_delay(master_synthetic_data, volume = 1000, cage_column = "Cage",
 gd$delay_table
 }
 \seealso{
-\code{\link[=survival_events]{survival_events()}}, which times tumours to a volume limit for
+\code{\link[=survival_events]{survival_events()}}, which times tumors to a volume limit for
 survival analysis.
 }

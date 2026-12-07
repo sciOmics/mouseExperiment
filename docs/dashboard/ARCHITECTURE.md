@@ -53,7 +53,7 @@ R/
 ├── helpers_ui.R                   # safe_analysis(), status_alert(), show_analysis_modal()
 ├── helpers_data.R                 # animal keys, Subset Filter, prepare_upload(), ensure_preprocessed()
 ├── helpers_format.R               # number, p-value and table formatting for display
-├── helpers_plot.R                 # colours, labels, legends, the group-order widget
+├── helpers_plot.R                 # colors, labels, legends, the group-order widget
 ├── helpers_bayes.R                # Bayesian diagnostics panel + LOO helpers
 ├── helpers_report.R               # standalone HTML report builder
 ├── download_results.R             # the Download Results panel and its ZIP
@@ -92,7 +92,7 @@ The package's files, which the dashboard calls:
 | Files | What they hold |
 |---|---|
 | `prepare_study.R`, `calculate_dates.R`, `calculate_volume.R` | The preparation functions: `read_study_csv()`, `apply_exclusions()`, `label_cages()`, `study_days()`, `calculate_volume()`, `label_arms()`, `survival_events()` |
-| `tumor_growth_statistics.R`, `tgs_path_auc.R`, `bayesian_tumor_growth.R`, `permutation_trajectory.R`, `tumor_doubling_time.R` | Tumour growth |
+| `tumor_growth_statistics.R`, `tgs_path_auc.R`, `bayesian_tumor_growth.R`, `permutation_trajectory.R`, `tumor_doubling_time.R` | Tumor growth |
 | `survival_statistics.R`, `bayesian_survival.R` | Survival |
 | `analyze_body_weight.R`, `weight_loss_threshold.R`, `therapeutic_window_metric.R` | Toxicity |
 | `analyze_drug_synergy.R`, `analyze_drug_synergy_over_time.R` | Synergy |
@@ -308,7 +308,7 @@ Default `availableCores() - 1` leaves one core for the main Shiny event loop. On
 | `js_string(x)` | `helpers_ui.R` | Safely escapes a string for inline JS |
 | `format_df_for_display(df)` | `helpers_format.R` | Rounds numerics and formats p-values for DT |
 | `format_pval(x)` | `helpers_format.R` | p-values in scientific notation when small, never "0" |
-| `build_color_vector(input, prefix, groups)` | `helpers_plot.R` | Reads per-group colour pickers; returns a named character vector |
+| `build_color_vector(input, prefix, groups)` | `helpers_plot.R` | Reads per-group color pickers; returns a named character vector |
 | `apply_plot_labels(p, ...)`, `apply_legend_pos(p, pos)` | `helpers_plot.R` | Titles, axis labels and legend positions |
 | `observe_palette_preset(...)` | `helpers_plot.R` | Wires the colourblind-friendly palette presets |
 | `prepare_upload(rv)` | `helpers_data.R` | Prepares the upload with the package's preparation functions, recording each step for the R script |

@@ -17,6 +17,7 @@
 #' @param message Title line shown in the dialog.
 #' @param detail  Subtitle / detail line.
 #' @keywords internal
+#' @noRd
 show_analysis_modal <- function(
     message = "Analysis running\u2026",
     detail  = "Results will appear automatically when complete.",
@@ -59,8 +60,9 @@ show_analysis_modal <- function(
 #' worker, so a fit can wait behind another user's. Say so, with the queue
 #' position, instead of a spinner that looks like the fit itself.
 #' @param job A registry job.
-#' @param ahead Fits that will run before it ([jobs_ahead()]).
+#' @param ahead Fits that will run before it (`jobs_ahead()`).
 #' @keywords internal
+#' @noRd
 job_status_text <- function(job, ahead = 0L) {
   if (identical(job$status, "queued")) {
     return(sprintf(paste0("Waiting for the fitting worker: %d %s ahead. ",
@@ -81,6 +83,7 @@ job_status_text <- function(job, ahead = 0L) {
 #' @param type One of "danger", "warning", "info", "success".
 #' @return A \code{shiny::div} tag.
 #' @keywords internal
+#' @noRd
 status_alert <- function(msg, type = "danger") {
   icon_name <- switch(type,
     danger  = "exclamation-circle",
@@ -103,6 +106,7 @@ status_alert <- function(msg, type = "danger") {
 #' Disclaimer's title.
 #' @return A \code{span} tag.
 #' @keywords internal
+#' @noRd
 beta_badge <- function() {
   shiny::tags$span(class = "beta-badge",
                    title = "mouseExperiment is in beta: features and results may still change",
@@ -119,6 +123,7 @@ beta_badge <- function() {
 #' @param model_type `"lme4"`, `"auc"` or `"bayes"`.
 #' @return Named character vector for `selectInput(choices =)`.
 #' @keywords internal
+#' @noRd
 tg_p_adjust_choices <- function(model_type = "lme4") {
   joint <- c("Dunnett (exact, vs reference)" = "dunnett",
              "Tukey HSD (all pairs)"         = "tukey")
@@ -135,6 +140,7 @@ tg_p_adjust_choices <- function(model_type = "lme4") {
 #' @return A character string: the plain-language message, or `msg` itself
 #'   when no translation applies.
 #' @keywords internal
+#' @noRd
 translate_error <- function(msg) {
   # A Stan model's compile killed for lack of memory: users saw a page of
   # compiler output ending "Killed signal terminated program cc1plus"
@@ -196,6 +202,7 @@ translate_error <- function(msg) {
 #' dashboard user sees the control it means.
 #' @param msg Character vector of warning messages.
 #' @keywords internal
+#' @noRd
 translate_warning <- function(msg) {
   msg <- gsub("consider transform = \"sqrt\"",
               "consider the Square Root data transformation (in the options panel)", msg, fixed = TRUE)
@@ -214,6 +221,7 @@ toggle_downloads <- function(session, ids, enabled) {
 #'
 #' @return Result or error message
 #' @keywords internal
+#' @noRd
 safe_analysis <- function(expr, module = "unknown") {
   t0 <- proc.time()[["elapsed"]]
   # CODE_REVIEW.md R20.D34 -- there was no warning handler, so every backend
@@ -260,6 +268,7 @@ js_string <- function(x) {
 #' @param success_msg Message for a clean run.
 #' @return A status alert.
 #' @keywords internal
+#' @noRd
 completion_status <- function(results, success_msg = "Analysis completed successfully!") {
   warns <- unique(unlist(lapply(results, function(r) {
     if (is.list(r)) r$analysis_warnings else NULL
@@ -286,6 +295,7 @@ completion_status <- function(results, success_msg = "Analysis completed success
 #' @param labels Group labels the analysis uses.
 #' @return One label, or NULL when there are no labels.
 #' @keywords internal
+#' @noRd
 study_reference <- function(rv, labels) {
   labels <- unique(as.character(stats::na.omit(labels)))
   if (!length(labels)) return(NULL)
@@ -307,6 +317,7 @@ study_reference <- function(rv, labels) {
 #' @param labels Group labels the analysis uses.
 #' @return The matching labels, sorted (empty when there is no control group).
 #' @keywords internal
+#' @noRd
 control_labels <- function(rv, labels) {
   ctrl <- rv$settings$control_group %||% ""
   if (!nzchar(ctrl)) return(character(0))
@@ -333,8 +344,9 @@ control_labels <- function(rv, labels) {
 #' stands in for it.
 #'
 #' @param rv Shared reactiveValues.
-#' @param ref The reference label in use, from [study_reference()].
+#' @param ref The reference label in use, from `study_reference()`.
 #' @keywords internal
+#' @noRd
 reference_note <- function(rv, ref) {
   where <- "the control group under Study Design on Data Upload"
   if (is.null(ref) || !nzchar(ref)) {
@@ -356,6 +368,7 @@ reference_note <- function(rv, ref) {
 #' @param rv Shared reactiveValues.
 #' @return "mm³", "cm³", or "units not declared".
 #' @keywords internal
+#' @noRd
 volume_unit_label <- function(rv) {
   switch(rv$settings$volume_units %||% "",
          mm3 = "mm\u00b3", cm3 = "cm\u00b3", "units not declared")
@@ -370,6 +383,7 @@ volume_unit_label <- function(rv) {
 #' @param rv Shared reactiveValues.
 #' @return "mm3" or "cm3".
 #' @keywords internal
+#' @noRd
 backend_volume_units <- function(rv) {
   if (identical(rv$settings$volume_units, "cm3")) "cm3" else "mm3"
 }
@@ -381,6 +395,7 @@ backend_volume_units <- function(rv) {
 #' evaluable. The wording matches `mouseExperiment::evaluable_days()$rule`; a
 #' test keeps them in step.
 #' @keywords internal
+#' @noRd
 evaluable_rule_text <- function() {
   paste0("An arm is evaluable on a day when at least 50% of its enrolled ",
          "animals, and at least 3 animals, are still on study (measured on ",
@@ -399,6 +414,7 @@ evaluable_rule_text <- function() {
 #'   evaluable", e.g. "all four arms".
 #' @return A note, or `NULL` when `ev` is missing.
 #' @keywords internal
+#' @noRd
 evaluability_note <- function(ev, day = NULL, arms_label = "all arms") {
   if (is.null(ev) || is.null(ev$table)) return(NULL)
   used <- if (!is.null(day)) {
@@ -407,7 +423,7 @@ evaluability_note <- function(ev, day = NULL, arms_label = "all arms") {
            if (last) paste0(", the last day on which ", arms_label, " are evaluable.")
            else paste0(", an evaluable day (the last is day ", format(ev$last_day), ")."))
   } else if (length(ev$days)) {
-    paste0("Analysed on every evaluable day: days ", format(min(ev$days)), "\u2013",
+    paste0("Analyzed on every evaluable day: days ", format(min(ev$days)), "\u2013",
            format(max(ev$days)), ".")
   } else "No day is evaluable."
   excl <- ev$excluded
@@ -429,6 +445,7 @@ evaluability_note <- function(ev, day = NULL, arms_label = "all arms") {
 #' @param rv Shared reactiveValues.
 #' @return An integer from 1 to 2147483647; 20260730 when none is set.
 #' @keywords internal
+#' @noRd
 analysis_seed <- function(rv) {
   clamp_count(shiny::isolate(rv$settings$seed), 1, .Machine$integer.max, 20260730L)
 }
@@ -445,6 +462,7 @@ analysis_seed <- function(rv) {
 #' @param default Used when `x` is missing or not a number.
 #' @return An integer in `[min, max]`.
 #' @keywords internal
+#' @noRd
 clamp_count <- function(x, min, max, default) {
   x <- suppressWarnings(as.numeric(x))
   if (length(x) != 1L || !is.finite(x)) x <- default
@@ -462,6 +480,7 @@ clamp_count <- function(x, min, max, default) {
 #' @param id The module's namespace.
 #' @return Character vector.
 #' @keywords internal
+#' @noRd
 sidebar_input_ids <- function(ui, id) {
   html <- tryCatch(paste(as.character(
     htmltools::tagQuery(ui)$find(".sidebar-panel-col")$selectedTags()), collapse = " "),
@@ -484,9 +503,10 @@ sidebar_input_ids <- function(ui, id) {
 #' @param rv Shared reactiveValues.
 #' @param result The name of the module's result in `rv`, e.g. "tg_results".
 #' @param run_id The module's Run button.
-#' @param ids The module's option inputs ([sidebar_input_ids()]).
+#' @param ids The module's option inputs (`sidebar_input_ids()`).
 #' @param uses_data Whether the tab analyses the uploaded data (FALSE for Power).
 #' @keywords internal
+#' @noRd
 watch_stale_results <- function(input, output, rv, result, run_id, ids, uses_data = TRUE) {
   data_hash <- shiny::reactive(if (uses_data && !is.null(rv$uploaded_data)) rlang::hash(rv$uploaded_data))
   snapshot <- function() {

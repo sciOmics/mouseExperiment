@@ -24,6 +24,7 @@
 #' @param level The intervals' level, for their labels: the table's
 #'   `conf_level` attribute, or 0.95.
 #' @keywords internal
+#' @noRd
 dt_table <- function(data, ..., rownames = me_named_rows(data),
                      level = attr(data, "conf_level")) {
   if (!"colnames" %in% names(list(...)) && is.data.frame(data) && ncol(data)) {
@@ -47,6 +48,7 @@ dt_table <- function(data, ..., rownames = me_named_rows(data),
 #' @param level The intervals' level, e.g. 0.95.
 #' @return `nms`, with interval columns relabelled.
 #' @keywords internal
+#' @noRd
 interval_col_labels <- function(nms, level = 0.95) {
   pct <- paste0(format(100 * level, trim = TRUE), "%")
   kind <- c(lower.CL = "Lower CI", upper.CL = "Upper CI",
@@ -77,6 +79,7 @@ interval_col_labels <- function(nms, level = 0.95) {
 #' @param digits Significant digits (default 3)
 #' @return Character string(s)
 #' @keywords internal
+#' @noRd
 format_pval <- function(x, digits = 3) {
   limit <- .Machine$double.eps  # ~2.2e-16
   ifelse(
@@ -100,6 +103,7 @@ format_pval <- function(x, digits = 3) {
 #' @param digits Decimal places for regular numeric columns (default 4)
 #' @return Data frame with formatted columns
 #' @keywords internal
+#' @noRd
 format_df_for_display <- function(df, digits = 4) {
   # Flatten any array/table/matrix columns to plain atomic vectors first.
   # Columns returned by survival_statistics (Events, Total, Event_Rate) can be
@@ -136,6 +140,7 @@ format_df_for_display <- function(df, digits = 4) {
 #' @param res A `tumor_growth_statistics()` result.
 #' @return One summary line, or `character(0)` when no floor applies.
 #' @keywords internal
+#' @noRd
 zero_floor_line <- function(res) {
   zf <- res$zero_floor
   if (is.null(zf) || !identical(res$transform_used, "log")) return(character(0))
@@ -148,9 +153,10 @@ zero_floor_line <- function(res) {
 #' The tumour-growth data summary, labelled for display -- R20.D45
 #'
 #' @param ds The backend's `data_summary` (volume scale since 0.31.0).
-#' @param unit The declared unit's label, from [volume_unit_label()].
+#' @param unit The declared unit's label, from `volume_unit_label()`.
 #' @return A data frame with display headers.
 #' @keywords internal
+#' @noRd
 data_summary_display <- function(ds, unit) {
   ds <- as.data.frame(ds)
   labels <- c(Treatment = "Treatment", Day = "Day", n = "N",
@@ -169,6 +175,7 @@ data_summary_display <- function(ds, unit) {
 #' @param lower_col The column the lower limits came from.
 #' @return One caption line.
 #' @keywords internal
+#' @noRd
 forest_ci_note <- function(pc_df, lower_col) {
   if (identical(lower_col, "Lower_CrI")) {           # Bayesian runs (R20.D59)
     return("Intervals: 95% posterior credible intervals")
@@ -193,6 +200,7 @@ forest_ci_note <- function(pc_df, lower_col) {
 #' @param transform One of "log", "sqrt", or "none"
 #' @return Character scalar suitable for appending to an axis label
 #' @keywords internal
+#' @noRd
 scale_suffix <- function(transform) {
   switch(transform,
     "log"  = " (log scale)",
@@ -204,6 +212,7 @@ scale_suffix <- function(transform) {
 
 #' A correction's display name
 #' @keywords internal
+#' @noRd
 pretty_adjust <- function(adj) {
   switch(adj %||% "",
     bonferroni = "Bonferroni", holm = "Holm",
@@ -220,6 +229,7 @@ pretty_adjust <- function(adj) {
 #' @param res A tumour-growth result, or NULL before a run.
 #' @return One sentence.
 #' @keywords internal
+#' @noRd
 p_value_help <- function(res) {
   adj <- res$p_adjust_method_used
   if (is.null(adj)) return("p-value, adjusted by the correction chosen in the sidebar.")
@@ -241,6 +251,7 @@ p_value_help <- function(res) {
 #' @param family_label Human-readable family name.
 #' @return A character title.
 #' @keywords internal
+#' @noRd
 comparisons_title <- function(res, family_label) {
   adj   <- res$p_adjust_method_used %||% NULL
   scope <- if (!is.null(res$pairwise_comparisons) &&
@@ -272,6 +283,7 @@ comparisons_title <- function(res, family_label) {
 #' @param result Optional full result object carrying `$meta`.
 #' @return A list with `lower` / `upper` column names, either `NA` when absent.
 #' @keywords internal
+#' @noRd
 resolve_interval_cols <- function(df, result = NULL) {
   meta <- result$meta
   if (!is.null(meta) && !identical(meta$interval_type, "none")) {
@@ -299,6 +311,7 @@ resolve_interval_cols <- function(df, result = NULL) {
 
 #' A 95% interval as text, e.g. `"[12.3, 18.9]"`; a dash when there is none
 #' @keywords internal
+#' @noRd
 fmt_interval <- function(lo, hi, digits = 1) {
   ifelse(is.finite(lo) & is.finite(hi),
          sprintf(paste0("[%.", digits, "f, %.", digits, "f]"), lo, hi),
@@ -313,6 +326,7 @@ fmt_interval <- function(lo, hi, digits = 1) {
 #' @param w The backend's `window_table`.
 #' @param reference The reference arm, whose TGI is 0 by definition.
 #' @keywords internal
+#' @noRd
 window_display_table <- function(w, reference = NULL) {
   is_ref <- !is.null(reference) & w$Treatment %in% reference
   data.frame(
@@ -338,6 +352,7 @@ window_display_table <- function(w, reference = NULL) {
 #' The summaries printed the code ("Detected design: nested_replicated").
 #' @param x A structure from `classify_cage_structure()`.
 #' @keywords internal
+#' @noRd
 pretty_cage_structure <- function(x) {
   switch(x %||% "",
     none = "no cages, or one cage for all animals",
@@ -351,6 +366,7 @@ pretty_cage_structure <- function(x) {
 #' @param x `"vs_reference"`, `"all_pairs"` or `"custom"`.
 #' @param reference The reference arm.
 #' @keywords internal
+#' @noRd
 pretty_family <- function(x, reference = NULL) {
   switch(x %||% "",
     vs_reference = if (length(reference) == 1L && nzchar(reference))
@@ -371,6 +387,7 @@ pretty_family <- function(x, reference = NULL) {
 #' @param df The comparisons table.
 #' @return list(table, note).
 #' @keywords internal
+#' @noRd
 compact_comparisons <- function(df) {
   same <- function(a, b) a %in% names(df) && b %in% names(df) &&
     isTRUE(all.equal(suppressWarnings(as.numeric(df[[a]])), suppressWarnings(as.numeric(df[[b]])),

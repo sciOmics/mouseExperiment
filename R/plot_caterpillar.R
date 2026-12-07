@@ -20,8 +20,10 @@
 #' - Optional grouping by coefficient type
 #'
 #' @examples
-#' tg <- tumor_growth_statistics(master_synthetic_data, reference_group = "Vehicle",
-#'                               plots = FALSE)
+#' three_arms <- subset(master_synthetic_data,
+#'                      Treatment %in% c("Vehicle", "Drug_A High", "Drug_B"))
+#' tg <- tumor_growth_statistics(three_arms, reference_group = "Vehicle",
+#'                               plots = FALSE, include_diagnostics = FALSE)
 #' plot_caterpillar(tg$model, show_intercept = FALSE)
 #' @import ggplot2
 #' @export
@@ -109,7 +111,8 @@ plot_caterpillar <- function(model, title = "Fixed Effects with 95% Confidence I
     # Add vertical reference line at zero
     ggplot2::geom_vline(xintercept = 0, linetype = "dashed", color = "gray50") +
     # Add confidence intervals
-    ggplot2::geom_errorbarh(ggplot2::aes(xmin = ci_lower, xmax = ci_upper), height = 0.2) +
+    ggplot2::geom_errorbar(ggplot2::aes(xmin = ci_lower, xmax = ci_upper), orientation = "y",
+                           width = 0.2) +
     # Add point estimates
     ggplot2::geom_point(size = 3) +
     # Labels and title

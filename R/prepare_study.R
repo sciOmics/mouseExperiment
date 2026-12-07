@@ -254,7 +254,7 @@ apply_exclusions <- function(df, animals = NULL, treatments = NULL, cages = NULL
 #' @param treatment_column,dose_column The treatment column, and the dose
 #'   column or NULL. With a dose, the arm is "Treatment Dose", as
 #'   [label_arms()] writes it.
-#' @return `df` with the cage column relabelled, as character. A missing cage
+#' @return `df` with the cage column relabeled, as character. A missing cage
 #'   stays missing.
 #' @export
 #' @examples
@@ -340,6 +340,7 @@ label_arms <- function(df, treatment_column = "Treatment", dose_column = NULL,
 #' @param fn The calling function, for the message.
 #' @param min_animals The fewest animals an arm may have.
 #' @keywords internal
+#' @noRd
 me_check_arm_sizes <- function(df, treatment_column, id_column = NULL, cage_column = NULL,
                                value_column = NULL, fn = "analysis", min_animals = 2L) {
   ok <- !is.na(df[[treatment_column]])
@@ -380,6 +381,7 @@ me_check_arm_sizes <- function(df, treatment_column, id_column = NULL, cage_colu
 #' @param x The column.
 #' @return The column, with yes/no and true/false values as 1 and 0.
 #' @keywords internal
+#' @noRd
 me_event_values <- function(x) {
   if (is.logical(x)) return(as.integer(x))
   if (is.factor(x)) x <- as.character(x)
@@ -400,7 +402,7 @@ me_event_values <- function(x) {
 #' with `Time` and `Event` (1 = event, 0 = censored):
 #' * with `event_column`, an animal's event is at its first flagged day; an
 #'   animal flagged on every row is an event at its last day;
-#' * with `volume_limit`, an animal's event is the first day its tumour
+#' * with `volume_limit`, an animal's event is the first day its tumor
 #'   reached the limit, and an animal that never did is censored at its last
 #'   measurement.
 #'

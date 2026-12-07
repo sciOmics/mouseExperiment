@@ -1,10 +1,10 @@
-#' Tumour growth delay
+#' Tumor growth delay
 #'
-#' The classic delay endpoint: **T - C**, the median time for an arm's tumours
+#' The classic delay endpoint: **T - C**, the median time for an arm's tumors
 #' to reach `volume` minus the reference arm's, in days, and the delay as a
 #' percentage of the reference's median, \eqn{100 (T - C) / C}.
 #'
-#' * **Each animal's time** is the day its tumour reached `volume`,
+#' * **Each animal's time** is the day its tumor reached `volume`,
 #'   interpolated on the log scale between the last measurement below it and
 #'   the first at or above it. An animal that never reached it is censored at
 #'   its last measurement.
@@ -17,9 +17,9 @@
 #' * **The test** compares each arm's times with the reference arm's by a
 #'   log-rank test, with the p-values corrected over the arms
 #'   (`p_adjust_method`). It treats animals as independent: when whole cages
-#'   were randomised, it overstates the evidence.
+#'   were randomized, it overstates the evidence.
 #' * **The specific growth delay** is T - C divided by the reference arm's
-#'   tumour volume doubling time (the median of its animals' doubling times,
+#'   tumor volume doubling time (the median of its animals' doubling times,
 #'   from [tumor_doubling_time()]): the delay in doublings, which can be
 #'   compared across models that grow at different rates. Its interval is the
 #'   delay's, divided by the same doubling time.
@@ -27,7 +27,7 @@
 #' Animals are keyed by arm, ID and cage, so reused ear tags stay apart.
 #'
 #' @param df Study data, one row per measurement.
-#' @param volume The volume each tumour is timed to, in the data's units.
+#' @param volume The volume each tumor is timed to, in the data's units.
 #' @param time_column,volume_column,treatment_column,id_column Column names.
 #' @param cage_column Cage column, or NULL.
 #' @param reference_group The reference arm. NULL picks the control by name,
@@ -46,7 +46,7 @@
 #'   * `per_animal`: each animal's `Time` and `Reached` (1 or 0);
 #'   * `volume`, `reference_group`, `doubling_time_reference` (days),
 #'     `p_adjust_method`.
-#' @seealso [survival_events()], which times tumours to a volume limit for
+#' @seealso [survival_events()], which times tumors to a volume limit for
 #'   survival analysis.
 #' @export
 #' @examples
@@ -156,10 +156,10 @@ growth_delay <- function(df, volume, time_column = "Day", volume_column = "Volum
             "me_growth_delay")
 }
 
-#' Kaplan-Meier curves of the time to a tumour volume
+#' Kaplan-Meier curves of the time to a tumor volume
 #'
-#' Each arm's share of animals whose tumour has not yet reached the volume of
-#' [growth_delay()], against the day (CODE_REVIEW.md R24.5). These are the
+#' Each arm's share of animals whose tumor has not yet reached the volume of
+#' [growth_delay()], against the day. These are the
 #' Kaplan-Meier estimates the delay is read from: where an arm's curve
 #' crosses the dashed line at one half is its median time, and the horizontal
 #' gap between an arm's crossing and the reference arm's is its T - C. A "+"
@@ -172,7 +172,7 @@ growth_delay <- function(df, volume, time_column = "Day", volume_column = "Volum
 #' @param show_censored Mark the censored animals with "+".
 #' @param volume_units `"mm3"` or `"cm3"`, for the title; NULL for none.
 #' @return A ggplot, with the arms in the order of `x$delay_table` (the
-#'   reference first). [style_plot()] restyles it: colours, labels, axis
+#'   reference first). [style_plot()] restyles it: colors, labels, axis
 #'   ranges.
 #' @seealso [growth_delay()].
 #' @export
@@ -217,7 +217,7 @@ plot_growth_delay <- function(x, show_median = TRUE, show_censored = TRUE, volum
     p <- p + ggplot2::geom_point(data = cens, shape = 3, size = 3, stroke = 1, show.legend = FALSE)
   }
   p + ggplot2::scale_y_continuous(breaks = seq(0, 1, 0.25)) +
-    ggplot2::labs(title = paste0("Time to a tumour volume of ", format(x$volume), unit),
+    ggplot2::labs(title = paste0("Time to a tumor volume of ", format(x$volume), unit),
                   subtitle = if (length(sub)) paste(sub, collapse = "; "),
                   x = "Day", y = "Share not yet at the volume", colour = "Treatment") +
     ggplot2::theme_classic(base_size = 14)

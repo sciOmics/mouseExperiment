@@ -2,6 +2,7 @@
 
 #' Tumor Growth Analysis UI
 #' @keywords internal
+#' @noRd
 tumorGrowthUI <- function(id) {
   ns <- NS(id)
   fluidPage(
@@ -21,12 +22,12 @@ tumorGrowthUI <- function(id) {
           selectInput(ns("tg_model_type"),
                      tagList("Statistical Model", help_tip(paste(
                        "LME4: a linear mixed-effects model of each animal's growth over time.",
-                       "AUC: compares total tumour burden, the area under each arm's fitted",
+                       "AUC: compares total tumor burden, the area under each arm's fitted",
                        "curve, over a window that every arm covers; animals that die early",
                        "still count through all their measurements. Bayesian LMM: the LME4",
                        "model with posterior distributions and credible intervals; it runs in",
                        "the background and takes seconds to a few minutes. Growth delay: no",
-                       "model; how much later each arm's tumours reach a volume than the",
+                       "model; how much later each arm's tumors reach a volume than the",
                        "reference arm's (T \u2212 C), with Kaplan-Meier curves."))),
                      choices = c("Linear Mixed-Effects (LME4)"           = "lme4",
                                 "Area Under Curve (AUC)"                 = "auc",
@@ -55,7 +56,7 @@ tumorGrowthUI <- function(id) {
             # about the design rather than a default someone accepts without
             # reading. (Since 0.72.0 a permutation refits no model.)
             checkboxInput(ns("tg_run_perm"),
-                         tagList("Run randomisation test of treatment \u00d7 time", help_tip(paste(
+                         tagList("Run randomization test of treatment \u00d7 time", help_tip(paste(
                            "A permutation test of whether the arms' growth rates differ, which",
                            "needs neither the model's degrees-of-freedom approximation nor",
                            "normal random effects. With more than two arms, each arm can also",
@@ -112,8 +113,8 @@ tumorGrowthUI <- function(id) {
             condition = "input.tg_model_type == 'lme4'",
             selectInput(ns("tg_transform"),
                        tagList("Data Transformation", help_tip(paste(
-                         "Applied to tumour volume before modelling. Log is recommended for",
-                         "most data: it stabilises the variance and makes exponential growth",
+                         "Applied to tumor volume before modeling. Log is recommended for",
+                         "most data: it stabilizes the variance and makes exponential growth",
                          "linear."))),
                        choices = c("Log" = "log",
                                   "Square Root" = "sqrt",
@@ -293,7 +294,7 @@ tumorGrowthUI <- function(id) {
                       tags$li(strong("Linear Mixed-Effects Model (LME4)"), " \u2014 fits a mixed-effects model to repeated tumor volume measurements. Accounts for inter-animal variability and unequal observation times. Recommended for most longitudinal datasets."),
                       tags$li(strong("Area Under Curve (AUC)"), " \u2014 compares each arm\u2019s total tumor burden as the area under its fitted growth curve, over the window in which every arm still has enough animals on study."),
                       tags$li(strong("Bayesian LMM (brms)"), " \u2014 the LME4 model fitted by MCMC, returning full posterior distributions instead of point estimates and p-values."),
-                      tags$li(strong("Growth delay (time to volume)"), " \u2014 no model: how much later each arm\u2019s tumours reach a chosen volume than the reference arm\u2019s (T \u2212 C), with Kaplan-Meier curves of the time to that volume.")
+                      tags$li(strong("Growth delay (time to volume)"), " \u2014 no model: how much later each arm\u2019s tumors reach a chosen volume than the reference arm\u2019s (T \u2212 C), with Kaplan-Meier curves of the time to that volume.")
                     ),
                     p(tags$small(class = "text-muted",
                       "This tab does ", strong("not"), " report Tumor Growth Inhibition. ",
@@ -330,7 +331,7 @@ tumorGrowthUI <- function(id) {
                     tags$blockquote(tags$code("log(Volume) ~ Treatment \u00d7 Day + (Day | Animal)")),
                     p("The Treatment \u00d7 Day interaction captures whether treatment groups differ in their growth ", em("trajectories"), " over time, not just at a single endpoint."),
                     tags$dl(class = "dl-horizontal",
-                      tags$dt("Transformation"), tags$dd("Log (default) stabilises variance and linearises exponential growth. Square root suits moderate heteroscedasticity. Use 'None' only for already-linear data."),
+                      tags$dt("Transformation"), tags$dd("Log (default) stabilizes variance and linearises exponential growth. Square root suits moderate heteroscedasticity. Use 'None' only for already-linear data."),
                       tags$dt("Random Effects"), tags$dd("'Random slopes' (default) gives each animal its own baseline volume and its own growth rate. If that model cannot be fitted, the analysis falls back to uncorrelated slopes and then to an intercept only, and the Summary says so. 'Intercept only' assumes every animal in an arm grows at the same rate, which makes the treatment \u00d7 time test find differences that are not there. 'None' drops the animal-level term entirely and is appropriate only when each animal contributes a single observation."),
                       tags$dt("Cage Effect"),
                       tags$dd(strong("Auto (default)"), " classifies the housing design and applies the matching treatment, because the correct handling depends on the design rather than on preference:",
@@ -341,7 +342,7 @@ tumorGrowthUI <- function(id) {
                                 tags$li(em("Nested, confounded"), " \u2014 one cage per treatment. Cage and treatment are the same variable and no model can separate them. The result reports the effect as inseparable rather than silently crediting it to treatment.")
                               ),
                               "The remaining options force a specific handling. ", em("Include if not collinear (legacy)"),
-                              " is the pre-v0.12 behaviour, kept so earlier analyses can be reproduced.")
+                              " is the pre-v0.12 behavior, kept so earlier analyses can be reproduced.")
                     ),
                     effects_help("animal"),   # R23.21
 
@@ -354,8 +355,8 @@ tumorGrowthUI <- function(id) {
                       "on average. A ", code("Tests"), " column states each question."),
                     p(tags$small(class = "text-muted",
                       "The treatment row compares the arms at the mean study day, not at day 0, so it does not ",
-                      "change when time is counted from implantation instead of randomisation. With few animals ",
-                      "per arm, the randomisation test below makes fewer assumptions."
+                      "change when time is counted from implantation instead of randomization. With few animals ",
+                      "per arm, the randomization test below makes fewer assumptions."
                     )),
 
                     hr(),
@@ -371,22 +372,22 @@ tumorGrowthUI <- function(id) {
                     p(tags$small(class = "text-muted",
                       "The correction is applied over exactly the set of comparisons requested, and the table header ",
                       "states which correction was actually used rather than asserting one. Comparisons are ",
-                      "marginalised at the mean study day; for differences in trajectory across time, see the ",
+                      "marginalized at the mean study day; for differences in trajectory across time, see the ",
                       "Treatment Effects tab."
                     )),
 
                     hr(),
-                    h5(strong("Randomisation Test")),
+                    h5(strong("Randomization Test")),
                     p("An optional permutation test of the Treatment \u00d7 Day interaction that avoids both the ",
                       "denominator-degrees-of-freedom approximation and the assumption of normally distributed ",
                       "random effects. Each animal's growth rate is the slope of its volume over time, and the ",
                       "statistic is the F of those rates between the arms, each animal counted equally. Treatment ",
                       "labels are permuted and the statistic recomputed; the p-value is the ",
                       "proportion of permutations giving a statistic at least as extreme as the observed one. It is ",
-                      "exact when every relabelling is enumerated; otherwise it is estimated from the permutations drawn."),
+                      "exact when every relabeling is enumerated; otherwise it is estimated from the permutations drawn."),
                     div(class = "alert alert-warning", style = "font-size:0.9em;",
                       icon("triangle-exclamation"), " ",
-                      strong("You must state the unit that was randomised."), " If animals were assigned to arms ",
+                      strong("You must state the unit that was randomized."), " If animals were assigned to arms ",
                       "individually, permute animals. If whole cages were assigned, permute cages \u2014 permuting ",
                       "animals then breaks the exchangeability the test relies on and yields a p-value that is too ",
                       "small. This cannot be inferred from the data; it is a fact about how the experiment was run."),
@@ -415,9 +416,9 @@ tumorGrowthUI <- function(id) {
                       tags$dt("Residuals vs fitted"),
                       tags$dd("Is the mean structure right? Curvature means log-linear growth does not hold over the whole study \u2014 read growth-rate comparisons with care."),
                       tags$dt("Scale\u2013location"),
-                      tags$dd("Is the variance constant on the modelling scale? A rising trend means heteroscedasticity survived the transformation."),
+                      tags$dd("Is the variance constant on the modeling scale? A rising trend means heteroscedasticity survived the transformation."),
                       tags$dt("Random-effects Q\u2013Q"),
-                      tags$dd("Are the per-animal effects themselves normal? This is a separate assumption from residual normality and the one most often overlooked. If it fails, prefer the randomisation test, which assumes neither.")
+                      tags$dd("Are the per-animal effects themselves normal? This is a separate assumption from residual normality and the one most often overlooked. If it fails, prefer the randomization test, which assumes neither.")
                     ),
                     p(tags$small(class = "text-muted",
                       "Influence measures (Cook's distance, DFBETAS) are also available: they identify individual ",
@@ -453,7 +454,7 @@ tumorGrowthUI <- function(id) {
                       strong("Animals that die or are removed early "), "still count. Every measurement an ",
                       "animal had goes into the model, which estimates its growth rate from them and keeps it in ",
                       "the arm's curve as if the animal had continued. So the AUC is not pulled down when the ",
-                      "largest tumours leave the study, as an average of the animals still on study would be. ",
+                      "largest tumors leave the study, as an average of the animals still on study would be. ",
                       "In simulations with 10 animals per arm and about a third of the treated arm lost, removal at ",
                       "the volume limit moved the AUC by \u22120.2 % (the average of the survivors: \u221213 %). ",
                       "Deaths that the earlier measurements only partly foreshadow left a small underestimate, ",
@@ -462,9 +463,9 @@ tumorGrowthUI <- function(id) {
                     ),
                     div(class = "alert alert-warning", style = "font-size:0.9em; margin-bottom:0;",
                       icon("triangle-exclamation"), " ",
-                      strong("Why not each animal's own AUC? "), "An animal euthanised on day 14 has a smaller ",
+                      strong("Why not each animal's own AUC? "), "An animal euthanized on day 14 has a smaller ",
                       "trapezoidal AUC than one followed to day 28 because it was measured for less time, not because ",
-                      "its tumour was smaller. Controls leave first, so comparing per-animal AUCs made an effective ",
+                      "its tumor was smaller. Controls leave first, so comparing per-animal AUCs made an effective ",
                       "drug look worse than control in about half of simulated studies. The per-animal values are ",
                       "shown under \u2018AUC Individual Data\u2019 for description, not compared.")
                   )
@@ -486,7 +487,7 @@ tumorGrowthUI <- function(id) {
                     tags$blockquote(tags$code(
                       "log(Volume) ~ Treatment \u00d7 Day + (Day | Animal)"
                     )),
-                    p("Results are summarised as ", strong("posterior means"),
+                    p("Results are summarized as ", strong("posterior means"),
                       " with 95 % credible intervals. A 95 % CrI has a direct probability ",
                       "interpretation: there is a 95 % posterior probability that the true ",
                       "parameter lies within the interval \u2014 unlike a frequentist confidence ",
@@ -566,7 +567,7 @@ tumorGrowthUI <- function(id) {
                        " \u2014 Time to Volume")),
                   div(class = "panel-body",
                     p("The classic delay endpoint, from the measured volumes without a model. Each animal's ",
-                      "time is the day its tumour reached the volume set in the sidebar, interpolated on the ",
+                      "time is the day its tumor reached the volume set in the sidebar, interpolated on the ",
                       "log scale between the two measurements around it; an animal that never reached it is ",
                       "censored at its last measurement. Each arm's median time is the Kaplan-Meier median, so ",
                       "censored animals count."),
@@ -578,11 +579,11 @@ tumorGrowthUI <- function(id) {
                               "the volume."),
                       tags$dt("Specific growth delay"),
                       tags$dd("T \u2212 C divided by the reference arm's volume doubling time: the delay in ",
-                              "doublings, comparable across tumour models that grow at different rates."),
+                              "doublings, comparable across tumor models that grow at different rates."),
                       tags$dt("p (log-rank)"),
                       tags$dd("Each arm's times against the reference arm's, corrected over the arms. It treats ",
                               "animals as independent, so it overstates the evidence when whole cages were ",
-                              "randomised."),
+                              "randomized."),
                       tags$dt("Kaplan-Meier curves"),
                       tags$dd("Under Plots, \u201cTime to Volume\u201d: each arm's share of animals not yet at the ",
                               "volume, by day. A curve crosses one half at the arm's median; the gap to the ",
@@ -590,7 +591,7 @@ tumorGrowthUI <- function(id) {
                     ),
                     div(class = "alert alert-info", style = "font-size:0.9em; margin-bottom:0;",
                       icon("circle-info"), " ",
-                      "Choose a volume that the reference arm's tumours reach while most animals are still ",
+                      "Choose a volume that the reference arm's tumors reach while most animals are still ",
                       "on study: if fewer than half the reference's animals reach it, there is no delay to ",
                       "measure. The Growth Delay, Plots, Summary and Download Results tabs show the run.")
                   )
@@ -633,7 +634,7 @@ tumorGrowthUI <- function(id) {
                   div(class = "panel-body",
                     tags$dl(class = "dl-horizontal",
                       tags$dt("Reference Group"),
-                      tags$dd("The study's control group, chosen under Study Design on Data Upload. With a dose column mapped, arms are labelled 'Treatment Dose' and the control maps to its own dose label."),
+                      tags$dd("The study's control group, chosen under Study Design on Data Upload. With a dose column mapped, arms are labeled 'Treatment Dose' and the control maps to its own dose label."),
                       tags$dt("Post-hoc Comparisons"),
                       tags$dd("Which family of comparisons to make \u2014 vs Reference Group (default) or All Comparisons. Paired with the separate Correction setting."),
                       tags$dt("Correction"),
@@ -685,7 +686,7 @@ tumorGrowthUI <- function(id) {
           # and shows this one in its place. The posterior summary sat in a
           # "Posterior Check" tab appended after Download Results.
           tabPanel("Posterior Summary",
-            posterior_summary_help("log tumour volume"),
+            posterior_summary_help("log tumor volume"),
             shinycssloaders::withSpinner(
               DT::DTOutput(ns("tg_posterior_summary"))
             )
@@ -725,7 +726,7 @@ tumorGrowthUI <- function(id) {
                 tags$li(strong("PC 95% CI Lower/Upper Bound"), " \u2014 (exp(GR CI) \u2212 1) \u00d7 100: back-transformed CI bounds for the percent change."),
                 tags$li(strong("R\u00b2"), " \u2014 coefficient of determination from the per-animal log-linear regression. Values close to 1.0 indicate a good exponential fit; lower values suggest irregular growth or too few time points.")
               ),
-              em("These are descriptive per-animal values used to visualise within-group spread and for sample size estimation. For group-level inference, use the Treatment Effects tab.")
+              em("These are descriptive per-animal values used to visualize within-group spread and for sample size estimation. For group-level inference, use the Treatment Effects tab.")
             ),
             shinycssloaders::withSpinner(
               DT::DTOutput(ns("tg_growth_rates_table"))
@@ -753,7 +754,7 @@ tumorGrowthUI <- function(id) {
                 tags$li(strong("Mean"), " \u2014 arithmetic mean tumor volume for the group at that timepoint."),
                 tags$li(strong("SD"), " \u2014 standard deviation of volume across animals in the group."),
                 tags$li(strong("SEM"), " \u2014 standard error of the mean (SD / \u221aN)."),
-                tags$li(strong("Geometric mean"), " (log transform only) \u2014 the mean on the log scale the model uses, back-transformed; zeros count at the floor stated in the Summary. Tumour volumes are right-skewed, so it is usually below the arithmetic mean.")
+                tags$li(strong("Geometric mean"), " (log transform only) \u2014 the mean on the log scale the model uses, back-transformed; zeros count at the floor stated in the Summary. Tumor volumes are right-skewed, so it is usually below the arithmetic mean.")
               ),
               em("Useful for inspecting raw descriptive trends across time and confirming data entry. Statistical comparisons should use the ANOVA, Comparisons, or AUC Summary tabs as appropriate.")
             ),
@@ -854,7 +855,7 @@ tumorGrowthUI <- function(id) {
                                     value = FALSE),
                       helpText("Back-transforms log-scale model output to original units. ",
                                "Growth rates and contrasts become daily fold changes (exp(value)); ",
-                               "forest plot uses a log10 axis centred on 1. ",
+                               "forest plot uses a log10 axis centered on 1. ",
                                "Inference is still performed on the log scale.")
                     ),
                     selectInput(ns("tg_opt_legend_pos"), "Legend position",
@@ -999,7 +1000,7 @@ tumorGrowthUI <- function(id) {
               column(6,
                 h4("Q-Q Plot of Residuals"),
                 plot_help(
-                    "The residuals are standardised (centred and divided by their SD), so ",
+                    "The residuals are standardized (centered and divided by their SD), so ",
                     "for a well-fitting model the points fall along the red dashed line. ",
                     strong("S-shape: "), "residuals have heavier tails than normal \u2014 ",
                     "consider a robust likelihood or check for outliers. ",
@@ -1051,7 +1052,7 @@ tumorGrowthUI <- function(id) {
                 h4("Random-effects Q-Q"),
                 plot_help(
                     "Per-animal random intercepts (and slopes, if used) should ",
-                    "be normally distributed. The values are standardised, so points ",
+                    "be normally distributed. The values are standardized, so points ",
                     "along the red line = assumption met. A component with no spread ",
                     "(estimated variance zero) is left out. Heavy tails / clear S-shape: the LMM ",
                     "may be giving a few animals too much / too little ",
@@ -1169,7 +1170,7 @@ tumorGrowthUI <- function(id) {
               br(),
               h5(strong("MCMC rank plots")),
               plot_help(
-                  "Modern convergence diagnostic. Each chain's draws are rank-normalised; chains that have converged look like uniform draws (flat histograms) and resemble each other. ",
+                  "Modern convergence diagnostic. Each chain's draws are rank-normalized; chains that have converged look like uniform draws (flat histograms) and resemble each other. ",
                   strong("Distinctly non-uniform shapes or chain-specific patterns: "), "the chain hasn't mixed and the posterior estimate is unreliable.",
                   summary = "How to read these plots"),
               shinycssloaders::withSpinner(plotOutput(ns("tg_mcmc_rank_plot"), height = "500px")),

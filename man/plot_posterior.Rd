@@ -24,7 +24,7 @@ A ggplot.
 \description{
 Draws each treatment coefficient's posterior density, shading its
 highest-density interval (HDI), with the prior's density optionally
-overlaid (CODE_REVIEW.md R23.12). The dashed vertical line marks no effect
+overlaid. The dashed vertical line marks no effect
 (0, on the model's scale: log volume for \code{\link[=bayesian_tumor_growth]{bayesian_tumor_growth()}}, log
 time for \code{\link[=bayesian_survival]{bayesian_survival()}}).
 }
@@ -40,13 +40,13 @@ it then shows as a nearly flat line, which is what it is there.
 }
 }
 \examples{
-\donttest{
-if (requireNamespace("brms", quietly = TRUE)) {
+# Fitting compiles a Stan model the first time (about 30 s), so the example
+# runs only in an interactive session.
+if (interactive()) {
   fit <- bayesian_tumor_growth(master_synthetic_data, reference_group = "Vehicle",
                                cage_column = "Cage", n_chains = 2, n_iter = 500,
                                plots = FALSE, verbose = FALSE)
   plot_posterior(fit, show_prior = TRUE, hdi = 0.9)
-}
 }
 }
 \seealso{

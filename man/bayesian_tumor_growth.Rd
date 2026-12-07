@@ -57,10 +57,9 @@ random effects, \code{(Day|ID) + (1|cage)} for random slopes).
 The column is also used for composite mouse-key construction.}
 
 \item{dose_column}{Optional dose column. A treatment given at more than one
-dose is analysed as one arm per dose, labelled "\if{html}{\out{<treatment>}} \if{html}{\out{<dose>}}"
-(CODE_REVIEW.md R20.30).}
+dose is analyzed as one arm per dose, labeled "\if{html}{\out{<treatment>}} \if{html}{\out{<dose>}}".}
 
-\item{transform}{Volume transformation applied before modelling:
+\item{transform}{Volume transformation applied before modeling:
 \code{"log"} (default, recommended for exponential growth),
 \code{"sqrt"}, or \code{"none"}.}
 
@@ -68,7 +67,7 @@ dose is analysed as one arm per dose, labelled "\if{html}{\out{<treatment>}} \if
 \code{"slope"} (default since v0.26.0, \code{(Day | animal)}, as in
 \code{\link{tumor_growth_statistics}}: per-animal random slopes, so the
 Treatment x Day effect is not judged against a residual that holds the
-animals' differing growth rates; CODE_REVIEW.md R20.5) or
+animals' differing growth rates) or
 \code{"intercept_only"} (\code{(1 | animal)}), which assumes every
 animal in an arm grows at the same rate.}
 
@@ -98,7 +97,7 @@ prior strings directly; all four are required.}
 }
 The intercept prior is \eqn{N(\text{median}(y), 2.5\,\text{MAD}(y))}.
 With \code{transform = "sqrt"} or \code{"none"} the main-effect width is
-multiplied by MAD(y) (v0.28.0, CODE_REVIEW.md R20.41).}
+multiplied by MAD(y) (v0.28.0).}
 
 \item{prior_b}{brms prior string for fixed-effect coefficients (class
 \code{"b"}), e.g. \code{"normal(0, 0.25)"} or \code{"student_t(3, 0, 0.5)"}.
@@ -126,7 +125,7 @@ Only used when \code{prior_strength = "manual"}.}
 \item{include_cage_effect}{Logical. When \code{TRUE} (default) and
 \code{cage_column} is supplied, a cage random intercept is included in the
 random-effects structure. Set \code{FALSE} to use cage only for key
-construction without modelling it.}
+construction without modeling it.}
 
 \item{return_model}{Logical. Return the \code{brmsfit} object? Default
 \code{TRUE}. Set \code{FALSE} to reduce memory when only summaries are
@@ -151,16 +150,14 @@ working CmdStan toolchain (install via
 \code{cmdstanr::install_cmdstan()}). Recommended for a server; the
 default keeps \pkg{rstan} so the function works out-of-the-box.}
 
-\item{control}{Passed to Stan's sampler through brms (CODE_REVIEW.md
-R25.27). The default raises \code{adapt_delta} from 0.8 to 0.95, which
+\item{control}{Passed to Stan's sampler through brms. The default raises \code{adapt_delta} from 0.8 to 0.95, which
 removes most divergent transitions in these small hierarchical models at
 the cost of slower sampling; \code{list(adapt_delta = 0.99,
   max_treedepth = 12)} goes further.}
 
 \item{priors}{Optional \code{\link{tg_priors}()} configuration object.
 When supplied, its fields override the individual \code{prior_*}
-arguments. CODE_REVIEW.md Round 2 D.2 — lets callers bundle the
-five prior arguments into a single value.}
+arguments, so the five prior arguments can be given as one value.}
 
 \item{mcmc}{Optional \code{\link{tg_mcmc}()} configuration object. When
 supplied, its fields override the individual \code{n_chains},
@@ -176,16 +173,16 @@ A named list:
 \describe{
 \item{\code{model}}{\code{brmsfit} object, or \code{NULL} when
 \code{return_model = FALSE}. It is fitted on days from the first study
-day (CODE_REVIEW.md R25.6): subtract \code{day_offset} from a study
+day: subtract \code{day_offset} from a study
 day before predicting from it.}
 \item{\code{day_offset}}{The first study day, subtracted from the days
 before fitting, so the treatment main effects (and their prior) refer to
-the first study day, when the arms were randomised alike.}
+the first study day, when the arms were randomized alike.}
 \item{\code{model_type_used}}{Character \code{"bayes_tg"}.}
 \item{\code{transform_used}}{Transformation applied.}
 \item{\code{cage_rate_caveat}}{When each cage holds one arm: the statement
 that the model assumes cages do not differ in growth rate (it has no
-cage growth rates; CODE_REVIEW.md R25.17), and what to do if they may.
+cage growth rates), and what to do if they may.
 NULL otherwise.}
 \item{\code{summary}}{Named list of analysis metadata (analysis_type,
 data_description, model_specification, methods).}
@@ -207,13 +204,13 @@ per fixed-effect parameter. Rhat > 1.01 is flagged as not converged.}
 or \code{NULL} when \code{plots = FALSE}.}
 \item{\code{posterior_dist_plot}}{Posterior density areas for treatment
 parameters (bayesplot), or \code{NULL} when \code{plots = FALSE}.}
-\item{\code{prior_posterior_plot}}{Density overlay of prior (grey) and
+\item{\code{prior_posterior_plot}}{Density overlay of prior (gray) and
 posterior (blue) for each treatment-effect coefficient. A vertical
 dashed line marks zero (no effect). Useful for assessing how much the
 data updated the prior. \code{NULL} when \code{plots = FALSE}.}
 \item{\code{prior_posterior_data}}{The treatment coefficients' prior and
 posterior draws (\code{Parameter}, \code{Value}, \code{Source}), for
-\code{\link[=plot_posterior]{plot_posterior()}} and \code{\link[=posterior_hdi]{posterior_hdi()}} (R23.12); kept with
+\code{\link[=plot_posterior]{plot_posterior()}} and \code{\link[=posterior_hdi]{posterior_hdi()}}; kept with
 \code{plots = FALSE} too.}
 \item{\code{credible_intervals_plot}}{Forest plot of group EMMs with
 95 \% CrI, or \code{NULL} when \code{plots = FALSE}.}
@@ -230,19 +227,19 @@ are derived directly from the brms posterior — each row carries
 and \code{growth_rate_upper} (2.5\% / 97.5\% credible intervals). For
 the intercept-only path, falls back to log-linear OLS per
 animal and the credible-interval columns reflect OLS confidence
-intervals (Round 2 E.3).}
+intervals.}
 \item{\code{data_summary}}{Descriptive statistics by treatment group and
 day, on the volume scale: mean, SD, SEM and n (measured volumes only),
 plus the geometric mean with \code{transform = "log"}.}
 \item{\code{loo_diagnostics}}{PSIS-LOO summary with \code{k_threshold},
 \code{n_high_k}, the per-observation \code{pareto_k} and any
-\code{warnings}; kept when loo warns (R20.35).}
+\code{warnings}; kept when loo warns.}
 \item{\code{posterior_draws}}{The headline posterior draws (fixed
 effects, SDs and correlations, sigma) as a \code{draws_array}, for trace
 and rank plots without the model. No plot in the result holds the model
-any more, so dropping \code{model} frees it (R20.80).}
+any more, so dropping \code{model} frees it.}
 \item{\code{model_reused}}{TRUE when a compiled model from an earlier fit
-with the same structure was reused (R20.78).}
+with the same structure was reused.}
 }
 }
 \description{
@@ -276,18 +273,17 @@ resolves this.
 \item Compiling the Stan model takes about 20 s with rstan. The prior
 values are passed to Stan as data, so a later fit in the same R session
 whose model has the same structure (formula, number of arms, random
-effects) reuses the compiled model and starts sampling at once
-(CODE_REVIEW.md R20.78); see \code{\link{clear_compiled_model_cache}}.
+effects) reuses the compiled model and starts sampling at once; see \code{\link{clear_compiled_model_cache}}.
 \item Credible intervals have a direct probability interpretation
 ("there is 95 \% posterior probability the parameter lies in this
 interval"), unlike frequentist confidence intervals.
 \item Treatment effects and pairwise comparisons use estimated marginal
-means from \pkg{emmeans}, which draws from the posterior to marginalise.
+means from \pkg{emmeans}, which draws from the posterior to marginalize.
 Results may differ slightly across calls due to MCMC variability.
 }
 }
 
-\section{Separating analysis from visualization (CODE_REVIEW.md D.3)}{
+\section{Separating analysis from visualization}{
 
 Every \code{bayesian_*} function in this package returns the underlying
 analysis data as data frames (\code{treatment_effects},
@@ -302,13 +298,14 @@ pipelines or for callers that prefer to render plots from the data
 using the package's \code{plot_*()} helpers (\code{\link{plot_auc}},
 \code{\link{plot_growth_rate}}, etc.) or their own renderers. The Shiny
 dashboard uses this pattern: it passes \code{plots = FALSE} and rebuilds
-every plot reactively from the data frames so user UI changes (colour,
+every plot reactively from the data frames so user UI changes (color,
 group order, …) take effect without re-running the analysis.
 }
 
 \examples{
-\donttest{
-# Compiles a Stan model on first use (about 30 s), then samples.
+# Fitting compiles a Stan model the first time (about 30 s), so the example
+# runs only in an interactive session.
+if (interactive()) {
 two_arms <- subset(master_synthetic_data, Treatment \%in\% c("Vehicle", "Drug_A High"))
 fit <- bayesian_tumor_growth(two_arms, cage_column = "Cage", n_chains = 2,
                              n_warmup = 500, n_iter = 250, plots = FALSE)

@@ -15,7 +15,7 @@ tg_rv <- function(...) {
     list(col_id = "ID", col_day = "Day", time_method = "day",
          col_volume = "Volume", volume_method = "precalculated",
          col_treatment = "Treatment", col_cage = "Cage", col_weight = "Weight",
-         control_group = "Vehicle", volume_units = "mm3", randomisation_unit = "mouse"),
+         control_group = "Vehicle", volume_units = "mm3", randomization_unit = "mouse"),
     list(...))
   shiny::reactiveValues(
     uploaded_data = utils::read.csv(system.file("sample_data", "all_features_synthetic_data.csv",
@@ -121,7 +121,7 @@ test_that("R20-Z: the randomisation test is written as the call that ran", {
     expect_true(any(grepl("print(perm$by_arm)", run$script, fixed = TRUE)))
     same_table(run$env$perm$by_arm, res$permutation_test$by_arm, "by_arm")
     expect_match(paste(as.character(output$tg_dl_choices), collapse = " "),
-                 "Randomisation test", fixed = TRUE)
+                 "Randomization test", fixed = TRUE)
 
     # Before the test's result arrives, the script says so instead of running it.
     res$permutation_test <- NULL

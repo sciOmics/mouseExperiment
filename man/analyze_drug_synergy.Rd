@@ -48,27 +48,25 @@ least 50 \% of each arm's enrolled animals, and at least 3, are still on
 study (see \code{\link{evaluable_days}}). A requested day must be
 evaluable; one that was not measured moves to the closest measured day.
 Before v0.26.0 the default was the last day in the data, where the control
-arm had usually left the study and its mean was an extrapolation
-(CODE_REVIEW.md R20.1).}
+arm had usually left the study and its mean was an extrapolation.}
 
 \item{id_column}{Column identifying individual animals. Used to resample
 mice for the bootstrap; also used to report per-group n.}
 
 \item{cage_column}{Optional cage column. Part of the animal key
 (treatment + ID + cage), so an ID reused in different cages of one arm
-is counted as different animals (CODE_REVIEW.md T1). NULL or absent means
+is counted as different animals. NULL or absent means
 no cage information.}
 
 \item{endpoint_method}{How each arm's volume at \code{endpoint_day} is
 obtained: "model" (default: each arm's geometric mean from a mixed model
 of log volume fitted to every observation, with a natural spline in time
 per arm and per-animal random slopes), "last_obs", or "survivors"
-(pre-0.8.0 behaviour; conditions on survival and understates TGI). See
-CODE_REVIEW.md R3.5 / G.3 and R20.1.}
+(pre-0.8.0 behavior; conditions on survival and understates TGI).}
 
 \item{additivity_margin}{Numeric. Used only when there is no interval
 (\code{n_boot = 0}): a Bliss excess within this distance of zero is
-labelled additive. Default 0.1, a convention rather than a derived
+labeled additive. Default 0.1, a convention rather than a derived
 quantity. It replaces \code{strong_synergy_delta} (v0.27.0), which set the
 "Strong Synergy" label; that label was removed with the asymmetric bands.}
 
@@ -76,8 +74,7 @@ quantity. It replaces \code{strong_synergy_delta} (v0.27.0), which set the
 \code{synergy_ci}. Under \code{endpoint_method = "model"} they are draws
 of the endpoint model's fixed effects, so the intervals describe the
 reported model-based estimates; under the per-animal estimands they are
-bootstrap resamples of animals within arm, control included
-(CODE_REVIEW.md R3.6 / R3.7 / G.6, R20.2). Either way the point estimate
+bootstrap resamples of animals within arm, control included. Either way the point estimate
 is reported, not the median of the draws. Default 2000. Set 0 to skip.}
 
 \item{seed}{Optional integer seed for reproducible resampling.}
@@ -86,7 +83,7 @@ is reported, not the median of the draws. Default 2000. Set 0 to skip.}
 
 \item{volume_units, zero_floor}{The units of the volume column, \code{"mm3"}
 (default) or \code{"cm3"}, and the volume a regression to zero takes on the
-endpoint model's log scale: 2 mm3 or 0.002 cm3 unless set (R20.32, R20-W).
+endpoint model's log scale: 2 mm3 or 0.002 cm3 unless set.
 Default is TRUE for interactive use; set to FALSE for programmatic/dashboard use.}
 }
 \value{
@@ -101,8 +98,7 @@ are NA.}
 evaluable days.)
 Bliss independence is defined for inhibitory agents, so every Bliss quantity is then NA:
 the expectation and difference, the \code{synergy} flag, the "Bliss Expected" row of
-\code{summary} and the \code{Bliss_Excess_FE} interval in \code{synergy_ci}
-(CODE_REVIEW.md R14.2, R20.8).}
+\code{summary} and the \code{Bliss_Excess_FE} interval in \code{synergy_ci}.}
 \item{statistical_tests}{The combination against each single agent at the
 evaluation day, on the same estimand as the point estimates: under
 "model", a Wald test of the log volume ratio from the endpoint model;
@@ -146,7 +142,7 @@ different null that fails the sham-combination test: combining a drug with
 itself it predicts twice the fractional effect, so an agent at FE = 0.5 should
 reach 100 percent inhibition, and when it does not the method calls the drug
 antagonistic with itself. Across the (FE_A, FE_B) grid with the combination
-set to exactly Bliss-additive, 42 percent of cells were labelled antagonistic
+set to exactly Bliss-additive, 42 percent of cells were labeled antagonistic
 and none synergistic. For a real Loewe analysis collect per-agent
 dose-response curves and use \code{drc::isobole()}.
 
@@ -171,8 +167,7 @@ symmetric bands, plus or minus \code{additivity_margin}, and says that it
 has no interval. \code{verdict_rule} states the rule used. Before v0.27.0
 the bands were asymmetric: any positive excess was "Synergy" but negative
 excesses down to -0.1 were "Additivity", so a Bliss-additive combination
-was labelled synergistic in about half of simulated studies
-(CODE_REVIEW.md R20.19).
+was labeled synergistic in about half of simulated studies.
 }
 
 \examples{

@@ -20,14 +20,14 @@
 #' @param treatment_column Name of column containing treatment groups. Default: "Treatment"
 #' @param cage_column Name of column containing cage identifiers. Default: "Cage"
 #' @param id_column Name of column containing individual mouse identifiers. Default: "ID"
-#' @param randomisation_unit What treatment was assigned to: \code{"mouse"}
-#'   (default, individual animals) or \code{"cage"} (whole cages). CODE_REVIEW.md
-#'   R20.6: the function used to add \code{cluster(cage)} whenever cages were
+#' @param randomization_unit What treatment was assigned to: \code{"mouse"}
+#'   (default, individual animals) or \code{"cage"} (whole cages). The
+#'   function used to add \code{cluster(cage)} whenever cages were
 #'   replicated, and a sandwich variance from 4-10 clusters gave a 28%
 #'   false-positive rate under the null.
 #'   \itemize{
 #'     \item \code{"mouse"}: Cox (or Firth) with ordinary model-based standard
-#'       errors; cage is not modelled.
+#'       errors; cage is not modeled.
 #'     \item \code{"cage"}: each arm is compared with the reference by a
 #'       cage-level permutation log-rank, which moves whole cages between the
 #'       two arms (exact when there are at most 5,000 assignments). Hazard
@@ -37,8 +37,7 @@
 #'       with 3 it is 0.1, so neither can reach p < 0.05.
 #'   }
 #' @param dose_column Optional dose column. A treatment given at more than one
-#'   dose is analysed as one arm per dose, labelled "<treatment> <dose>"
-#'   (CODE_REVIEW.md R20.30). Default: NULL
+#'   dose is analyzed as one arm per dose, labeled "<treatment> <dose>". Default: NULL
 #' @param reference_group Treatment group to use as reference. Default NULL:
 #'   the arm whose name marks it as a control ("Vehicle", "Control",
 #'   "Untreated" and the like); an error when no arm, or more than one, does.
@@ -55,8 +54,9 @@
 #'   is where the asymptotic test is least trustworthy and where permutation is
 #'   valid without any large-sample appeal. Falls back to \code{survdiff()} with
 #'   a message when \pkg{coin} is unavailable. Default TRUE.
-#'   CODE_REVIEW.md H.4.
 #' @param verbose Whether to print analysis details to the console. Default: TRUE
+#' @param randomisation_unit Deprecated: the earlier spelling of
+#'   \code{randomization_unit}, still accepted with a warning.
 #'
 #' @return A list containing:
 #' \describe{
@@ -72,16 +72,16 @@
 #'     the test has little power.}
 #'   \item{c_index}{The concordance (C-index) of the Cox model, with its
 #'     variance; Cox path only.}
-#'   \item{survival_data}{The data analysed: \code{Time}, \code{Event},
+#'   \item{survival_data}{The data analyzed: \code{Time}, \code{Event},
 #'     \code{Treatment}.}
 #'   \item{firth_reason}{Why Firth's correction was used, or \code{NULL}.}
-#'   \item{randomisation_unit}{The unit of randomisation, "mouse" or "cage".}
+#'   \item{randomization_unit}{The unit of randomization, "mouse" or "cage".}
 #'   \item{cage_structure}{How animals are housed (from the cage column).}
-#'   \item{cage_permutation}{With \code{randomisation_unit = "cage"}: each
+#'   \item{cage_permutation}{With \code{randomization_unit = "cage"}: each
 #'     arm's cage-level permutation log-rank p-value, the number of
 #'     assignments, whether it was exact, and the smallest attainable p-value
 #'     before and after the multiplicity correction.}
-#'   \item{cage_caveat}{With animals randomised individually but housed one
+#'   \item{cage_caveat}{With animals randomized individually but housed one
 #'     arm per cage: a note that the p-values treat cage-mates as
 #'     independent; otherwise \code{NULL}.}
 #'   \item{meta}{What kind of result this is (see the package's result
@@ -137,18 +137,23 @@ survival_statistics <- function(df,
                               treatment_column = "Treatment",
                               cage_column = "Cage",
                               id_column = "ID",
-                              randomisation_unit = c("mouse", "cage"),
+                              randomization_unit = c("mouse", "cage"),
                               dose_column = NULL,
                               reference_group = NULL,
                               firth_correction = TRUE,
                               p_adjust_method = c("holm", "bonferroni", "fdr", "none"),
                               permutation_logrank = TRUE,
-                              verbose = TRUE) {
+                              verbose = TRUE,
+                              randomisation_unit = NULL) {
+  if (!is.null(randomisation_unit)) {
+    randomization_unit <- me_renamed_argument(randomisation_unit, "randomisation_unit",
+                                              "randomization_unit", "survival_statistics")
+  }
 
   # R25.9: a numeric column with text in it says so, instead of losing values.
   df <- me_numeric_columns(df, list(time_column), "survival_statistics")
   p_adjust_method <- match.arg(p_adjust_method)
-  randomisation_unit <- match.arg(randomisation_unit)
+  randomization_unit <- match.arg(randomization_unit)
 
   # Validate inputs
   validate_inputs(df, time_column, event_column, treatment_column)
@@ -266,7 +271,7 @@ survival_statistics <- function(df,
   # CODE_REVIEW.md R20.6 -- this used cluster(cage) whenever cages were
   # replicated or crossed. A sandwich variance from 4-10 clusters is badly
   # downward-biased: 28 % false positives with 2 cages x 5 mice per arm. The
-  # declared unit of randomisation decides instead (see randomisation_unit).
+  # declared unit of randomisation decides instead (see randomization_unit).
   if (cage_structure$structure == "nested_partial") {
     warning("Some arms are housed in a single cage: ", cage_structure$description,
             " Their hazard ratios include any cage effect.", call. = FALSE)
@@ -277,20 +282,20 @@ survival_statistics <- function(df,
             " Hazard ratios therefore include any cage effect.",
             call. = FALSE)
   }
-  if (randomisation_unit == "cage") {
+  if (randomization_unit == "cage") {
     if (is.null(cage_column)) {
-      stop("randomisation_unit = 'cage' needs a cage column.", call. = FALSE)
+      stop("randomization_unit = 'cage' needs a cage column.", call. = FALSE)
     }
     if (cage_structure$structure == "crossed") {
-      stop("randomisation_unit = 'cage', but some cages hold more than one ",
+      stop("randomization_unit = 'cage', but some cages hold more than one ",
            "treatment, so treatment cannot have been assigned to whole cages. ",
-           "Check the cage column, or declare randomisation_unit = 'mouse'.",
+           "Check the cage column, or declare randomization_unit = 'mouse'.",
            call. = FALSE)
     }
   }
   if (isTRUE(verbose)) {
-    message("Cage structure: ", cage_structure$structure, ". Randomisation unit: ",
-            randomisation_unit, ".")
+    message("Cage structure: ", cage_structure$structure, ". Randomization unit: ",
+            randomization_unit, ".")
   }
   
   # Check for separation issues
@@ -327,7 +332,7 @@ survival_statistics <- function(df,
   # cages, which is the design-faithful test. The Cox standard errors assume
   # independent animals, so their intervals are withheld.
   cage_permutation <- NULL
-  if (randomisation_unit == "cage" && nrow(results) > 0L) {
+  if (randomization_unit == "cage" && nrow(results) > 0L) {
     perm_rows <- list()
     for (g in setdiff(as.character(treatment_groups), reference_group)) {
       cp  <- cage_permutation_logrank(df, g, reference_group)
@@ -350,7 +355,7 @@ survival_statistics <- function(df,
               paste(sprintf("%s vs %s cannot reach p < %.3g", cage_permutation$Group[floor_hit],
                             reference_group, cage_permutation$Min_Attainable_P[floor_hit]),
                     collapse = "; "),
-              " at any effect size: a cage-randomised comparison has only as many ",
+              " at any effect size: a cage-randomized comparison has only as many ",
               "distinct outcomes as ways to assign the cages.", call. = FALSE)
     }
   }
@@ -383,7 +388,7 @@ survival_statistics <- function(df,
     if (any(adj_hit)) {
       warning(sprintf(paste0(
         "After the %s correction over %d comparisons, %s cannot reach p < 0.05 at any ",
-        "effect size (smallest adjusted p %s): cage-randomised comparisons need more cages ",
+        "effect size (smallest adjusted p %s): cage-randomized comparisons need more cages ",
         "per arm, 5 or more."),
         p_adjust_method, sum(okf),
         paste(sprintf("%s vs %s", cage_permutation$Group[adj_hit], reference_group), collapse = ", "),
@@ -527,7 +532,7 @@ survival_statistics <- function(df,
   # permutation record (R20.6). cage_cluster_used stays for older readers; it is
   # always FALSE now.
   result_list$cage_structure     <- cage_structure
-  result_list$randomisation_unit <- randomisation_unit
+  result_list$randomization_unit <- randomization_unit
   result_list$cage_permutation   <- cage_permutation
   result_list$cage_cluster_used  <- FALSE
   # R25.2: why Firth's correction was used.
@@ -545,12 +550,12 @@ survival_statistics <- function(df,
   # treat cage-mates as independent. In simulation (2-4 cages per arm, cage
   # frailty SD 0.8, HR = 1) that gave 16-19 % false positives at alpha 0.05, and
   # 2-4 % with no cage effect. Say so; do not guess which applies.
-  result_list$cage_caveat <- if (randomisation_unit == "mouse" &&
+  result_list$cage_caveat <- if (randomization_unit == "mouse" &&
                                  cage_structure$structure == "nested_replicated") {
     paste0("Each cage holds one treatment. These p-values treat cage-mates as ",
            "independent animals; if cage-mates are more alike than other animals, ",
            "the p-values are too small. If whole cages were assigned to ",
-           "treatments, declare the unit of randomisation as cage.")
+           "treatments, declare the unit of randomization as cage.")
   } else NULL
 
   # Add concordance / C-index when available (cox path only)

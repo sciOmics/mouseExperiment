@@ -12,6 +12,7 @@
 #'   group vectors for the BW and ET sub-modules, defined in
 #'   `toxicity_server()`.
 #' @keywords internal
+#' @noRd
 add_tox_plots <- function(input, output, session, rv,
                           ordered_tox_grps, ordered_et_grps) {
 
@@ -239,6 +240,7 @@ add_tox_plots <- function(input, output, session, rv,
 #' @param input Module input, for the colour pickers.
 #' @param ordered_grps Arms in display order, or NULL.
 #' @keywords internal
+#' @noRd
 tox_window_plot <- function(twm, input, ordered_grps = NULL, text_size = 14) {
   w   <- twm$window_table
   thr <- twm$tolerability_threshold %||% 20
@@ -268,7 +270,7 @@ tox_window_plot <- function(twm, input, ordered_grps = NULL, text_size = 14) {
                                 "Bars: 95%% intervals. Dashed line: tolerability ",
                                 "threshold (%s%%)."), twm$endpoint_day, format(thr)),
       x = "Mean worst weight loss (% of each animal's baseline)",
-      y = "Tumour growth inhibition (%)", colour = "Treatment") +
+      y = "Tumor growth inhibition (%)", colour = "Treatment") +
     ggplot2::theme_classic(base_size = text_size)
   if (!is.null(colors)) p <- p + ggplot2::scale_colour_manual(values = colors)
   # R24.6: the Scaling section's "Y-axis from / to".

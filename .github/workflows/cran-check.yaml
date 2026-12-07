@@ -1,0 +1,111 @@
+# R CMD check --as-cran as CRAN runs it: NOT_CRAN is not "true", so the
+# skip_on_cran() tests skip and no Stan model is compiled; cmdstanr (not on
+# CRAN) is absent; and on the platforms CRAN checks. Two budgets fail the job:
+# the tests on this path, because CRAN expects a whole check to take about 10
+# minutes, and each example, because CRAN asks for at most 5 s.
+#
+# R-CMD-check.yaml stays the full check (every test, Stan included, Linux).
+# Older R versions are not in the matrix: on 2026-12-06 two of the Imports
+# (car, drc) need Deriv, whose current release requires R 4.5, so the current
+# CRAN cannot install this package on an older R.
+name: CRAN-check
+
+on:
+  push:
+    branches: [development, production]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cran-check:
+    runs-on: ${{ matrix.config.os }}
+    name: ${{ matrix.config.os }} (R ${{ matrix.config.r }})
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        config:
+          - {os: ubuntu-latest,  r: release, budget: 300}
+          - {os: ubuntu-latest,  r: devel,   budget: 300, http-user-agent: release}
+          - {os: macos-latest,   r: release, budget: 300}
+          - {os: windows-latest, r: release, budget: 480}
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      R_KEEP_PKG_SOURCE: yes
+      NOT_CRAN: false
+      _R_CHECK_FORCE_SUGGESTS_: false
+      _R_CHECK_CRAN_INCOMING_: false
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: r-lib/actions/setup-pandoc@v2
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: ${{ matrix.config.r }}
+          http-user-agent: ${{ matrix.config.http-user-agent }}
+          use-public-rspm: true
+
+      # Every Suggests that CRAN has, so that the tests which run there run
+      # here; not cmdstanr, which CRAN does not have, nor covr.
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          dependencies: '"hard"'
+          extra-packages: |
+            any::rcmdcheck
+            any::testthat
+            any::knitr
+            any::rmarkdown
+            any::withr
+            any::survminer
+            any::DT
+            any::shinyjs
+            any::shinyFeedback
+            any::shinycssloaders
+            any::colourpicker
+            any::sortable
+            any::logger
+            any::future
+            any::promises
+            any::later
+            any::scales
+            any::jsonlite
+            any::htmlwidgets
+            any::htmltools
+            any::shinytest2
+            any::chromote
+            any::readxl
+            any::cellranger
+            any::svglite
+          needs: check
+
+      - uses: r-lib/actions/check-r-package@v2
+        with:
+          args: 'c("--no-manual", "--as-cran")'
+          build_args: 'c("--no-manual")'
+          error-on: '"warning"'
+          check-dir: '"check"'
+
+      - name: Tests and examples within CRAN's time
+        if: always()
+        shell: bash
+        env:
+          BUDGET: ${{ matrix.config.budget }}
+        run: |
+          dir=check/mouseExperiment.Rcheck
+          # "Running 'testthat.R' [93s/101s]" or "[2m/3m]" (CPU, then elapsed);
+          # on Windows only the elapsed time, "[246s]".
+          t=$(grep -oE "Running .{1,3}testthat\.R.{1,3} \[([0-9]+[sm]/)?[0-9]+[sm]\]" "$dir/00check.log" | grep -oE "[0-9]+[sm]\]" | tr -d ']')
+          if [ -z "$t" ]; then echo "No test timing in 00check.log"; exit 1; fi
+          secs=${t%[sm]}; [ "${t: -1}" = "m" ] && secs=$((secs * 60))
+          echo "Tests took ${secs} s (budget ${BUDGET} s)."
+          status=0
+          if [ "$secs" -gt "$BUDGET" ]; then echo "::error::The tests on the CRAN path took ${secs} s, over the ${BUDGET} s budget."; status=1; fi
+          # mouseExperiment-Ex.timings: name, user, system, elapsed.
+          slow=$(awk 'NR > 1 && $4 > 5 { printf "%s %.1f s\n", $1, $4 }' "$dir/mouseExperiment-Ex.timings")
+          if [ -n "$slow" ]; then echo "::error::Examples over 5 s: $slow"; status=1; fi
+          awk 'NR > 1 { print }' "$dir/mouseExperiment-Ex.timings" | sort -k4 -nr | head -8
+          exit $status

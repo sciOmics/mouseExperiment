@@ -255,7 +255,7 @@ tgs_path_auc <- function(auc_analysis,
   )
 
   rd <- if (include_diagnostics)
-    build_residual_diagnostic_plots(em$fit, title_prefix = "Tumour growth AUC model")
+    build_residual_diagnostic_plots(em$fit, title_prefix = "Tumor growth AUC model")
   else
     list(diag_qq_plot = NULL, diag_resid_fitted_plot = NULL,
          diag_scale_location_plot = NULL)
@@ -304,7 +304,7 @@ tgs_path_auc <- function(auc_analysis,
     diag_scale_location_plot = rd$diag_scale_location_plot,
     diag_re_qq_plot          = if (include_diagnostics)
       build_random_effects_qq_plot(em$fit, "MouseKey",
-                                   title_prefix = "Tumour growth AUC model") else NULL,
+                                   title_prefix = "Tumor growth AUC model") else NULL,
     necrosis_summary     = necrosis_summary
   )
 }

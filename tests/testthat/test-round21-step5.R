@@ -30,7 +30,7 @@ master_rv <- function(...) {
       col_id = "ID", col_day = "Day", time_method = "day", col_volume = "Volume",
       volume_method = "precalculated", col_treatment = "Treatment", col_cage = "Cage",
       col_weight = "Weight", col_dose = "Dose", col_survival_event = "Survival_Censor",
-      control_group = "Vehicle", volume_units = "mm3", randomisation_unit = "mouse"),
+      control_group = "Vehicle", volume_units = "mm3", randomization_unit = "mouse"),
       list(...)))
 }
 
@@ -45,7 +45,7 @@ combo_rv <- function() {
                     col_length = "Length", col_width = "Width",
                     volume_formula = "modified_ellipsoid",
                     control_group = "Control", volume_units = "mm3",
-                    randomisation_unit = "mouse"))
+                    randomization_unit = "mouse"))
 }
 
 # Two arms of 8 animals, days 0-20, with a removal reason on each animal's last
@@ -88,7 +88,7 @@ reason_rv <- function(mapped = TRUE) {
       col_id = "ID", col_day = "Day", time_method = "day", col_volume = "Volume",
       volume_method = "precalculated", col_treatment = "Treatment", col_cage = "Cage",
       col_weight = "Weight", control_group = "Vehicle", volume_units = "mm3",
-      randomisation_unit = "mouse",
+      randomization_unit = "mouse",
       col_removal_reason = if (mapped) "Removal_Reason" else "",
       removal_reason_map = if (mapped) reason_map else list()))
 }
@@ -209,7 +209,7 @@ test_that("R20.D47: with one treatment name at every dose, the dose-0 rows are t
                     col_volume = "Volume", volume_method = "precalculated",
                     col_treatment = "Treatment", col_dose = "Dose",
                     control_group = "Drug X", volume_units = "mm3",
-                    randomisation_unit = "mouse"))
+                    randomization_unit = "mouse"))
   shiny::isolate(g("ensure_preprocessed")(rv))
   suppressWarnings(shiny::testServer(g("dose_response_server"), args = list(rv = rv), {
     expect_match(html_of(output$dr_reference_note), "the rows with dose 0")

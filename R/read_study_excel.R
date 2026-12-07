@@ -29,9 +29,13 @@
 #' @seealso [read_study_csv()], [excel_sheet_names()], [wide_to_long()]
 #' @export
 #' @examples
-#' \dontrun{
-#' d <- read_study_excel("calipers.xlsx", sheet = "Raw data")
-#' attr(d, "notes")
+#' if (requireNamespace("readxl", quietly = TRUE)) {
+#'   path <- system.file("extdata", "study_workbook.xlsx", package = "mouseExperiment")
+#'   excel_sheet_names(path)
+#'   # A title row above the column names, and a column per day.
+#'   d <- read_study_excel(path, sheet = "Volumes")
+#'   attr(d, "notes")
+#'   head(wide_to_long(d))
 #' }
 read_study_excel <- function(path, sheet = 1) {
   need_readxl()
@@ -160,7 +164,7 @@ xl_text <- function(v) {
 #' Numbers stay numbers (whole numbers become integers, as read.csv() reads
 #' them), date cells become YYYY-MM-DD text (with the time when one is not
 #' midnight), logical cells stay logical; anything mixed becomes text, for
-#' [me_convert_columns()] to decide.
+#' `me_convert_columns()` to decide.
 #' @noRd
 xl_column <- function(cells) {
   type <- vapply(cells, function(v) {

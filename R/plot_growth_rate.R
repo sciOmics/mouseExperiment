@@ -27,8 +27,10 @@
 #' @importFrom stats aggregate qt
 #'
 #' @examples
-#' tg <- tumor_growth_statistics(master_synthetic_data, reference_group = "Vehicle",
-#'                               plots = FALSE)
+#' three_arms <- subset(master_synthetic_data,
+#'                      Treatment %in% c("Vehicle", "Drug_A High", "Drug_B"))
+#' tg <- tumor_growth_statistics(three_arms, reference_group = "Vehicle",
+#'                               plots = FALSE, include_diagnostics = FALSE)
 #' plot_growth_rate(tg$growth_rates, error_bar_type = "CI")
 #' @export
 plot_growth_rate <- function(growth_data, 

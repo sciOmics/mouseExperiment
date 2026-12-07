@@ -90,7 +90,7 @@ test_that("R24.1, R25.28: the randomisation p is shown alone, without the chi-sq
         n_distinct_statistics = 252, method = "Randomisation test (mouse-level)")))
   shiny::testServer(g("tumor_growth_server"), args = list(rv = rv), {
     txt <- html_of(output$tg_perm_test_ui)
-    expect_match(txt, "Randomisation p = 0.0476", fixed = TRUE)
+    expect_match(txt, "Randomization p = 0.0476", fixed = TRUE)
     # R25.28: the chi-square p rejected a true null 41-48 % of the time when
     # animals grow at different rates; it, and R24.1's warning about the gap
     # between the two, are no longer shown.
