@@ -1191,7 +1191,7 @@ tumor_growth_server <- function(id, rv) {
           tags$li(strong("ratio"), " \u2014 AUC of the first group divided by the second's. Below 1 means less total tumor burden; ratio.lower / ratio.upper are its interval."),
           tags$li(strong("estimate"), " \u2014 the difference in AUC (volume \u00d7 days); Lower / Upper 95% CI are its interval."),
           tags$li(strong("z.ratio"), " \u2014 Wald statistic for the log ratio."),
-          tags$li(strong("p.value"), " \u2014 ", p_value_help(res), " It tests the ratio."),
+          tags$li(strong("P_Value_Adjusted"), " \u2014 ", p_value_help(res), " It tests the ratio.", " ", strong("P_Value_Raw"), " is the same test before the adjustment."),
           tags$li("The intervals are adjusted like the p-values where the correction has an interval (", em("CI_Adjustment"), " says which); the table's caption names the correction.")
         ),
         em("Intervals and p-values come from draws of the fitted model's coefficients.")
@@ -1205,8 +1205,8 @@ tumor_growth_server <- function(id, rv) {
           tags$li(strong("estimate"), " \u2014 the difference in growth rate, per day, on the analysis scale (log volume per day with the log transform). Negative values mean the first group grows more slowly."),
           tags$li(strong("Lower / Upper 95% CI"), " \u2014 its interval, adjusted like the p-values (", em("CI_Adjustment"), " says how)."),
           tags$li(strong("df, SE, t.ratio"), " \u2014 Satterthwaite or Kenward\u2013Roger degrees of freedom, the standard error and the t statistic."),
-          tags$li(strong("p.value"), " \u2014 ", p_value_help(res)),
-          tags$li(strong("Growth_Inhibition_Pct"), " \u2014 how much slower the arm grows than the reference, 100 \u00d7 (1 \u2212 arm rate / reference rate), on the scale of a TGI; above 100 means the tumors shrink. Its Lower / Upper bounds are an unadjusted 95% interval.")
+          tags$li(strong("P_Value_Adjusted"), " \u2014 ", p_value_help(res), " ", strong("P_Value_Raw"), " is the same test before the adjustment."),
+          tags$li(strong("Growth_Inhibition_Pct"), " \u2014 how much slower the arm grows than the reference, 100 \u00d7 (1 \u2212 arm rate / reference rate), on the scale of a TGI; above 100 means the tumors shrink. Its Lower / Upper bounds are an unadjusted 95% interval. It is given on every row that compares an arm with the reference, whichever side the reference is on, and is blank on rows that compare two other arms.")
         ),
         tags$p("Each arm's own growth rate is in the download (Growth rate by arm). Below the table: each arm's ",
                strong("volume at the mean study day"), " against the reference, the comparison this table showed before version 0.68.0.")
@@ -1228,7 +1228,7 @@ tumor_growth_server <- function(id, rv) {
           tags$li(strong("SE"), " \u2014 standard error of the estimated difference."),
           tags$li(strong("Fold_Change"), " (if shown; log-transform models only) \u2014 exp(estimate): the multiplicative ratio of group geometric means on the original volume scale. Values below 1.0 indicate the treatment group has lower volume than reference. Fold_Change_Lower / Fold_Change_Upper give the back-transformed CI bounds."),
           tags$li(strong("t.ratio"), " \u2014 t-statistic (estimate \u00f7 SE). Large absolute values indicate a larger difference relative to its uncertainty."),
-          tags$li(strong("p.value"), " \u2014 ", p_value_help(res)),
+          tags$li(strong("P_Value_Adjusted"), " \u2014 ", p_value_help(res), " ", strong("P_Value_Raw"), " is the same test before the adjustment."),
           tags$li(strong("Lower / Upper 95% CrI"), " (Bayesian path only) \u2014 the 95\u202f% highest-posterior-density interval of the contrast on the model scale: the narrowest interval that holds 95\u202f% of the posterior."),
           tags$li(strong("P_direction"), " (Bayesian path only) \u2014 posterior probability that the contrast is in its dominant direction, > 0.5 by construction. P_direction = 0.97 means 97\u202f% of posterior mass agrees on the sign of the effect; equivalent to a one-sided posterior probability and replaces the frequentist \u2018does the CrI exclude zero?\u2019 dichotomy.")
         )
@@ -1465,6 +1465,11 @@ tumor_growth_server <- function(id, rv) {
                          "SE",
                          "t.ratio", "z.ratio",
                          "p.value",
+                         # After compact_comparisons() drops p.value as a
+                         # copy of one of these, the p-values still sit by
+                         # t.ratio, not off the right edge after the
+                         # inhibition columns.
+                         "P_Value_Adjusted", "P_Value_Raw",
                          "P_direction",
                          "Growth_Inhibition_Pct", "Growth_Inhibition_Lower",
                          "Growth_Inhibition_Upper",

@@ -702,7 +702,9 @@ tgs_compute_auc <- function(auc_df, id_column, treatment_column, cage_column,
 #'     requested family and correction. For \code{model_type = "lme4"}, the
 #'     differences in growth rate (each arm's Treatment x Day slope, from
 #'     \code{emmeans::emtrends}, per day on the analysis scale), with
-#'     \code{Growth_Inhibition_Pct} against the reference; for \code{"auc"}, ratios of AUCs.}
+#'     \code{Growth_Inhibition_Pct} against the reference on each row that
+#'     compares an arm with the reference (\code{NA} on rows that compare two
+#'     other arms); for \code{"auc"}, ratios of AUCs.}
 #'   \item{growth_rate_estimates}{(lme4) Each arm's growth rate with its 95 %
 #'     interval.}
 #'   \item{level_comparisons}{(lme4) Each arm's volume at the mean study day
@@ -1526,11 +1528,15 @@ tgs_trend_table <- function(trend_obj, treatment_column, reference_group = NULL)
 
 #' Growth-rate inhibition against the reference -- CODE_REVIEW.md R25.19
 #'
-#' For each "arm - reference" row of the growth-rate comparisons,
-#' `Growth_Inhibition_Pct` = 100 x (1 - arm rate / reference rate), with a
-#' delta-method 95 % interval (unadjusted): how much slower the arm grows, on
-#' the scale of a TGI. Rows that are not against the reference, or a
-#' reference that does not grow, have NA.
+#' For each row of the growth-rate comparisons that has the reference on
+#' either side ("arm - reference", or "reference - arm" when the all-pairs
+#' comparisons put the reference's level first), `Growth_Inhibition_Pct` =
+#' 100 x (1 - arm rate / reference rate), with a delta-method 95 % interval
+#' (unadjusted): how much slower the arm grows, on the scale of a TGI. It
+#' describes the arm whichever side it is on. Rows that compare two other
+#' arms, or a reference that does not grow, have NA. Labels are matched
+#' whole, with or without emmeans' parentheses, so an arm whose name has
+#' " - " in it is found too.
 #' @noRd
 tgs_rate_inhibition <- function(pw, trend_obj, treatment_column, reference_group) {
   if (!is.data.frame(pw) || !nrow(pw) || is.null(trend_obj) || is.null(reference_group)) return(pw)
@@ -1546,12 +1552,19 @@ tgs_rate_inhibition <- function(pw, trend_obj, treatment_column, reference_group
   pw$Growth_Inhibition_Lower <- NA_real_
   pw$Growth_Inhibition_Upper <- NA_real_
   ref <- reference_group
+  # A label as emmeans may print it: bare or in parentheses.
+  forms <- function(x) unique(c(x, paste0("(", x, ")")))
+  arm_of <- character(0)
+  if (ref %in% arms && is.finite(b[[ref]]) && b[[ref]] > 0) {
+    for (a in setdiff(arms, ref)) {
+      both <- c(outer(forms(a), forms(ref), paste, sep = " - "),
+                outer(forms(ref), forms(a), paste, sep = " - "))
+      arm_of[both] <- a
+    }
+  }
   for (i in seq_along(lab)) {
-    parts <- trimws(strsplit(lab[i], " - ", fixed = TRUE)[[1]])
-    parts <- gsub("^\\(|\\)$", "", parts)
-    if (length(parts) != 2L || parts[2] != ref || !parts[1] %in% arms) next
-    a <- parts[1]
-    if (!is.finite(b[[ref]]) || b[[ref]] <= 0) next
+    a <- unname(arm_of[trimws(lab[i])])
+    if (is.na(a)) next
     r <- b[[a]] / b[[ref]]
     g <- c(1 / b[[ref]], -b[[a]] / b[[ref]]^2)
     se <- sqrt(as.numeric(t(g) %*% V[c(a, ref), c(a, ref)] %*% g))

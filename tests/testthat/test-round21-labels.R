@@ -93,6 +93,23 @@ test_that("R20.D44: the Comparisons tab shows the run's family, titled, with the
   }))
 })
 
+test_that("the comparisons table keeps its p-values beside t.ratio, before the inhibition", {
+  # 0.77.0 showed them after Growth_Inhibition_Upper, off the right edge.
+  rv <- all_features_rv()
+  suppressWarnings(shiny::testServer(g("tumor_growth_server"), args = list(rv = rv), {
+    run_tg(session, tg_comparison_type = "tukey", tg_p_adjust = "tukey")
+    tbl <- html_of(output$tg_comparisons_table)
+    at <- function(x) regexpr(x, tbl, fixed = TRUE)[[1]]
+    expect_gt(at("Growth_Inhibition_Pct"), 0)
+    expect_gt(at("P_Value_Adjusted"), at("t.ratio"))
+    expect_lt(at("P_Value_Adjusted"), at("Growth_Inhibition_Pct"))
+    expect_lt(at("P_Value_Raw"), at("Growth_Inhibition_Pct"))
+    help <- html_of(output$tg_comparisons_tab_info)
+    expect_match(help, "P_Value_Adjusted", fixed = TRUE)
+    expect_match(help, "blank on rows that compare two other arms", fixed = TRUE)
+  }))
+})
+
 # ---- R20.D45 -------------------------------------------------------------------------
 
 test_that("R20.D45: the Data Summary is on the volume scale, with units in the headers", {

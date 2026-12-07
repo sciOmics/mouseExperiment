@@ -106,6 +106,32 @@ test_that("R25.19: lme4 compares growth rates; volume at the mean day is kept be
   expect_true(all(is.finite(lc$Day)))
 })
 
+test_that("R25.19: all-pairs comparisons give the inhibition with the reference on either side", {
+  # emmeans orders an all-pairs contrast by factor level, so a reference that
+  # sorts first ("Control") is on the left: "Control - Drug_A High". Those rows
+  # had no inhibition (0.77.0), nor did an arm whose name has " - " in it.
+  d <- master_synthetic_data
+  d$Treatment[d$Treatment == "Vehicle"] <- "Control"
+  d$Treatment[d$Treatment == "Drug_B"] <- "Drug_B - low"
+  tg <- quiet(tumor_growth_statistics(d, reference_group = "Control",
+                                      cage_column = "Cage", plots = FALSE,
+                                      comparison_family = "all_pairs"))
+  pw <- tg$pairwise_comparisons
+  gr <- tg$growth_rate_estimates
+  rate <- stats::setNames(gr$Growth_Rate, gr$Treatment)
+  with_ref <- grepl("Control", pw$contrast, fixed = TRUE)
+  expect_equal(sum(with_ref), 5L)
+  expect_true(all(grepl("^Control - ", pw$contrast[with_ref])))
+  arm <- sub("^[(](.*)[)]$", "\\1", sub("^Control - ", "", pw$contrast[with_ref]))
+  expect_setequal(arm, setdiff(gr$Treatment, "Control"))
+  expect_equal(pw$Growth_Inhibition_Pct[with_ref],
+               unname(100 * (1 - rate[arm] / rate[["Control"]])), tolerance = 1e-8)
+  expect_true(all(pw$Growth_Inhibition_Lower[with_ref] < pw$Growth_Inhibition_Pct[with_ref]))
+  expect_true(all(pw$Growth_Inhibition_Upper[with_ref] > pw$Growth_Inhibition_Pct[with_ref]))
+  # Two other arms: inhibition is against the reference, so none.
+  expect_true(all(is.na(pw$Growth_Inhibition_Pct[!with_ref])))
+})
+
 # ---- R25.20: the body-weight fallback keeps the animal slope ----------------
 
 test_that("R25.20: the cage term is dropped before the animal slope", {

@@ -5,6 +5,26 @@ All notable changes to the mouseExperiment package will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.77.1] - 2026-12-07
+
+### Fixed
+- **Growth inhibition in the all-pairs growth-rate comparisons** (Tukey, or
+  any correction with all pairs). `Growth_Inhibition_Pct` and its interval were
+  given only on rows written "arm - reference". emmeans writes an all-pairs
+  contrast in the order of the arms' names, so when the reference's name sorts
+  before an arm's ("Control" before "HDACi"), the row is "Control - HDACi"
+  and the inhibition was blank. With a reference that sorts first, no row had
+  it. The inhibition is now given on every row with the reference on either
+  side; it describes the arm, as before. Rows that compare two other arms
+  stay blank, since the inhibition is against the reference; the table's help
+  says so. An arm whose name has " - " in it is matched too: its rows were
+  blank under every comparison family. Found in testing on the hosted app.
+- **The comparisons table's p-values sit beside `t.ratio` again.** Since the
+  table drops `p.value` as a copy of `P_Value_Adjusted` (0.70.0), the
+  adjusted and raw p-values were placed after the inhibition columns, off the
+  right edge of the screen. The table's help names them as shown
+  (`P_Value_Adjusted`, `P_Value_Raw`) instead of `p.value`.
+
 ## [0.77.0] - 2026-12-06
 
 CRAN preparation, part 3: American spelling in what users read, as decided on
